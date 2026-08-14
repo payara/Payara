@@ -493,7 +493,10 @@ public class CommonHandlers {
 	    //value = GuiUtil.encode(value, "#=@%+;-&_.?:/()", "UTF-8");
 
 	    // Only need to do this for QUERY_STRING values...
-	    value = Util.htmlEscape((String) value);
+	    String strValue = Util.htmlEscape((String) value);
+	    // Neutralize EL introducers so user-supplied data cannot be evaluated as
+	    // an Expression Language expression if it is later inlined via $attribute{}.
+	    value = GuiUtil.neutralizeExpressionLanguage(strValue);
         }
         handlerCtx.setOutputValue("value", value);
         handlerCtx.setOutputValue("orig", orig);
