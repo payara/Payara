@@ -452,26 +452,36 @@ public class CommonHandlers {
     }
 
     /**
-     *	<p> This handler returns the requestParameter value based on the key.
-     *	    If it doesn't exists, then it will look at the request
-     *	    attribute.  If there is no request attribute, it will return the
-     *	    default, if specified.</p>
+     * Returns the request parameter value for the given key, applying the
+     * declared {@code valueRestriction} to validate and sanitise it before
+     * use in templates.
      *
-     *	<p> This method will "html escape" any &lt;, &gt;, or &amp; characters
-     *	    that appear in a String from the QUERY_STRING.  This is to help
-     *	    prevent XSS vulnerabilities.</p>
-     *  <p> orig without escape is available, but be very cautious when using it.
+     * <p>Lookup order: HTTP query-string → request attribute → {@code default}.
+     * Validation and transformation are applied only to query-string values;
+     * request-attribute and default values are passed through unchanged because
+     * they originate from server-side code.</p>
      *
-     * 	<p> Input value: "key" -- Type: <code>String</code></p>
+     * <p>Supported {@code valueRestriction} values:</p>
+     * <ul>
+     *   <li><b>identifier</b> (default) — value must match
+     *       {@code [A-Za-z0-9_][A-Za-z0-9\-_./;:#]*}; HTTP 400 on mismatch;
+     *       HTML-escapes {@code &lt; &gt; &amp;}</li>
+     *   <li><b>html</b> — HTML-escapes {@code &lt; &gt; &amp; &quot;}</li>
+     *   <li><b>url</b> — {@code URLEncoder.encode(UTF-8)}</li>
+     *   <li><b>redirect</b> — rejects values that start with {@code http://},
+     *       {@code https://}, or {@code //}, or that contain {@code '} or
+     *       {@code \}; HTTP 400 on mismatch; HTML-escapes
+     *       {@code &lt; &gt; &amp; &quot;}</li>
+     * </ul>
      *
-     *	<p> Output value: "value" -- Type: <code>String</code></p>
-     *  <p> Output value: "orig" -- Type: <code>String</code></p>
-     *
+     * <p>The {@code orig} output always carries the raw, unescaped value —
+     * use it with extreme caution.</p>
      */
     @Handler(id="getRequestValue",
     input={
         @HandlerInput(name="key", type=String.class, required=true),
-        @HandlerInput(name="default", type=String.class)},
+        @HandlerInput(name="default", type=String.class),
+        @HandlerInput(name="valueRestriction", type=String.class)},
     output={
         @HandlerOutput(name="value", type=Object.class),
         @HandlerOutput(name="orig", type=Object.class)}
@@ -479,27 +489,38 @@ public class CommonHandlers {
     public static void getRequestValue(HandlerContext handlerCtx) {
         String key = (String) handlerCtx.getInputValue("key");
         Object defaultValue = handlerCtx.getInputValue("default");
+        String restriction = (String) handlerCtx.getInputValue("valueRestriction");
+
         Object value = handlerCtx.getFacesContext().getExternalContext().getRequestParameterMap().get(key);
         Object orig = value;
-        if ((value == null) || "".equals(value)) {
+        if (value == null || "".equals(value)) {
             value = handlerCtx.getFacesContext().getExternalContext().getRequestMap().get(key);
-            if ((value == null) && (defaultValue != null)){
+            if (value == null && defaultValue != null) {
                 value = defaultValue;
             }
-        } else {
-	    // For URLs, the following could be used, but it URLEncodes  the
-	    // values, which are not ideal for displaying in HTML... so I will
-	    // instead call htmlEscape()
-	    //value = GuiUtil.encode(value, "#=@%+;-&_.?:/()", "UTF-8");
-
-	    // Only need to do this for QUERY_STRING values...
-	    String strValue = Util.htmlEscape((String) value);
-	    // Neutralize EL introducers so user-supplied data cannot be evaluated as
-	    // an Expression Language expression if it is later inlined via $attribute{}.
-	    value = GuiUtil.neutralizeExpressionLanguage(strValue);
-        }
+         } else {
+             try {
+                 value = RequestValueRestriction.apply(key, (String) value, restriction);
+             } catch (IllegalArgumentException e) {
+                 GuiUtil.getLogger().log(Level.WARNING,
+                         "Rejected request parameter ''{0}'': {1}", new Object[]{key, e.getMessage()});
+                 sendBadRequest(handlerCtx);
+                 return;
+             }
+         }
         handlerCtx.setOutputValue("value", value);
         handlerCtx.setOutputValue("orig", orig);
+    }
+
+    private static void sendBadRequest(HandlerContext handlerCtx) {
+        try {
+            HttpServletResponse response =
+                    (HttpServletResponse) handlerCtx.getFacesContext().getExternalContext().getResponse();
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            handlerCtx.getFacesContext().responseComplete();
+        } catch (IOException e) {
+            GuiUtil.getLogger().log(Level.WARNING, "Failed to send 400 response for invalid request parameter", e);
+        }
     }
    
     /**
