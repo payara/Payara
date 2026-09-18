@@ -21,6 +21,7 @@ import org.glassfish.config.support.Constants;
 import org.glassfish.admingui.common.util.GuiUtil;
 
 import java.net.URLEncoder;
+import java.util.Locale;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -135,7 +136,8 @@ class RequestValueRestriction {
     }
 
     private static String applyRedirect(String value) {
-        if (value.startsWith("http://") || value.startsWith("https://") || value.startsWith("//")) {
+        String lower = value.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("http://") || lower.startsWith("https://") || value.startsWith("//")) {
             throw new IllegalArgumentException(
                     "Request parameter value must not be an absolute URL");
         }
