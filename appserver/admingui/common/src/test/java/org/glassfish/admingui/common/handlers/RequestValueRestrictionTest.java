@@ -21,6 +21,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
 
 /**
  * Unit tests for {@link RequestValueRestriction}.
@@ -179,14 +180,18 @@ public class RequestValueRestrictionTest {
                 RequestValueRestriction.apply("/page?x=<v>&y=\"q\"", "redirect"));
     }
 
-    @Test(expected = IllegalArgumentException.class)
+    @Test
     public void redirectRejectsHttpScheme() {
-        RequestValueRestriction.apply("http://evil.com", "redirect");
+        assertRejects("http://evil.com", "redirect");
+        assertRejects("HTTP://evil.com", "redirect");
+        assertRejects("hTtP://evil.com", "redirect");
     }
 
-    @Test(expected = IllegalArgumentException.class)
+    @Test
     public void redirectRejectsHttpsScheme() {
-        RequestValueRestriction.apply("https://evil.com", "redirect");
+        assertRejects("https://evil.com", "redirect");
+        assertRejects("HTTPS://evil.com", "redirect");
+        assertRejects("hTtPs://evil.com", "redirect");
     }
 
     @Test(expected = IllegalArgumentException.class)
@@ -227,5 +232,14 @@ public class RequestValueRestrictionTest {
     @Test(expected = IllegalArgumentException.class)
     public void unknownRestrictionThrows() {
         RequestValueRestriction.apply("validName", "bogus");
+    }
+
+    private static void assertRejects(String value, String restriction) {
+        try {
+            RequestValueRestriction.apply(value, restriction);
+            fail("Expected IllegalArgumentException for: " + value);
+        } catch (IllegalArgumentException e) {
+            // expected
+        }
     }
 }
