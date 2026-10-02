@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright 2026 Payara Foundation and/or its affiliates
+// Portions Copyright 2026-2026 Payara Foundation and/or its affiliates
 
 package fish.payara.micro.boot.loader.archive;
 
@@ -46,7 +46,6 @@ public class JarFileArchive implements Archive {
 
 	private static final String UNPACK_MARKER = "UNPACK:";
 
-	private static final int BUFFER_SIZE = 32 * 1024;
 
 	private final JarFile jarFile;
 
