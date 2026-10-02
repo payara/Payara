@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018-2022] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2018-2026 Payara Foundation and/or its affiliates
 package org.glassfish.webservices;
 
 import com.sun.enterprise.deploy.shared.ArchiveFactory;
@@ -390,16 +390,7 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
         }
         try (InputStream is = httpUrl.openStream();
              FileOutputStream os = new FileOutputStream(toFile, true)) {
-            int readCount;
-            byte[] buffer = new byte[10240]; // Read 10KB at a time
-            while (true) {
-                readCount = is.read(buffer, 0, 10240);
-                if (readCount != -1) {
-                    os.write(buffer, 0, readCount);
-                } else {
-                    break;
-                }
-            }
+            is.transferTo(os);
             os.flush();
         }
     }

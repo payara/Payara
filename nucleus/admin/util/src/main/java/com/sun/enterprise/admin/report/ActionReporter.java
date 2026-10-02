@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  *
- * Portions Copyright [2017-2019] [Payara Foundation and/or its affiliates]
+ * Portions Copyright 2017-2026 Payara Foundation and/or its affiliates
  */
 
 package com.sun.enterprise.admin.report;
@@ -191,11 +191,7 @@ public abstract class ActionReporter extends ActionReport {
     }
 
     private void copyStream(InputStream in, OutputStream out) throws IOException {
-        byte[] buf = new byte[1024];
-        int len;
-        while ((len = in.read(buf)) >= 0) {
-            out.write(buf, 0, len);
-        }
+        in.transferTo(out);
 
         out.close();
         in.close();

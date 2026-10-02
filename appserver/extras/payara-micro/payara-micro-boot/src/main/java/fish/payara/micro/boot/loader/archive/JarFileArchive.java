@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package fish.payara.micro.boot.loader.archive;
 
@@ -140,11 +141,7 @@ public class JarFileArchive implements Archive {
 
 	private void unpack(JarEntry entry, File file) throws IOException {
 		try (InputStream inputStream = this.jarFile.getInputStream(entry, ResourceAccess.ONCE); OutputStream outputStream = new FileOutputStream(file)) {
-                    byte[] buffer = new byte[BUFFER_SIZE];
-                    int bytesRead = -1;
-                    while ((bytesRead = inputStream.read(buffer)) != -1) {
-                        outputStream.write(buffer, 0, bytesRead);
-                    }
+                    inputStream.transferTo(outputStream);
                     outputStream.flush();
 		}
 	}

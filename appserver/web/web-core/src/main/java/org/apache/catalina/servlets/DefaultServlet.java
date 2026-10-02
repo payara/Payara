@@ -56,7 +56,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2019-2023] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or affiliates
 
 package org.apache.catalina.servlets;
 
@@ -2364,18 +2364,10 @@ public class DefaultServlet extends HttpServlet {
                                     ServletOutputStream ostream) {
         // Copy the input stream to the output stream
         IOException exception = null;
-        byte buffer[] = new byte[input];
-        int len;
-        while (true) {
-            try {
-                len = istream.read(buffer);
-                if (len == -1)
-                    break;
-                ostream.write(buffer, 0, len);
-            } catch (IOException e) {
-                exception = e;
-                break;
-            }
+        try {
+            istream.transferTo(ostream);
+        } catch (IOException e) {
+            exception = e;
         }
         return exception;
 

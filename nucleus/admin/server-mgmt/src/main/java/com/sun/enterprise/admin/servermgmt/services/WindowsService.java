@@ -40,6 +40,8 @@
  * Portions Copyright Payara Foundation and/or its affiliates
  *
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.admin.servermgmt.services;
 
 import com.sun.enterprise.universal.process.ProcessManager;
@@ -275,11 +277,7 @@ public class WindowsService extends NonSMFServiceAdapter {
     }
 
     private static void copyStream(InputStream in, OutputStream out) throws IOException {
-        byte[] buf = new byte[16384];
-        int len;
-        while ((len = in.read(buf)) >= 0) {
-            out.write(buf, 0, len);
-        }
+        in.transferTo(out);
     }
 
     /**

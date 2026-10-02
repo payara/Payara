@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2018-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.glassfish.bootstrap;
 
@@ -186,11 +186,7 @@ public class JarUtil {
                 }
                 try (InputStream is = jar.getInputStream(file);
                      FileOutputStream fos = new FileOutputStream(f)) {
-                    int count = 0;
-                    byte[] buffer = new byte[8192];
-                    while ((count = is.read(buffer, 0, buffer.length)) != -1) {
-                        fos.write(buffer, 0, count);
-                    }
+                    is.transferTo(fos);
                 }
             }
         }

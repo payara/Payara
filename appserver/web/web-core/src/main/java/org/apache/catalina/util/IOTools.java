@@ -55,6 +55,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.apache.catalina.util;
 
@@ -108,10 +109,7 @@ public class IOTools {
      */
     public static void flow( InputStream is, OutputStream os, byte[] buf ) 
         throws IOException {
-        int numRead;
-        while ( (numRead = is.read(buf) ) >= 0) {
-            os.write(buf, 0, numRead);
-        }
+        is.transferTo(os);
     }  
 
     /**

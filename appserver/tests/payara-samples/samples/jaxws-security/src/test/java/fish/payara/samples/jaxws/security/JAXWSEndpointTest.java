@@ -37,6 +37,8 @@
  *    only if the new code is made subject to such option by the copyright
  *    holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package fish.payara.samples.jaxws.security;
 
 import fish.payara.samples.PayaraTestShrinkWrap;
@@ -101,11 +103,7 @@ public abstract class JAXWSEndpointTest {
     }
 
     private final void pipe(InputStream in, OutputStream out) throws IOException {
-        byte[] buffer = new byte[1024];
-        int size;
-        while ((size = in.read(buffer)) != -1) {
-            out.write(buffer, 0, size);
-        }
+        in.transferTo(out);
     }
 
     protected final String readTextFromInputStream(InputStream inputStream) throws IOException {

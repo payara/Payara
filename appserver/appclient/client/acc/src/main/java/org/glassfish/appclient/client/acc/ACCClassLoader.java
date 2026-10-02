@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019-2025] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or affiliates
 // Payara Foundation and/or its affiliates elects to include this software in this distribution under the GPL Version 2 license
 
 package org.glassfish.appclient.client.acc;
@@ -241,11 +241,7 @@ public class ACCClassLoader extends URLClassLoader {
             if (is == null) {
                 throw new ClassNotFoundException(className);
             }
-            final byte[] buffer = new byte[8196];
-            int bytesRead;
-            while ( (bytesRead = is.read(buffer)) != -1) {
-                baos.write(buffer, 0, bytesRead);
-            }
+            is.transferTo(baos);
             return baos.toByteArray();
         } catch (IOException ex) {
             throw new ClassNotFoundException(className, ex);

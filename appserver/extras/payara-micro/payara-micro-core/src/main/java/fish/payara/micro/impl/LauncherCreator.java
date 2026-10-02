@@ -37,6 +37,7 @@
  *    only if the new code is made subject to such option by the copyright
  *    holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package fish.payara.micro.impl;
 
@@ -162,10 +163,7 @@ class LauncherCreator {
                         try {
                             out.putNextEntry(entry);
                             try (InputStream input = bootJar.getInputStream(entry)) {
-                                byte[] buffer = new byte[4096];
-                                for (int read = 0; (read = input.read(buffer)) > 0; ) {
-                                    out.write(buffer, 0, read);
-                                }
+                                input.transferTo(out);
                             }
                         } catch (IOException e) {
                             throw new RuntimeException(e);

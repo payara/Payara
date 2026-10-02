@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2016-2025 Payara Foundation and/or its affiliates
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.web.loader;
 
@@ -405,11 +405,7 @@ public class ServletContainerInitializerUtil {
                         ByteArrayOutputStream baos = new ByteArrayOutputStream();
                         try {
                             is = new BufferedInputStream(new FileInputStream(fileName));
-                            byte[] bs = new byte[2048];
-                            int size = -1;
-                            while ((size = is.read(bs)) >= 0) {
-                                baos.write(bs, 0, size);
-                            } 
+                            is.transferTo(baos); 
                             classInfo.loadClassData(baos.toByteArray());
                         } finally {
                             if (is != null) {

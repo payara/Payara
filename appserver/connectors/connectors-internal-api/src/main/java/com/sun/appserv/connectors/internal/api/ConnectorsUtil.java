@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018-2022] Payara Foundation and/or affiliates
+// Portions Copyright 2018-2026 Payara Foundation and/or affiliates
 
 package com.sun.appserv.connectors.internal.api;
 
@@ -855,9 +855,7 @@ public class ConnectorsUtil {
                 try {
                     is = jar.getInputStream(file);
                     fos = new FileOutputStream(f);
-                    while (is.available() > 0) {
-                        fos.write(is.read());
-                    }
+                    is.transferTo(fos);
                 } finally {
                     try {
                         if (fos != null) {

@@ -37,6 +37,8 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 // Portions Copyright [2021] Payara Foundation and/or affilitates
 
 package com.sun.enterprise.security.common;
@@ -150,8 +152,8 @@ public class Util {
             oStream = new FileOutputStream(localFile);
             iStream = Util.class.getResourceAsStream("/config/" + fileName);
 
-            while (iStream != null && iStream.available() > 0) {
-                oStream.write(iStream.read());
+            if (iStream != null) {
+                iStream.transferTo(oStream);
             }
         } finally {
             if (oStream != null) {

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-//Portions Copyright [2016-2024] [Payara Foundation and/or its affiliates]
+//Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.internal.deployment;
 
@@ -389,11 +389,7 @@ public abstract class GenericSniffer implements Sniffer {
         }
         is.reset();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        int bytesRead;
-        final byte [] buffer = new byte[1024];
-        while (( bytesRead = is.read(buffer)) != -1 ) {
-            baos.write(buffer, 0, bytesRead);
-        }
+        is.transferTo(baos);
         try {
             rdr.close();
         } catch (XMLStreamException ex) {

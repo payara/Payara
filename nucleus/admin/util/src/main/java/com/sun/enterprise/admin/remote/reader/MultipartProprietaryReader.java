@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-//Portions Copyright [2022-2024] [Payara Foundation and/or its affiliates]
+//Portions Copyright 2022-2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.admin.remote.reader;
 
 import com.sun.enterprise.admin.remote.ParamsWithPayload;
@@ -206,11 +206,7 @@ public class MultipartProprietaryReader implements ProprietaryReader<ParamsWithP
         }
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            byte[] buff = new byte[256];
-            int count;
-            while ((count = is.read(buff)) > 0) {
-                baos.write(buff, 0, count);
-            }
+            is.transferTo(baos);
             return baos.toString("UTF-8");
         } finally {
             try { is.close(); } catch (Exception ex) {}
