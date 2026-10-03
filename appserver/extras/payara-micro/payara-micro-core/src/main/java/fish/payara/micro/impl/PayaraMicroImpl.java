@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2026 Payara Foundation and/or its affiliates
+// Portions Copyright 2026-2026 Payara Foundation and/or its affiliates
 
 package fish.payara.micro.impl;
 
@@ -60,6 +60,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Path;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1035,7 +1036,7 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
         resetLogging(loggingProperty);
         // If it's been enabled, watch the log file for changes
         if (enableDynamicLogging) {
-            PayaraFileWatcher.watch(new File(loggingProperty).toPath(), () -> {
+            PayaraFileWatcher.watch(Path.of(loggingProperty), () -> {
                 LOGGER.info("Logging file modified, resetting logging");
                 resetLogging(loggingProperty);
             });
