@@ -37,6 +37,8 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package fish.payara.nucleus.microprofile.config.source;
 
 import com.sun.enterprise.util.OS;
@@ -527,7 +529,7 @@ public class DirConfigSourceTest {
     
     public static BasicFileAttributes writeFile(Path filepath, String content) throws IOException {
         Files.createDirectories(filepath.getParent());
-        Files.write(filepath, content.getBytes(StandardCharsets.UTF_8));
+        Files.writeString(filepath, content, StandardCharsets.UTF_8);
         return Files.readAttributes(filepath, BasicFileAttributes.class);
     }
     

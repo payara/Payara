@@ -37,6 +37,8 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package fish.payara.nucleus.microprofile.config.source;
 
 import fish.payara.nucleus.executorservice.PayaraExecutorService;
@@ -455,7 +457,7 @@ public class DirConfigSource extends PayaraConfigSource implements ConfigSource 
     static final DirProperty readPropertyFromPath(Path path, BasicFileAttributes mainAtts, Path rootPath) throws IOException {
         if (Files.exists(path) && Files.isRegularFile(path) && Files.isReadable(path)) {
             return new DirProperty(
-                new String(Files.readAllBytes(path), StandardCharsets.UTF_8),
+                Files.readString(path, StandardCharsets.UTF_8),
                 mainAtts.lastModifiedTime(),
                 path.toAbsolutePath()
             );
