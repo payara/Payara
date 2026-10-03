@@ -37,13 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2026 Payara Foundation and/or its affiliates
+// Portions Copyright 2026-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.uberjar.builder.instanceroot;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.net.JarURLConnection;
 import java.net.URI;
 import java.net.URL;
@@ -99,8 +99,7 @@ public class InstanceRootBuilderUtil {
                 // create directory.
                 if (!f.exists() || overwrite) {
                     f.getParentFile().mkdirs();
-                    FileOutputStream fos = new FileOutputStream(new File(destDir, path));
-                    stream.transferTo(fos);
+                    Files.copy(stream, f.toPath());
                     logger.fine("Created " + f);
                 }
             } catch (Exception ex) {
