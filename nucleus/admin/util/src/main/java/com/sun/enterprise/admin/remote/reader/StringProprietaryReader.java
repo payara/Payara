@@ -37,14 +37,14 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2026 Payara Foundation and/or its affiliates
+// Portions Copyright 2026-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.admin.remote.reader;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.nio.charset.StandardCharsets;
 
 /**
  *
@@ -63,9 +63,7 @@ public class StringProprietaryReader implements ProprietaryReader<String> {
 
     @Override
     public String readFrom(final InputStream is, final String contentType) throws IOException {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        is.transferTo(baos);
-        return baos.toString("UTF-8");
+        return new String(is.readAllBytes(), StandardCharsets.UTF_8);
     }
     
 }
