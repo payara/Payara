@@ -77,6 +77,7 @@ import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import javax.security.auth.Subject;
 import org.glassfish.exousia.AuthorizationService;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 
 import static com.sun.enterprise.security.ee.authorization.GlassFishToExousiaConverter.getConstraintsFromBundle;
 import static com.sun.enterprise.security.ee.authorization.GlassFishToExousiaConverter.getSecurityRoleRefsFromBundle;
@@ -150,7 +151,7 @@ public class WebAuthorizationManagerService {
     private PermissionCache uncheckedPermissionCache;
 
     // ProbeProvider
-    private final WebSecurityDeployerProbeProvider probeProvider = new WebSecurityDeployerProbeProvider();
+    private final WebSecurityDeployerProbeProvider probeProvider = ProbeDispatchers.get(WebSecurityDeployerProbeProvider.class);
     private boolean register = true;
 
     private static final ThreadLocal<HttpServletRequest> currentRequest = new ThreadLocal<>();

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.monitoring.stats;
 
@@ -92,6 +92,7 @@ public class EjbCacheStatsProvider {
     private static final Logger _logger = EjbContainerUtilImpl.getLogger();
 
     private long beanId;
+    private String invokerId;
     private String appName = null;
     private String moduleName = null;
     private String beanName = null;
@@ -99,10 +100,11 @@ public class EjbCacheStatsProvider {
     private EjbCacheStatsProviderDelegate delegate;
 
     public EjbCacheStatsProvider(EjbCacheStatsProviderDelegate delegate, long beanId,
-            String appName, String moduleName, String beanName) {
+            String invokerId, String appName, String moduleName, String beanName) {
 
         this.delegate = delegate;
         this.beanId = beanId;
+        this.invokerId = invokerId;
         this.appName = appName;
         this.moduleName = moduleName;
         this.beanName = beanName;
@@ -124,7 +126,6 @@ public class EjbCacheStatsProvider {
     }
 
     public void register() {
-        String invokerId = EjbMonitoringUtils.getInvokerId(appName, moduleName, beanName);
         String node = EjbMonitoringUtils.registerSubComponent(
                 appName, moduleName, beanName, "bean-cache", this, invokerId);
         if (node != null) {

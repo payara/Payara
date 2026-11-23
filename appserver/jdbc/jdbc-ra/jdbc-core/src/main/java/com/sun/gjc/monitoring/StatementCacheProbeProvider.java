@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.monitoring;
 
@@ -51,7 +52,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  */
 @ProbeProvider(moduleProviderName=JdbcRAConstants.GLASSFISH,
 moduleName=JdbcRAConstants.JDBCRA, probeProviderName=JdbcRAConstants.STATEMENT_CACHE_PROBE)
-public class StatementCacheProbeProvider {
+public interface StatementCacheProbeProvider {
 
     /**
      * Emits probe event/notification that the given connection pool
@@ -61,7 +62,7 @@ public class StatementCacheProbeProvider {
      * @param increment number of times the statement cache was hit
      */
     @Probe(name=JdbcRAConstants.STATEMENT_CACHE_HIT)
-    public void statementCacheHitEvent(@ProbeParam("poolName") String poolName,
+    default void statementCacheHitEvent(@ProbeParam("poolName") String poolName,
                                        @ProbeParam("appName") String appName,
                                        @ProbeParam("moduleName") String moduleName
                                        ) {
@@ -76,7 +77,7 @@ public class StatementCacheProbeProvider {
      * @param increment number of times the statement cache was missed
      */
     @Probe(name=JdbcRAConstants.STATEMENT_CACHE_MISS)
-    public void statementCacheMissEvent(@ProbeParam("poolName") String poolName,
+    default void statementCacheMissEvent(@ProbeParam("poolName") String poolName,
                                         @ProbeParam("appName") String appName,
                                         @ProbeParam("moduleName") String moduleName
                                         ) {

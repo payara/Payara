@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.ejb.mdb.monitoring.stats;
 
@@ -59,9 +59,9 @@ public class MessageDrivenBeanStatsProvider extends EjbMonitoringStatsProvider {
     private CountStatisticImpl messageCount = new CountStatisticImpl("MessageCount",
             "count", "Number of messages received for a message-driven bean");
 
-    public MessageDrivenBeanStatsProvider(long beanId, String appName, String moduleName,
+    public MessageDrivenBeanStatsProvider(long beanId, String invokerId, String appName, String moduleName,
             String beanName) {
-        super(beanId, appName, moduleName, beanName);
+        super(beanId, invokerId, appName, moduleName, beanName);
     }
 
     @ManagedAttribute(id="messagecount")

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.monitoring.stats;
 
@@ -66,6 +66,7 @@ public abstract class EjbMonitoringStatsProvider {
 
     Map<String, EjbMethodStatsProvider> methodMonitorMap;
 
+    String invokerId;
     String appName = null;
     String moduleName = null;
     String beanName = null;
@@ -80,9 +81,10 @@ public abstract class EjbMonitoringStatsProvider {
 
     static final Logger _logger = EjbContainerUtilImpl.getLogger();
 
-    public EjbMonitoringStatsProvider(long beanId, String appName, String moduleName,
+    public EjbMonitoringStatsProvider(long beanId, String invokerId, String appName, String moduleName,
             String beanName) {
         this.beanId = beanId;
+        this.invokerId = invokerId;
         this.appName = appName;
         this.moduleName = moduleName;
         this.beanName = beanName;
@@ -112,7 +114,6 @@ public abstract class EjbMonitoringStatsProvider {
     }
 
     public void register() {
-        String invokerId = EjbMonitoringUtils.getInvokerId(appName, moduleName, beanName);
         String beanSubTreeNode = EjbMonitoringUtils.registerComponent(
                 appName, moduleName, beanName, this, invokerId);
         if (beanSubTreeNode != null) {

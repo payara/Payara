@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.resource.pool;
 
@@ -103,12 +103,6 @@ public class PoolLifeCycleListenerRegistry implements PoolLifeCycleListener {
         }
         //Its not needed to remove pool life cycle listener from the pool since
         //the pool will already be destroyed.
-    }
-
-    public void toString(StringBuilder stackTrace) {
-        for (PoolLifeCycleListener listener : poolListenersList) {
-            listener.toString(stackTrace);
-        }
     }
 
     public void connectionAcquired(long resourceHandleId) {

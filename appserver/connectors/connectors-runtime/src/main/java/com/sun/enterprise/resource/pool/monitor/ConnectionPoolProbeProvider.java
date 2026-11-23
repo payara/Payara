@@ -42,12 +42,12 @@
 package com.sun.enterprise.resource.pool.monitor;
 
 /**
- * An abstract class that houses the common implementations of various probe
- * providers. All probe providers extend this implementation.
+ * An interface that houses the common implementations of various probe
+ * providers. The probe providers implement this interface.
  *
  * @author Shalini M
  */
-public abstract class ConnectionPoolProbeProvider {
+public interface ConnectionPoolProbeProvider {
 
     /**
      * Emits probe event/notification that the given  connection pool
@@ -58,7 +58,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param moduleName module-name in which the pool is defined
      * @param increment number of times the validation failed
      */
-    public void connectionValidationFailedEvent(String poolName, String appName, String moduleName, int increment) {
+    default void connectionValidationFailedEvent(String poolName, String appName, String moduleName, int increment) {
     }
 
     /**
@@ -69,7 +69,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionTimedOutEvent(String poolName, String appName, String moduleName) {
+    default void connectionTimedOutEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -80,7 +80,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void potentialConnLeakEvent(String poolName, String appName, String moduleName) {
+    default void potentialConnLeakEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -91,7 +91,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void decrementNumConnFreeEvent(String poolName, String appName, String moduleName) {
+    default void decrementNumConnFreeEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -104,7 +104,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param beingDestroyed if the connection is destroyed due to error
      * @param steadyPoolSize
      */
-    public void incrementNumConnFreeEvent(String poolName, String appName, String moduleName, boolean beingDestroyed,
+    default void incrementNumConnFreeEvent(String poolName, String appName, String moduleName, boolean beingDestroyed,
             int steadyPoolSize) {
     }
 
@@ -116,7 +116,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void decrementConnectionUsedEvent(String poolName, String appName, String moduleName) {
+    default void decrementConnectionUsedEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -127,7 +127,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionUsedEvent(String poolName, String appName, String moduleName) {
+    default void connectionUsedEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -139,7 +139,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param moduleName module-name in which the pool is defined
      * @param count number of connections freed to pool
      */
-    public void connectionsFreedEvent(String poolName, String appName, String moduleName, int count) {
+    default void connectionsFreedEvent(String poolName, String appName, String moduleName, int count) {
     }
 
     /**
@@ -152,7 +152,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param moduleName module-name in which the pool is defined
      * @param timeTakenInMillis time taken to serve a connection
      */
-    public void connectionRequestServedEvent(String poolName, String appName, String moduleName, long timeTakenInMillis) {
+    default void connectionRequestServedEvent(String poolName, String appName, String moduleName, long timeTakenInMillis) {
     }
 
     /**
@@ -163,7 +163,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionDestroyedEvent(String poolName, String appName, String moduleName) {
+    default void connectionDestroyedEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -174,7 +174,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionAcquiredEvent(String poolName, String appName, String moduleName) {
+    default void connectionAcquiredEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -185,7 +185,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionReleasedEvent(String poolName, String appName, String moduleName) {
+    default void connectionReleasedEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -196,10 +196,10 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionCreatedEvent(String poolName, String appName, String moduleName) {
+    default void connectionCreatedEvent(String poolName, String appName, String moduleName) {
     }
 
-    public void toString(String poolName, String appName, String moduleName, StringBuilder stackTrace) {
+    default void toString(String poolName, String appName, String moduleName, StringBuilder stackTrace) {
     }
 
     /**
@@ -210,7 +210,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionMatchedEvent(String poolName, String appName, String moduleName) {
+    default void connectionMatchedEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -222,7 +222,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionNotMatchedEvent(String poolName, String appName, String moduleName) {
+    default void connectionNotMatchedEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -233,7 +233,7 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionRequestQueuedEvent(String poolName, String appName, String moduleName) {
+    default void connectionRequestQueuedEvent(String poolName, String appName, String moduleName) {
     }
 
     /**
@@ -244,6 +244,6 @@ public abstract class ConnectionPoolProbeProvider {
      * @param appName application-name in which the pool is defined
      * @param moduleName module-name in which the pool is defined
      */
-    public void connectionRequestDequeuedEvent(String poolName, String appName, String moduleName) {
+    default void connectionRequestDequeuedEvent(String poolName, String appName, String moduleName) {
     }
 }

@@ -52,7 +52,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * @author Shalini M
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="jdbc", probeProviderName="connection-pool")
-public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
+public interface JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
 
     /**
      * Emits probe event/notification that the given jdbc connection pool
@@ -63,7 +63,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionValidationFailedEvent")
     @Override
-    public void connectionValidationFailedEvent(
+    default void connectionValidationFailedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName,
@@ -77,7 +77,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionTimedOutEvent")
     @Override
-    public void connectionTimedOutEvent(@ProbeParam("poolName") String poolName,
+    default void connectionTimedOutEvent(@ProbeParam("poolName") String poolName,
                                         @ProbeParam("appName") String appName,
                                         @ProbeParam("moduleName") String moduleName
                                         ) { }
@@ -90,7 +90,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="potentialConnLeakEvent")
     @Override
-    public void potentialConnLeakEvent(@ProbeParam("poolName") String poolName,
+    default void potentialConnLeakEvent(@ProbeParam("poolName") String poolName,
                                        @ProbeParam("appName") String appName,
                                        @ProbeParam("moduleName") String moduleName
                                        ) { }
@@ -104,7 +104,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="decrementNumConnFreeEvent")
     @Override
-    public void decrementNumConnFreeEvent(
+    default void decrementNumConnFreeEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName
@@ -120,7 +120,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="incrementNumConnFreeEvent")
     @Override
-    public void incrementNumConnFreeEvent(
+    default void incrementNumConnFreeEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName,
@@ -135,7 +135,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="decrementConnectionUsedEvent")
     @Override
-    public void decrementConnectionUsedEvent(
+    default void decrementConnectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName
@@ -149,7 +149,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionUsedEvent")
     @Override
-    public void connectionUsedEvent(
+    default void connectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName
@@ -164,7 +164,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionsFreedEvent")
     @Override
-    public void connectionsFreedEvent(
+    default void connectionsFreedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName,
@@ -180,7 +180,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionRequestServedEvent")
     @Override
-    public void connectionRequestServedEvent(
+    default void connectionRequestServedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName,
@@ -194,7 +194,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionDestroyedEvent")
     @Override
-    public void connectionDestroyedEvent(
+    default void connectionDestroyedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName
@@ -208,7 +208,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionAcquiredEvent")
     @Override
-    public void connectionAcquiredEvent(
+    default void connectionAcquiredEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName
@@ -222,7 +222,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionReleasedEvent")
     @Override
-    public void connectionReleasedEvent(@ProbeParam("poolName") String poolName,
+    default void connectionReleasedEvent(@ProbeParam("poolName") String poolName,
                                         @ProbeParam("appName") String appName,
                                         @ProbeParam("moduleName") String moduleName
                                         ) { }
@@ -235,17 +235,11 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionCreatedEvent")
     @Override
-    public void connectionCreatedEvent(@ProbeParam("poolName") String poolName,
+    default void connectionCreatedEvent(@ProbeParam("poolName") String poolName,
                                        @ProbeParam("appName") String appName,
                                        @ProbeParam("moduleName") String moduleName
                                        ) { }
 
-    @Probe(name="toString", hidden=true)
-    @Override
-    public void toString(@ProbeParam("poolName") String poolName,
-                         @ProbeParam("appName") String appName,
-                         @ProbeParam("moduleName") String moduleName,
-            @ProbeParam("stackTrace") StringBuilder stackTrace) { }
 
     /**
      * Emits probe event/notification that a connection under test matches the
@@ -255,7 +249,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionMatchedEvent")
     @Override
-    public void connectionMatchedEvent(@ProbeParam("poolName") String poolName,
+    default void connectionMatchedEvent(@ProbeParam("poolName") String poolName,
                                        @ProbeParam("appName") String appName,
                                        @ProbeParam("moduleName") String moduleName
                                        ) { }
@@ -269,7 +263,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionNotMatchedEvent")
     @Override
-    public void connectionNotMatchedEvent(@ProbeParam("poolName") String poolName,
+    default void connectionNotMatchedEvent(@ProbeParam("poolName") String poolName,
                                           @ProbeParam("appName") String appName,
                                           @ProbeParam("moduleName") String moduleName
                                           ) { }
@@ -282,7 +276,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionRequestQueuedEvent")
     @Override
-    public void connectionRequestQueuedEvent(@ProbeParam("poolName") String poolName,
+    default void connectionRequestQueuedEvent(@ProbeParam("poolName") String poolName,
                                              @ProbeParam("appName") String appName,
                                              @ProbeParam("moduleName") String moduleName
                                              ) { }
@@ -295,7 +289,7 @@ public class JdbcConnPoolProbeProvider extends ConnectionPoolProbeProvider {
      */
     @Probe(name="connectionRequestDequeuedEvent")
     @Override
-    public void connectionRequestDequeuedEvent(@ProbeParam("poolName") String poolName,
+    default void connectionRequestDequeuedEvent(@ProbeParam("poolName") String poolName,
                                                @ProbeParam("appName") String appName,
                                                @ProbeParam("moduleName") String moduleName
                                                ) { }

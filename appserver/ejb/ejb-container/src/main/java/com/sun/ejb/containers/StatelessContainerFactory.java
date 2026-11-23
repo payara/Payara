@@ -58,7 +58,13 @@ public class StatelessContainerFactory extends BaseContainerFactory implements
                                      DeploymentContext deployContext)
             throws Exception {
         StatelessSessionContainer slsbContainer = new StatelessSessionContainer(ejbDescriptor, loader, getSecurityManager(ejbDescriptor));
-        slsbContainer.initializeHome();
+        try {
+            slsbContainer.initializeHome();
+        } catch (Exception | Error e) {
+            // a container that fails to create is never undeployed: release what its monitoring registered
+            slsbContainer.unregisterProbeListeners();
+            throw e;
+        }
         return slsbContainer;
     }
 }

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.monitoring.stats;
 
@@ -73,20 +73,21 @@ public class EjbTimedObjectStatsProvider {
 
     private static final Logger _logger = EjbContainerUtilImpl.getLogger();
 
+    private String invokerId;
     private String appName = null;
     private String moduleName = null;
     private String beanName = null;
     private boolean registered = false;
 
-    public EjbTimedObjectStatsProvider(String appName, String moduleName,
+    public EjbTimedObjectStatsProvider(String invokerId, String appName, String moduleName,
             String beanName) {
+        this.invokerId = invokerId;
         this.appName = appName;
         this.moduleName = moduleName;
         this.beanName = beanName;
     }
 
     public void register() {
-        String invokerId = EjbMonitoringUtils.getInvokerId(appName, moduleName, beanName);
         String node = EjbMonitoringUtils.registerSubComponent(
                 appName, moduleName, beanName, "timers", this, invokerId);
         if (node != null) {

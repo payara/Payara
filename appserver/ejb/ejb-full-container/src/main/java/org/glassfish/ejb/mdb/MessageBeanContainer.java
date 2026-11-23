@@ -228,6 +228,8 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             if (messageBeanClient_ != null) {
                 messageBeanClient_.close();
             }
+            // a container that fails to create is never undeployed: release what its monitoring registered
+            unregisterProbeListeners();
 
             _logger.log(Level.SEVERE, "containers.mdb.create_container_exception", new Object[] { desc.getName(), ex.toString() });
             _logger.log(Level.SEVERE, ex.getClass().getName(), ex);
@@ -242,7 +244,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
     protected void registerMonitorableComponents(Method[] msgListenerMethods) {
         super.registerMonitorableComponents();
                 poolProbeListener = new EjbPoolStatsProvider(messageBeanPool_,
-                        getContainerId(), containerInfo.appName, containerInfo.modName,
+                        getContainerId(), containerInfo.invokerId, containerInfo.appName, containerInfo.modName,
                         containerInfo.ejbName);
                 poolProbeListener.register();
         // registryMediator.registerProvider(messageBeanPool_);
@@ -253,7 +255,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
     @Override
     protected EjbMonitoringStatsProvider getMonitoringStatsProvider(
             String appName, String modName, String ejbName) {
-        return new MessageDrivenBeanStatsProvider(getContainerId(), appName, modName, ejbName);
+        return new MessageDrivenBeanStatsProvider(getContainerId(), containerInfo.invokerId, appName, modName, ejbName);
     }
 
     @Override
