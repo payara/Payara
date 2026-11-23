@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019-2021] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.flashlight.impl.provider;
 
@@ -53,7 +53,10 @@ import org.glassfish.api.monitoring.DTraceContract;
 import org.glassfish.flashlight.FlashlightLoggerInfo;
 import static org.glassfish.flashlight.FlashlightLoggerInfo.*;
 import org.glassfish.flashlight.FlashlightUtils;
+import org.glassfish.flashlight.dispatch.AbstractProbeDispatch;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.flashlight.impl.client.FlashlightProbeClientMediator;
+import org.glassfish.flashlight.impl.dispatch.KeyedDispatch;
 import org.glassfish.flashlight.provider.*;
 import org.glassfish.flashlight.impl.core.*;
 import org.glassfish.flashlight.provider.ProbeProviderFactory;
@@ -165,6 +168,10 @@ public class FlashlightProbeProviderFactory
             throw new NullPointerException("providerClazz cannot be null");
         }
 
+        if (ProbeDispatchers.isMigrated(providerClazz)) {
+            return migratedProvider(providerClazz, invokerId);
+        }
+
         ProbeProvider provAnn = providerClazz.getAnnotation(ProbeProvider.class);
 
         String moduleProviderName = null;
@@ -213,6 +220,10 @@ public class FlashlightProbeProviderFactory
     		String probeProviderName, String invokerId,
     		Class<T> providerClazz)
             throws InstantiationException, IllegalAccessException {
+
+        if (providerClazz != null && ProbeDispatchers.isMigrated(providerClazz)) {
+            return migratedProvider(providerClazz, invokerId);
+        }
 
         String origProbeProviderName = probeProviderName;
         Class<T> oldProviderClazz = providerClazz;
@@ -335,6 +346,19 @@ public class FlashlightProbeProviderFactory
         return inst;
     }
 
+    /**
+     * A migrated provider has no FlashlightProbe objects, no generated class and no class
+     * transformation: its probes are in the dispatcher catalog (built by the isMigrated call),
+     * and the caller gets the dispatcher, which implements the provider interface.
+     */
+    private <T> T migratedProvider(Class<T> providerClazz, String invokerId) {
+        if (logger.isLoggable(Level.FINE)) {
+            logger.log(Level.FINE, "Probe provider {0} is migrated, returning its dispatcher (keyed: {1})",
+                    new Object[]{providerClazz.getName(), invokerId != null});
+        }
+        return invokerId == null ? ProbeDispatchers.get(providerClazz) : KeyedDispatch.get(providerClazz, invokerId);
+    }
+
     private void createProbe(String origProbeProviderName, FlashlightProbeProvider genericProvider,
             FlashlightProbeProvider provider, String probeName, boolean self, boolean hidden,
             Method m, String moduleProviderName, String moduleName,
@@ -369,6 +393,10 @@ public class FlashlightProbeProviderFactory
     }
 
     public void unregisterProbeProvider(Object probeProvider) {
+        if (probeProvider instanceof AbstractProbeDispatch) {
+            KeyedDispatch.release(probeProvider);
+            return;
+        }
         try {
             ProbeProviderRegistry ppRegistry = ProbeProviderRegistry.getInstance();
             FlashlightProbeProvider fProbeProvider =

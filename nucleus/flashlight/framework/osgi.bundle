@@ -41,6 +41,7 @@
 -exportcontents: \
                             org.glassfish.flashlight.client; \
                             org.glassfish.flashlight.impl.client; \
+                            org.glassfish.flashlight.dispatch; \
                             org.glassfish.flashlight.provider; version=${project.osgi.version}
 
 DynamicImport-Package: \

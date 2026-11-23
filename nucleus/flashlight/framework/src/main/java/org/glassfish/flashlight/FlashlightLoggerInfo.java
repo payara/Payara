@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package org.glassfish.flashlight;
 
 import java.util.logging.Logger;
@@ -185,5 +186,18 @@ public class FlashlightLoggerInfo {
             level = "WARNING")
     public static final String DTRACE_UNEXPECTED_EXCEPTION = LOGMSG_PREFIX + "-00515";
 
-}
+    @LogMessageInfo(
+            message = "Listener class {0} implements the migrated probe provider interface(s) {1}; its @ProbeListener methods {2} for those probes are ignored",
+            cause = "The class both implements a probe provider interface and declares @ProbeListener methods for its probes",
+            action = "Remove the @ProbeListener methods, the interface methods receive the events",
+            level = "WARNING")
+    public static final String LISTENER_METHODS_SKIPPED = LOGMSG_PREFIX + "-00516";
 
+    @LogMessageInfo(
+            message = "Probe listener {0} threw {1}; further failures of this listener are not logged",
+            cause = "A listener of a migrated probe provider threw an exception while an event was delivered",
+            action = "Fix the listener; the exception did not reach the probing code or the other listeners",
+            level = "WARNING")
+    public static final String LISTENER_FAILED = LOGMSG_PREFIX + "-00517";
+
+}

@@ -38,6 +38,7 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package org.glassfish.flashlight;
 
 import com.sun.enterprise.config.serverbeans.MonitoringService;
@@ -416,7 +417,7 @@ public class FlashlightUtils {
     private static volatile MonitoringService monConfig;
     private static DTraceContract dt;
     private static boolean dtraceEnabled;
-    private static boolean monitoringEnabled;
+    private static volatile boolean monitoringEnabled;
     private final static Object LOCK = new Object();
     private final static Class[] INTEGRAL_CLASSES = new Class[]{
         int.class, long.class, short.class, boolean.class, char.class, byte.class,
