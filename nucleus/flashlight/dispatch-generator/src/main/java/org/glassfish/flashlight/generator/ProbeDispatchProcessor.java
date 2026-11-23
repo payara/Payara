@@ -63,8 +63,9 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
 
 /**
  * Generates {@code <Name>_Dispatch} and {@code <Name>_ClientBridge} for every top-level interface
- * annotated with {@code @ProbeProvider}, and fails the build for a class that listens, with
- * {@code @ProbeListener}, to a probe of an interface it implements.
+ * annotated with {@code @ProbeProvider}, and fails the build for a {@code @ProbeProvider} class (only
+ * interfaces are served) and for a class that listens, with {@code @ProbeListener}, to a probe of an
+ * interface it implements.
  */
 
 @SupportedAnnotationTypes({"org.glassfish.external.probe.provider.annotations.ProbeProvider",
@@ -86,6 +87,10 @@ public final class ProbeDispatchProcessor extends AbstractProcessor {
         for (Element element : roundEnv.getElementsAnnotatedWith(ProbeProvider.class)) {
             if (element.getKind() == ElementKind.INTERFACE) {
                 generate((TypeElement) element);
+            } else if (element instanceof TypeElement) {
+                ProviderModel.error(processingEnv, element, ((TypeElement) element).getQualifiedName()
+                        + ": a @ProbeProvider must be a top-level interface; probe provider classes were served by"
+                        + " the Flashlight agent, which was removed");
             }
         }
         checkListeners(roundEnv);

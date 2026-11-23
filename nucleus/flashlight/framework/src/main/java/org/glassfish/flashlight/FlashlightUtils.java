@@ -45,12 +45,8 @@ import com.sun.enterprise.config.serverbeans.MonitoringService;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
-import java.util.*;
 
-import org.glassfish.external.probe.provider.annotations.Probe;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
-import org.glassfish.flashlight.impl.core.FlashlightProbeProvider;
-import org.glassfish.flashlight.provider.FlashlightProbe;
 import org.glassfish.hk2.api.ServiceLocator;
 
 /**
@@ -73,12 +69,9 @@ public class FlashlightUtils {
         return monitoringEnabled;
     }
 
-    /** bnevins -- I see 2 exact copies of this big chunk of code -- so I moved it here!
-     * bnevins Oct 18, 2009 -- I can't see any reason why we FORCE users to annotate every single
-     * parameter!   We should just make a name up if they don't provide one.  Since such
-     * names  are not saved to the byte code it can't have any runtime effect.
-     * @param method
-     * @return
+    /**
+     * The names of the probe parameters: the {@code @ProbeParam} value, or a made up name from the
+     * type and the index for a parameter that is not annotated.
      */
     public static String[] getParamNames(Method method) {
         Class<?>[] paramTypes = method.getParameterTypes();
@@ -91,111 +84,6 @@ public class FlashlightUtils {
             ++index;
         }
         return paramNames;
-    }
-
-    /**
-     * return the Methods in the clazz that are annotated as Probe.
-     * Note that we use getMethods() not getDeclaredMethods()
-     * This allows a hierarchy of Probe Providers
-     * @param clazz
-     * @return a List of legal Methods null will never be returned.
-     */
-    public static List<Method> getProbeMethods(Class<?> clazz) {
-        List<Method> list = new LinkedList<Method>();
-
-        for (Method m : clazz.getDeclaredMethods())
-            if (m.getAnnotation(Probe.class) != null)
-                list.add(m);
-
-        return list;
-    }
-
-    public static boolean isIntegralOrFloat(Class clazz) {
-        for (Class c : INTEGRAL_FLOAT_CLASSES) {
-            if (c.equals(clazz))
-                return true;
-        }
-        return false;
-    }
-
-    public static boolean compareIntegralOrFloat(Class c1, Class c2) {
-        // first make sure they are both in the 12 element array of legal classes
-        if (!isIntegralOrFloat(c1) || !isIntegralOrFloat(c2))
-            return false;
-
-        // next a sanity check -- they ought to be different classes but let's check anyways!
-        if (c1.equals(c2))
-            return true;
-
-        if (c1.equals(short.class)) {
-            return c2.equals(Short.class);
-        }
-        if (c1.equals(long.class)) {
-            return c2.equals(Long.class);
-        }
-        if (c1.equals(int.class)) {
-            return c2.equals(Integer.class);
-        }
-        if (c1.equals(byte.class)) {
-            return c2.equals(Byte.class);
-        }
-        if (c1.equals(char.class)) {
-            return c2.equals(Character.class);
-        }
-        if (c1.equals(boolean.class)) {
-            return c2.equals(Boolean.class);
-        }
-        if (c1.equals(float.class)) {
-            return c2.equals(Float.class);
-        }
-        if (c1.equals(double.class)) {
-            return c2.equals(Double.class);
-        }
-        if (c2.equals(short.class)) {
-            return c1.equals(Short.class);
-        }
-        if (c2.equals(long.class)) {
-            return c1.equals(Long.class);
-        }
-        if (c2.equals(int.class)) {
-            return c1.equals(Integer.class);
-        }
-        if (c2.equals(byte.class)) {
-            return c1.equals(Byte.class);
-        }
-        if (c2.equals(char.class)) {
-            return c1.equals(Character.class);
-        }
-        if (c2.equals(boolean.class)) {
-            return c1.equals(Boolean.class);
-        }
-        if (c2.equals(float.class)) {
-            return c1.equals(Float.class);
-        }
-        if (c2.equals(double.class)) {
-            return c1.equals(Double.class);
-        }
-
-        // can't get here!!!
-        return false;
-    }
-
-    public static String makeName(FlashlightProbeProvider provider) {
-        return makeName(provider.getModuleProviderName(),
-                provider.getModuleName(),
-                provider.getProbeProviderName());
-    }
-
-    public static String makeName(String a, String b, String c) {
-        StringBuilder sb = new StringBuilder();
-
-        sb.append(a);
-        sb.append(":");
-        sb.append(b);
-        sb.append(":");
-        sb.append(c);
-
-        return sb.toString();
     }
 
     private static String getParamName(Annotation[] annotations, Class<?>[] paramTypes, int index) {
@@ -217,28 +105,5 @@ public class FlashlightUtils {
         return name;
     }
 
-    /*
-    Will replace special characters with ascii codes
-    (to avoid problems during class creation)
-     */
-    public static String getUniqueInvokerId(String suffix) {
-        StringBuilder sb = new StringBuilder("_");
-        if (suffix != null) {
-            suffix = suffix.replace(".", "-");
-            suffix = suffix.replace(":", "-");
-            suffix = suffix.replace("-", "_");
-            String[] input = suffix.split("\\W");
-            for (String str : input) {
-                sb.append(str).append("_");
-            }
-        }
-
-        return sb.toString();
-    }
-
-    private final static Class[] INTEGRAL_FLOAT_CLASSES = new Class[]{
-        int.class, long.class, short.class, boolean.class, char.class, byte.class,
-        Integer.class, Long.class, Short.class, Boolean.class, Character.class, Byte.class,
-        float.class, Float.class, double.class, Double.class,};
     private static volatile boolean monitoringEnabled;
 }

@@ -166,15 +166,6 @@ public class GFLauncherLogger {
 
     @LogMessageInfo(
             message =
-    "Could not locate the flashlight agent here: {0}",
-    comment = "catastrophic error",
-   cause = "see message",
-    action = "Find the agent file.",
-    level = "SEVERE")
-    public static final String NO_FLASHLIGHT_AGENT = "NCLS-GFLAUNCHER-00003";
-
-    @LogMessageInfo(
-            message =
     "Will copy glassfish/lib/templates/server.policy file to domain before upgrading.",
     comment = "Upgrade Information",
     level = "INFO")

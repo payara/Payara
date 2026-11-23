@@ -58,9 +58,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.xml.ws.WebServiceException;
 import jakarta.xml.ws.http.HTTPBinding;
 
-import org.glassfish.external.probe.provider.annotations.Probe;
-import org.glassfish.external.probe.provider.annotations.ProbeParam;
-import org.glassfish.external.probe.provider.annotations.ProbeProvider;
 import org.glassfish.internal.api.Globals;
 import org.glassfish.webservices.monitoring.Endpoint;
 import org.glassfish.webservices.monitoring.WebServiceEngineImpl;
@@ -83,7 +80,6 @@ import com.sun.xml.ws.transport.http.servlet.ServletAdapter;
  * @author Bhakti Mehta
  * @author Rama Pulavarthi
  */
-@ProbeProvider(moduleProviderName = "glassfish", moduleName = "webservices", probeProviderName = "servlet-109")
 public class JAXWSServlet extends HttpServlet {
 
     private static final long serialVersionUID = 304728296263071933L;
@@ -153,13 +149,10 @@ public class JAXWSServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException {
-        startedEvent(endpoint.getEndpointAddressPath());
-
         if ("Tester".equalsIgnoreCase(request.getQueryString()) && !(HTTPBinding.HTTP_BINDING.equals(endpoint.getProtocolBinding()))) {
             Endpoint endpt = wsEngine_.getEndpoint(request.getServletPath());
             if (endpt != null && Boolean.parseBoolean(endpt.getDescriptor().getDebugging())) {
                 WebServiceTesterServlet.invoke(request, response, endpt.getDescriptor());
-                endedEvent(endpoint.getEndpointAddressPath());
                 return;
             }
         }
@@ -179,7 +172,6 @@ public class JAXWSServlet extends HttpServlet {
         } catch (Throwable t) {
             throw new ServletException(t);
         }
-        endedEvent(endpoint.getEndpointAddressPath());
     }
 
     @Override
@@ -229,16 +221,6 @@ public class JAXWSServlet extends HttpServlet {
         synchronized (this) {
             wsEngine_.removeHandler(endpoint);
         }
-    }
-
-    @Probe(name = "startedEvent")
-    private void startedEvent(@ProbeParam("endpointAddress") String endpointAddress) {
-
-    }
-
-    @Probe(name = "endedEvent")
-    private void endedEvent(@ProbeParam("endpointAddress") String endpointAddress) {
-
     }
 
     private Adapter getEndpointFor(HttpServletRequest request) {

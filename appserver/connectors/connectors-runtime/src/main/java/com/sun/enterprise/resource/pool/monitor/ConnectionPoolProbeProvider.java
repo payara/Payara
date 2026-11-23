@@ -199,9 +199,6 @@ public interface ConnectionPoolProbeProvider {
     default void connectionCreatedEvent(String poolName, String appName, String moduleName) {
     }
 
-    default void toString(String poolName, String appName, String moduleName, StringBuilder stackTrace) {
-    }
-
     /**
      * Emits probe event/notification that a connection under test matches the
      * current request for the given  connection pool <code>poolName</code>

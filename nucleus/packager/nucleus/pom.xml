@@ -206,18 +206,6 @@
             <optional>true</optional>
         </dependency>
         <dependency>
-            <groupId>fish.payara.server.internal.flashlight</groupId>
-            <artifactId>flashlight-agent</artifactId>
-            <version>${project.version}</version>
-            <optional>true</optional>
-        </dependency>
-        <dependency>
-            <groupId>fish.payara.server.internal.flashlight</groupId>
-            <artifactId>flashlight-extra-jdk-packages</artifactId>
-            <version>${project.version}</version>
-            <optional>true</optional>
-        </dependency>
-        <dependency>
             <groupId>fish.payara.server.internal.admin</groupId>
             <artifactId>nucleus-domain</artifactId>
             <version>${project.version}</version>

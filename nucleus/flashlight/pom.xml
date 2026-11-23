@@ -54,8 +54,6 @@
     <packaging>pom</packaging>
     <name>Flashlight</name>  
     <modules>
-        <module>agent</module>
-        <module>flashlight-extra-jdk-packages</module>
         <module>framework</module>
         <module>dispatch-generator</module>
         <module>dispatch-generator-tests</module>

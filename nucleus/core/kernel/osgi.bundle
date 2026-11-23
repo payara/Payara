@@ -38,7 +38,7 @@
 # holder.
 #
 
-# Portions Copyright 2016-2023 Payara Foundation and/or its affiliates
+# Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 -exportcontents: \
                         com.sun.enterprise.v3.admin; \
@@ -53,16 +53,12 @@
                         org.glassfish.kernel.embedded; \
                         org.glassfish.kernel.event; version=${project.osgi.version}
 
-# dependent flashlight package resolved at runtime
 DynamicImport-Package: fish.payara.nucleus.requesttracing, \
                        fish.payara.nucleus.requesttracing.domain, \
                        fish.payara.nucleus.requesttracing.configuration, \
                        fish.payara.nucleus.requesttracing.domain.execoptions, \
-                       org.glassfish.flashlight.provider, \
                        com.sun.pkg.client, \
-                       org.glassfish.branding, \
-                       org.objectweb.asm;password=GlassFish, \
-                       org.objectweb.asm.commons;password=GlassFish
+                       org.glassfish.branding
 
 # Only in non-OSGi embedded mode, kernel depends on logging package, so
 # optionally depend on that pkg. This way, when GF is embedded in 

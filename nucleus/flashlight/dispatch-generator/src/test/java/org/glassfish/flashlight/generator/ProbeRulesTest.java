@@ -219,10 +219,10 @@ public class ProbeRulesTest {
     }
 
     @Test
-    public void classesAreIgnored() throws IOException {
+    public void classesAreRejected() throws IOException {
         CompileHarness.Result result = CompileHarness.compile("p.K", "package p;\n" + IMPORT
                 + "@ProbeProvider public class K {\n @Probe public void a() { }\n}\n");
-        assertTrue(result.errors.toString(), result.success);
-        assertTrue(result.generated.isEmpty());
+        assertRejected(result, "p.K: a @ProbeProvider must be a top-level interface; probe provider classes were"
+                + " served by the Flashlight agent, which was removed");
     }
 }

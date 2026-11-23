@@ -131,7 +131,6 @@
                             fish.payara.deployment.transformer.api; version=${project.osgi.version}
                         </Export-Package>
                         <DynamicImport-Package>
-                            org.glassfish.flashlight.provider, \
                             org.objectweb.asm;password=GlassFish, \
                             org.objectweb.asm.commons;password=GlassFish
                         </DynamicImport-Package>

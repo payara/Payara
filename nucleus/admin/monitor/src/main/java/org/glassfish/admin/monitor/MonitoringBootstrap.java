@@ -89,10 +89,8 @@ import org.glassfish.api.event.EventListener;
 import org.glassfish.api.event.EventTypes;
 import org.glassfish.api.monitoring.ContainerMonitoring;
 import org.glassfish.flashlight.client.ProbeClientMediator;
-import org.glassfish.flashlight.impl.client.AgentAttacher;
 import org.glassfish.flashlight.provider.ProbeProviderFactory;
 import org.glassfish.flashlight.provider.ProbeProviderEventListener;
-import org.glassfish.flashlight.provider.ProbeRegistry;
 import org.glassfish.internal.api.InitRunLevel;
 import org.glassfish.internal.api.LogManager;
 import org.jvnet.hk2.config.Transactions;
@@ -131,8 +129,6 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
     @Optional
     MonitoringService monitoringService = null;
     @Inject
-    private org.glassfish.flashlight.provider.ProbeRegistry probeRegistry;
-    @Inject
     ServiceLocator habitat;
     @Inject
     Transactions transactions;
@@ -169,7 +165,6 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
         events.register(this);
 
         enableMonitoringForProbeProviders();
-        AgentAttacher.attachAgent();
         //Lets do the catch up for all the statsProviders (we might have ignored the module level changes earlier)
         if (spmd != null) {
             spmd.updateAllStatsProviders();
@@ -193,10 +188,8 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
 
     @Override
     public void preDestroy() {
-        //We need to do the cleanup for preventing errors from server starting in Embedded mode
-        ProbeRegistry.cleanup();
         if (spmd != null) {
-            spmd = new StatsProviderManagerDelegateImpl(pcm, probeRegistry, mrdr, serverEnv.getInstanceName(), monitoringService);
+            spmd = new StatsProviderManagerDelegateImpl(pcm, mrdr, serverEnv.getInstanceName(), monitoringService);
             StatsProviderManager.setStatsProviderManagerDelegate(spmd);
         }
     }
@@ -216,7 +209,7 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
             return;
 
         //Set the StatsProviderManagerDelegate, so we can start processing the StatsProviders
-        spmd = new StatsProviderManagerDelegateImpl(pcm, probeRegistry, mrdr, serverEnv.getInstanceName(), monitoringService);
+        spmd = new StatsProviderManagerDelegateImpl(pcm, mrdr, serverEnv.getInstanceName(), monitoringService);
         StatsProviderManager.setStatsProviderManagerDelegate(spmd);
         StatsProviderUtil.setStatsProviderManagerDelegate(spmd);
         if (LOGGER.isLoggable(Level.FINE))
@@ -380,7 +373,7 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
         try {
             probeProviderFactory.getProbeProvider(cls);
 
-        } catch (InstantiationException | IllegalAccessException ex) {
+        } catch (InstantiationException | IllegalAccessException | IllegalArgumentException ex) {
             LOGGER.log(Level.SEVERE, unableToLoadProbeProvider, ex);
         }
     }

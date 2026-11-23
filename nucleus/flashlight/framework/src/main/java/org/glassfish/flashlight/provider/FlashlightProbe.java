@@ -41,29 +41,21 @@
 
 package org.glassfish.flashlight.provider;
 
-import java.lang.reflect.Method;
-
-import java.util.*;
-import org.glassfish.flashlight.client.ProbeClientInvoker;
+import org.glassfish.api.monitoring.ProbeInfo;
 import org.glassfish.flashlight.client.ProbeHandle;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.List;
-import java.util.ArrayList;
-import java.util.logging.Logger;
-import java.util.logging.Level;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import org.glassfish.api.monitoring.ProbeInfo;
-import org.glassfish.flashlight.FlashlightLoggerInfo;
-
+/**
+ * The description of a probe. Probes are delivered by generated dispatchers, nothing in the server
+ * creates a {@code FlashlightProbe} any more or fires it; the type is kept so that code that
+ * implements {@code ProbeClientMediator.transformProbes(Object, List<FlashlightProbe>)}
+ * still compiles.
+ */
 public class FlashlightProbe
         implements ProbeHandle, ProbeInfo{
 
     public FlashlightProbe(int id, Class providerClazz, String moduleProviderName,
             String moduleName, String probeProviderName, String probeName,
-            String[] probeParamNames, Class[] paramTypes, boolean hidden,
-            String [] profileNames) {
+            String[] probeParamNames, Class[] paramTypes, String [] profileNames) {
         this.id = id;
         this.providerClazz = providerClazz;
         this.moduleProviderName = moduleProviderName;
@@ -72,83 +64,9 @@ public class FlashlightProbe
         this.probeName = probeName;
         this.probeDesc = moduleProviderName + ":" + moduleName + ":" +
                 probeProviderName + ":" + probeName;
-        this.hidden = hidden;
         this.profileNames = profileNames;
         this.probeParamNames = probeParamNames;
         this.paramTypes = paramTypes;
-    }
-
-    public Method getProbeMethod() {
-        return probeMethod;
-    }
-
-    public void setProbeMethod(Method probeMethod) {
-        this.probeMethod = probeMethod;
-    }
-
-    public synchronized boolean addInvoker(ProbeClientInvoker invoker) {
-    	boolean isFirst = (invokers.isEmpty() && firstTransform);
-
-        if(invokers.putIfAbsent(invoker.getId(), invoker) != null) {
-            if (logger.isLoggable(Level.FINE))
-                logger.fine("Adding an invoker that already exists: " + invoker.getId() +  "  &&&&&&&&&&");
-        }
-        else {
-            if (logger.isLoggable(Level.FINE))
-                logger.fine("Adding an Invoker that does not exist: " + invoker.getId() +   " $$$$$$$$$$$$$");
-        }
-        if (logger.isLoggable(Level.FINE)) {
-            logger.fine("Total invokers = " + invokers.size());
-        }
-        listenerEnabled.set(true);
-        firstTransform = false;
-
-        initInvokerList();
-        return isFirst;
-    }
-
-    public synchronized boolean removeInvoker(ProbeClientInvoker invoker) {
-        ProbeClientInvoker pci = invokers.remove(invoker.getId());
-
-        if(pci != null) {
-            if (logger.isLoggable(Level.FINE))
-                logger.fine("Removing an invoker that already exists: " + pci.getId() +  "  ##########");
-        }
-        else {
-            if (logger.isLoggable(Level.FINE))
-                logger.fine("Failed to remove an invoker that does not exist: " + invoker.getId() +  "  %%%%%%%%%");
-        }
-        if (logger.isLoggable(Level.FINE)) {
-            logger.fine("Total invokers = " + invokers.size());
-        }
-        
-        listenerEnabled.set(!invokers.isEmpty());
-
-        initInvokerList();
-        return listenerEnabled.get();
-    }
-
-    public void fireProbe(Object[] params) {
-        if(!listenerEnabled.get()) {
-            return;
-        }
-
-        if (parent != null) {
-            parent.fireProbe(params);
-        }
-
-        int sz = invokerList.size();
-
-        for (int i=0; i<sz; i++) {
-            ProbeClientInvoker invoker = invokerList.get(i);
-            if(invoker != null) {
-                invoker.invoke(params);
-            }
-        } 
-    }
-
-    public boolean isEnabled() {
-        return listenerEnabled.get();
     }
 
     public int getId() {
@@ -156,14 +74,14 @@ public class FlashlightProbe
     }
 
     public String getModuleProviderName() {
-		return moduleProviderName;
-	}
+        return moduleProviderName;
+    }
 
     public String getModuleName() {
         return moduleName;
     }
 
-	public String getProbeProviderName() {
+    public String getProbeProviderName() {
         return probeProviderName;
     }
 
@@ -200,61 +118,38 @@ public class FlashlightProbe
     }
 
     public Class getProviderClazz() {
-		return providerClazz;
-	}
-
-	 public String toString() {
-         StringBuilder sbldr = new StringBuilder(moduleProviderName + ":" + moduleName
-         		+ ":" + probeProviderName + ":" + probeName);
-         String delim = " (";
-         for (int i = 0; i < paramTypes.length; i++) {
-             sbldr.append(delim).append((paramTypes[i] == null) ? " " : paramTypes[i].getName());
-             sbldr.append(" ").append((probeParamNames[i] == null) ? " " : probeParamNames[i]);
-             delim = ", ";
-         }
-         if (paramTypes.length == 0)
-             sbldr.append(" (");
-         sbldr.append(")");
-
-         return sbldr.toString();
-     }
-
-    public boolean isHidden() {
-        return hidden;
+        return providerClazz;
     }
 
-    public void setParent(FlashlightProbe parent) {
-        this.parent = parent;
-    }
-    
-    public String [] getProfileNames() { return profileNames; } 
-   
-    private void initInvokerList() {
-        invokerList = new ArrayList<ProbeClientInvoker>(invokers.values());
+    public String[] getProfileNames() {
+        return profileNames;
     }
 
-    public int getInvokerCount() {
-        return invokers.size();
+    @Override
+    public String toString() {
+        StringBuilder sbldr = new StringBuilder(probeDesc);
+        String delim = " (";
+        for (int i = 0; i < paramTypes.length; i++) {
+            sbldr.append(delim).append((paramTypes[i] == null) ? " " : paramTypes[i].getName());
+            sbldr.append(" ").append((probeParamNames[i] == null) ? " " : probeParamNames[i]);
+            delim = ", ";
+        }
+        if (paramTypes.length == 0)
+            sbldr.append(" (");
+        sbldr.append(")");
+
+        return sbldr.toString();
     }
 
-    private Method probeMethod;
-    private int id;
-    private Class providerClazz;
-    private String moduleProviderName;
-    private String moduleName;
-    private String probeName;
-    private String probeProviderName;
-    private String[] probeParamNames;
-    private Class[] paramTypes;
-    private volatile List<ProbeClientInvoker> invokerList = new ArrayList(2);
+    private final int id;
+    private final Class providerClazz;
+    private final String moduleProviderName;
+    private final String moduleName;
+    private final String probeName;
+    private final String probeProviderName;
+    private final String[] probeParamNames;
+    private final Class[] paramTypes;
     private String providerJavaMethodName;
-    private AtomicBoolean listenerEnabled = new AtomicBoolean(false);
-    private String probeDesc;
-    private boolean hidden;
-    private boolean firstTransform = true;
-    private ConcurrentMap<Integer, ProbeClientInvoker> invokers = new ConcurrentHashMap<Integer, ProbeClientInvoker>();
-    private static final Logger logger = FlashlightLoggerInfo.getLogger();
-    private FlashlightProbe parent = null;
-    private String [] profileNames = null;
+    private final String probeDesc;
+    private final String[] profileNames;
 }
-

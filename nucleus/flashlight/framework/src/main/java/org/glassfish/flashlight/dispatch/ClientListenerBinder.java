@@ -53,7 +53,7 @@ import java.lang.reflect.Modifier;
 import java.util.List;
 import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
-import org.glassfish.flashlight.impl.client.ProbeClientMethodHandleImpl;
+import org.glassfish.flashlight.impl.client.FlashlightProbeClientMediator;
 
 /**
  * Binds the {@code @ProbeListener} methods of a client object to the probes of one migrated
@@ -89,7 +89,7 @@ final class ClientListenerBinder {
 
     private static final String BRIDGE_SUFFIX = "_ClientBridge";
 
-    private static final LocalStringsImpl STRINGS = new LocalStringsImpl(ProbeClientMethodHandleImpl.class);
+    private static final LocalStringsImpl STRINGS = new LocalStringsImpl(FlashlightProbeClientMediator.class);
 
     private ClientListenerBinder() {
     }

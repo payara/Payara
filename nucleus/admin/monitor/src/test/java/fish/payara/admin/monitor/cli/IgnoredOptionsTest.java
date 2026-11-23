@@ -114,15 +114,31 @@ public class IgnoredOptionsTest extends ConfigApiTest {
     }
 
     @Test
-    public void enableMonitoringAcceptsDtraceAndWarnsOnce() {
-        assertObsoleteOptions(EnableMonitoring.class, "dtrace");
+    public void enableMonitoringAcceptsPidOptionsAndDtraceAndWarnsOnce() {
+        assertObsoleteOptions(EnableMonitoring.class, "pid", "options", "dtrace");
         ParameterMap parameters = new ParameterMap();
+        parameters.add("pid", "1234");
+        parameters.add("options", "debug=true");
         parameters.add("dtrace", "true");
+        parameters.add("modules", "web-container=LOW");
         ActionReport report = run("enable-monitoring", parameters);
 
+        assertEquals(ActionReport.ExitCode.WARNING, report.getActionExitCode());
         assertEquals(1, occurrences(report.getMessage(), "have no effect"));
-        assertTrue(report.getMessage(), report.getMessage().contains("--dtrace"));
-        assertEquals(1, warningsMentioning(flashlightRecords, "--dtrace").size());
+        assertTrue(report.getMessage(), report.getMessage().contains("--pid, --options, --dtrace"));
+        assertEquals(1, warnings(flashlightRecords).size());
+        assertTrue(formatted(warnings(flashlightRecords).get(0)).contains("--pid, --options, --dtrace"));
+        assertEquals("true", monitoringService().getMonitoringEnabled());
+    }
+
+    @Test
+    public void enableMonitoringWithoutIgnoredOptionsDoesNotWarn() {
+        ActionReport report = run("enable-monitoring", new ParameterMap());
+
+        assertEquals(ActionReport.ExitCode.SUCCESS, report.getActionExitCode());
+        assertEquals(0, occurrences(report.getMessage(), "have no effect"));
+        assertTrue(warnings(flashlightRecords).isEmpty());
+        assertEquals("true", monitoringService().getMonitoringEnabled());
     }
 
     @Test
@@ -265,16 +281,6 @@ public class IgnoredOptionsTest extends ConfigApiTest {
         List<LogRecord> result = new ArrayList<>();
         for (LogRecord record : records) {
             if (record.getLevel() == Level.WARNING) {
-                result.add(record);
-            }
-        }
-        return result;
-    }
-
-    private static List<LogRecord> warningsMentioning(List<LogRecord> records, String text) {
-        List<LogRecord> result = new ArrayList<>();
-        for (LogRecord record : warnings(records)) {
-            if (formatted(record).contains(text)) {
                 result.add(record);
             }
         }
