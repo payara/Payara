@@ -278,8 +278,6 @@ public class ProbeProviderClassFileTransformer implements ClassFileTransformer {
             extends AdviceAdapter {
 
         private FlashlightProbe probe;
-        private int stateLocal;
-        private Label startFinally;
 
         ProbeProviderMethodVisitor(MethodVisitor mv, int access, String name, String desc, FlashlightProbe probe) {
             super(Opcodes.ASM9, mv, access, name, desc);
@@ -287,122 +285,7 @@ public class ProbeProviderClassFileTransformer implements ClassFileTransformer {
         }
 
         @Override
-        public void visitMaxs(int maxStack, int maxLocals) {
-            // We only setup the end of the try/finally for stateful probes only
-            if (probe.getStateful()) {
-                Label endFinally = new Label();
-                mv.visitTryCatchBlock(startFinally, endFinally, endFinally, null);
-                mv.visitLabel(endFinally);
-                onFinally(ATHROW);
-                mv.visitInsn(ATHROW);
-            }
-            mv.visitMaxs(maxStack, maxLocals);
-        }
-        
-        @Override
         protected void onMethodEnter() {
-            if (!probe.getStateful()) {
-                // Stateless probe, generate the same way as before-only advice
-                insertCode();
-                return;
-            }
-            
-            // Handle stateful probes:
-            //     localState = ProbeRegistry.invokeProbeBefore(probeId, args);
-            
-            // Declare a local to hold the state and initialize it to null
-            // Note that if we decide to make the state local variable available to the debugger in the local variable table,
-            // we can do a visitLocalVariable here as well.
-            stateLocal = newLocal(Type.getType(Object.class));
-            visitInsn(ACONST_NULL);
-            storeLocal(stateLocal);
-
-            // stateful probe, create a local and start the try/finally block
-            startFinally = new Label();
-            visitLabel(startFinally);
-
-            // invoke stateful begin
-            push(probe.getId());
-            loadArgArray();
-            invokeStatic(Type.getType(
-                    ProbeRegistry.class),
-                    org.objectweb.asm.commons.Method.getMethod(
-                    "Object invokeProbeBefore(int, Object[])"));
-
-            // Store return to local
-            storeLocal(stateLocal);
-        }
-        
-        @Override
-        protected void onMethodExit(int opcode) {
-            // For normal return path handling, we call onFinally here.
-            // The exception throw path is handled when we setup the try/finally
-            if (opcode != ATHROW) {
-                onFinally(opcode);
-            }
-        }
-    
-        private void onFinally(int opcode)  {
-            // If this is a stateful probe, we don't add anything on exit
-            if (!probe.getStateful())
-                return;
-           
-            // For the exception handling path:
-            //      ProbeRegistry.invokeProbeOnException(exceptionValue, probeid, localState);
-            if (opcode == ATHROW) {
-                // Push either a duplicate of the exception or a null
-                if (probe.getStatefulException()) {
-                    dup();                    
-                } else {
-                    visitInsn(ACONST_NULL);
-                }
-
-                // Push the probe id
-                push(probe.getId());
-
-                // Push the state from the local
-                loadLocal(stateLocal);
-                invokeStatic(Type.getType(ProbeRegistry.class),
-                        org.objectweb.asm.commons.Method.getMethod(
-                        "void invokeProbeOnException(Object, int, Object)"));
-
-            } else {
-
-                // For the normal return paths:
-                //      ProbeRegistry.invokeProbeAfter(returnValue, probeid, localState);
-
-                // Push the return value or null
-                if (probe.getStatefulReturn()) {
-                    if (opcode == RETURN) {
-                        visitInsn(ACONST_NULL);
-                    } else if (opcode == ARETURN) {
-                        dup();
-                    } else {
-                        if(opcode == LRETURN || opcode == DRETURN) {
-                            dup2();
-                        } else {
-                            dup();
-                        }
-                        box(Type.getReturnType(this.methodDesc));
-                    }
-                } else {
-                    visitInsn(ACONST_NULL);    
-                }
-
-                // Push the probe id
-                push(probe.getId());
-
-                // Push the state from the local
-                loadLocal(stateLocal);
-                invokeStatic(Type.getType(ProbeRegistry.class),
-                        org.objectweb.asm.commons.Method.getMethod(
-                        "void invokeProbeAfter(Object, int, Object)"));
-            }
-        }
-        
-        // This handles the stateless probe invocations
-        private void insertCode() {
-            //Add the body
             push(probe.getId());
             loadArgArray();
             invokeStatic(Type.getType(

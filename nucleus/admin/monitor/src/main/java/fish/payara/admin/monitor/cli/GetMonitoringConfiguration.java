@@ -1,7 +1,7 @@
 /*
     DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
 
-    Copyright (c) [2019-2021] Payara Foundation and/or its affiliates. All rights reserved.
+    Copyright (c) 2019-2026 Payara Foundation and/or its affiliates. All rights reserved.
 
     The contents of this file are subject to the terms of either the GNU
     General Public License Version 2 only ("GPL") or the Common Development
@@ -115,16 +115,15 @@ public class GetMonitoringConfiguration implements AdminCommand {
         commandInvocation = commandRunner.getCommandInvocation("get-jmx-monitoring-configuration", actionReport, context.getSubject());
         commandInvocation.execute();   
 
-        final String[] headers = {"Monitoring Enabled", "AMX Enabled", "MBeans Enabled", "DTrace Enabled"};
+        final String[] headers = {"Monitoring Enabled", "AMX Enabled", "MBeans Enabled"};
 
         ColumnFormatter columnFormatter = new ColumnFormatter(headers);
         columnFormatter.addRow(new Object[]{monitoringService.getMonitoringEnabled(), amxConfiguration.getEnabled(),
-            monitoringService.getMbeanEnabled(), monitoringService.getDtraceEnabled()});
+            monitoringService.getMbeanEnabled()});
 
         Map<String, Object> extraPropertiesMap = new HashMap<>();
         extraPropertiesMap.put("monitoringEnabled", monitoringService.getMonitoringEnabled());
         extraPropertiesMap.put("mbeanEnabled", monitoringService.getMbeanEnabled());
-        extraPropertiesMap.put("dtraceEnabled", monitoringService.getDtraceEnabled());
         extraPropertiesMap.put("amxEnabled", amxConfiguration.getEnabled());
 
         Properties extraProperties = new Properties();

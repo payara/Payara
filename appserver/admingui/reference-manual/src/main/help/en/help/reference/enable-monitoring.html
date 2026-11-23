@@ -171,8 +171,8 @@ the default value.</p>
 </dd>
 <dt class="hdlist1"><code>--dtrace</code></dt>
 <dd>
-<p>Only usable if the DTrace Monitoring module is present. Enables Oracle
-Solaris DTrace monitoring. Default value is false.</p>
+<p>Deprecated. DTrace monitoring has been removed. The option is accepted
+and ignored, and the subcommand logs a warning.</p>
 </dd>
 <dt class="hdlist1"><code>--modules</code></dt>
 <dd>
@@ -189,22 +189,14 @@ the <code>get</code> subcommand.</p>
 <dt class="hdlist1"><code>--pid</code></dt>
 <dd>
 <p>Specifies the \{product---name} JVM process identifier (PID). When
-monitoring is enabled, the <code>btrace-agent</code> is attached, based on the
+monitoring is enabled, the flashlight agent is attached, based on the
 specified PID. Need to specify only in exceptional cases when the
 system cannot determine the PID. In this situation, the subcommand
 prompts for the PID of the corresponding \{product---name}process.</p>
 </dd>
 <dt class="hdlist1"><code>--options</code></dt>
 <dd>
-<p>Sets the following <code>btrace-agent</code> options:<br></p>
-<div class="dlist">
-<dl>
-<dt class="hdlist1"><code>debug</code></dt>
-<dd>
-<p>Enables debugging for BTrace. Default value is false.</p>
-</dd>
-</dl>
-</div>
+<p>Sets the options passed to the flashlight agent when it is attached.</p>
 </dd>
 </dl>
 </div>
@@ -240,21 +232,6 @@ monitoring levels.</p>
 <div class="listingblock">
 <div class="content">
 <pre class="prettyprint highlight"><code class="language-oac_no_warn" data-lang="oac_no_warn">asadmin&gt; enable-monitoring --modules web-container=LOW:ejb-container=HIGH
-Command enable-monitoring executed successfully</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p><a id="GSRFM605"></a><a id="sthref1125"></a></p>
-</div>
-<div class="paragraph">
-<p>Example 3   Turning on Debugging for Monitoring</p>
-</div>
-<div class="paragraph">
-<p>This example turns on debugging.</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="prettyprint highlight"><code class="language-oac_no_warn" data-lang="oac_no_warn">asadmin&gt; enable-monitoring --options debug=true
 Command enable-monitoring executed successfully</code></pre>
 </div>
 </div>

@@ -66,42 +66,9 @@ public class FlashlightLoggerInfo {
     }
     
     @LogMessageInfo(
-            message = "Cannot process XML ProbeProvider, xml = {0}, \nException: {1}",
-            cause = "Possible syntax error in the ProbeProvider XML",
-            action = "Check the syntax of ProbeProvider XML",
-            level = "SEVERE")
-    public static final String CANNOT_PROCESS_XML_PROBE_PROVIDER = LOGMSG_PREFIX + "-00301";
-    
-    @LogMessageInfo(
-            message = "Cannot resolve the paramTypes, unable to create this probe - {0}",
-            cause = "Unknown Java type for the param",
-            action = "Try giving a fully qualified name for the type",
-            level = "SEVERE")
-    public static final String CANNOT_RESOLVE_PROBE_PARAM_TYPES_FOR_PROBE = LOGMSG_PREFIX + "-00302";
-    
-    @LogMessageInfo(
-            message = "Cannot resolve the paramTypes of the probe - {0}, ",
-            cause = "Unknown Java type for the param",
-            action = "Try giving a fully qualified name for the type",
-            level = "SEVERE")
-    public static final String CANNOT_RESOLVE_PROBE_PARAM_TYPES = LOGMSG_PREFIX + "-00303";
-    
-    @LogMessageInfo(
-            message = "Can not match the Probe method ({0}) with any method in the DTrace object",
-            level = "WARNING")
-    public static final String DTRACE_CANT_FIND = LOGMSG_PREFIX + "-00304";
-    
-    @LogMessageInfo(
             message = "Invalid parameters for ProbeProvider, ignoring {0}",
             level = "WARNING")
     public static final String INVALID_PROBE_PROVIDER = LOGMSG_PREFIX + "-00305";
-    
-    @LogMessageInfo(
-            message = "No Probe Provider found in Probe Provider XML",
-            cause = "Invalid Probe Provider XML",
-            action = "Check Probe Provider XML syntax",
-            level = "SEVERE")
-    public static final String NO_PROVIDER_IDENTIFIED_FROM_XML = LOGMSG_PREFIX + "-00306";
     
     @LogMessageInfo(
             message = "invalid pid, start flashlight-agent using asadmin enable-monitoring with --pid option, you may get pid using jps command",
@@ -161,32 +128,6 @@ public class FlashlightLoggerInfo {
     public static final String NO_ATTACH_GET = LOGMSG_PREFIX + "-00511";
     
     @LogMessageInfo(
-            message = "DTrace is not available.",
-            cause="This is caused if following are missing: \n1. JDK 7 is required to run DTrace\n2. glassfish-dtrace.jar value-add is required for DTrace",
-            action="Run with JDK 7 and glassfish-dtrace.jar",
-            level = "INFO")
-    public static final String DTRACE_NOT_AVAILABLE = LOGMSG_PREFIX + "-00512";
-
-    @LogMessageInfo(
-            message = "DTrace is not supported.",
-            cause="This is caused if: \n1. Operating System does not support DTrace.  Currently you must have Solaris 10 or higher for dtrace support.",
-            action="Run with Solaris 10 or higher",
-            level = "INFO")
-    public static final String DTRACE_NOT_SUPPORTED = LOGMSG_PREFIX + "-00513";
-    
-    @LogMessageInfo(
-            message = "DTrace is connected and ready.",
-            cause="This is caused if: \n1. Operating System does not support DTrace.  Currently you must have Solaris 10 or higher for dtrace support.",
-            action="Run with Solaris 10 or higher",
-            level = "INFO")
-    public static final String DTRACE_READY = LOGMSG_PREFIX + "-00514";
-
-    @LogMessageInfo(
-            message = "Unexpected exception invoking DTrace",
-            level = "WARNING")
-    public static final String DTRACE_UNEXPECTED_EXCEPTION = LOGMSG_PREFIX + "-00515";
-
-    @LogMessageInfo(
             message = "Listener class {0} implements the migrated probe provider interface(s) {1}; its @ProbeListener methods {2} for those probes are ignored",
             cause = "The class both implements a probe provider interface and declares @ProbeListener methods for its probes",
             action = "Remove the @ProbeListener methods, the interface methods receive the events",
@@ -199,5 +140,12 @@ public class FlashlightLoggerInfo {
             action = "Fix the listener; the exception did not reach the probing code or the other listeners",
             level = "WARNING")
     public static final String LISTENER_FAILED = LOGMSG_PREFIX + "-00517";
+
+    @LogMessageInfo(
+            message = "The enable-monitoring option(s) {0} have no effect in this release and are ignored",
+            cause = "The options belonged to the removed Flashlight agent and DTrace support; they are only accepted so that existing scripts keep working",
+            action = "Remove the option(s) from the command",
+            level = "WARNING")
+    public static final String IGNORED_OPTIONS = LOGMSG_PREFIX + "-00519";
 
 }

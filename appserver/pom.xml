@@ -117,7 +117,6 @@
         <module>security</module>
         <module>tests</module>
         <module>osgi-platforms</module>
-        <module>flashlight</module>
         <module>grizzly</module>
         <module>webservices</module>
         <module>orb</module>

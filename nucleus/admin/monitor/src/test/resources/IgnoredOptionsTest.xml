@@ -1,9 +1,7 @@
-<?xml version="1.0" encoding="windows-1252"?>
 <!--
-
     DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
 
-    Copyright (c) 2010 Oracle and/or its affiliates. All rights reserved.
+    Copyright (c) 2026 Payara Foundation and/or its affiliates. All rights reserved.
 
     The contents of this file are subject to the terms of either the GNU
     General Public License Version 2 only ("GPL") or the Common Development
@@ -18,8 +16,8 @@
     file and include the License file at legal/OPEN-SOURCE-LICENSE.txt.
 
     GPL Classpath Exception:
-    Oracle designates this particular file as subject to the "Classpath"
-    exception as provided by Oracle in the GPL Version 2 section of the License
+    The Payara Foundation designates this particular file as subject to the "Classpath"
+    exception as provided by the Payara Foundation in the GPL Version 2 section of the License
     file that accompanied this code.
 
     Modifications:
@@ -40,23 +38,22 @@
     holder.
 
 -->
-
-<probe-providers>
-    <probe-provider moduleProviderName="MyModuleProviderName"
-                moduleName="MyModuleName"
-                probeProviderName="MyProbeProviderName"
-                class="com.sun.enterprise.web.WebModule">
-        <probe name="MyProbeName">
-            <method>MyProbeMethodName</method>
-            <probe-param type="String" name="MyStringParam" />
-        </probe>
-        <probe name="MySecondProbeName">
-            <method>MySecondProbeMethodName</method>
-            <probe-param type="String" name="s1" />
-            <probe-param type="String" name="s2" />
-            <probe-param type="String" name="s3" />
-            <probe-param type="String" name="s4" />
-            <probe-param type="String" name="s5" />
-        </probe>
-    </probe-provider>
-</probe-providers>
+<domain log-root="${com.sun.aas.instanceRoot}/logs" application-root="${com.sun.aas.instanceRoot}/applications">
+  <security-configurations>
+    <authorization-service default="true" name="authorizationService">
+      <security-provider name="simpleAuthorization" type="Simple" provider-name="simpleAuthorizationProvider">
+        <authorization-provider-config support-policy-deploy="false" name="simpleAuthorizationProviderConfig"></authorization-provider-config>
+      </security-provider>
+    </authorization-service>
+  </security-configurations>
+  <configs>
+    <config name="server-config">
+      <monitoring-service monitoring-enabled="false">
+        <module-monitoring-levels></module-monitoring-levels>
+      </monitoring-service>
+    </config>
+  </configs>
+  <servers>
+    <server name="server" config-ref="server-config"></server>
+  </servers>
+</domain>

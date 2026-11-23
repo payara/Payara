@@ -65,7 +65,6 @@ import org.glassfish.flashlight.client.ProbeClientInvokerFactory;
 import org.glassfish.flashlight.client.ProbeClientMediator;
 import org.glassfish.flashlight.client.ProbeClientMethodHandle;
 import org.glassfish.flashlight.dispatch.ProbeDispatchers;
-import org.glassfish.flashlight.impl.core.FlashlightProbeProvider;
 import org.glassfish.flashlight.impl.dispatch.KeyedDispatch;
 import org.glassfish.flashlight.provider.FlashlightProbe;
 import org.glassfish.flashlight.provider.ProbeRegistry;
@@ -190,42 +189,6 @@ public class FlashlightProbeClientMediator
         final Method method;
         final FlashlightProbe probe;
         final ProbeClientInvoker invoker;
-    }
-
-    public Collection<ProbeClientMethodHandle> registerDTraceListener(FlashlightProbeProvider propro) {
-
-        List<ProbeClientMethodHandle> pcms = new ArrayList<>();
-        List<FlashlightProbe> probesRequiringClassTransformation = new ArrayList<>();
-
-        Object listener = registerDTraceListener(propro, pcms, probesRequiringClassTransformation);
-        transformProbes(listener, probesRequiringClassTransformation);
-
-        return pcms;
-    }
-
-    private Object registerDTraceListener(
-            FlashlightProbeProvider propro,
-            List<ProbeClientMethodHandle> pcms,
-            List<FlashlightProbe> probesRequiringClassTransformation) {
-
-        // The "listener" needs to be registered against every Probe in propro...
-
-        Collection<FlashlightProbe> probes = propro.getProbes();
-        Object listener = null;
-
-        for (FlashlightProbe probe : probes) {
-            ProbeClientInvoker invoker = ProbeClientInvokerFactory.createDTraceInvoker(probe);
-            ProbeClientMethodHandleImpl hi = new ProbeClientMethodHandleImpl(invoker.getId(), invoker, probe);
-            pcms.add(hi);
-
-            if (probe.addInvoker(invoker))
-                probesRequiringClassTransformation.add(probe);
-
-            if (listener == null)
-                listener = probe.getDTraceProviderImpl();    // all the probes in propro have the same "listener"
-        }
-
-        return listener;
     }
 
     @Override

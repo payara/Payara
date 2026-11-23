@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) 2009-2010 Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -16,8 +16,8 @@
  * file and include the License file at legal/OPEN-SOURCE-LICENSE.txt.
  *
  * GPL Classpath Exception:
- * Oracle designates this particular file as subject to the "Classpath"
- * exception as provided by Oracle in the GPL Version 2 section of the License
+ * The Payara Foundation designates this particular file as subject to the "Classpath"
+ * exception as provided by the Payara Foundation in the GPL Version 2 section of the License
  * file that accompanied this code.
  *
  * Modifications:
@@ -37,21 +37,37 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+package fish.payara.admin.monitor.cli;
 
-package org.glassfish.api.monitoring;
-
-import org.glassfish.api.monitoring.ProbeProviderInfo;
-import org.jvnet.hk2.annotations.Contract;
+import com.sun.enterprise.util.LocalStringManagerImpl;
+import java.util.logging.Level;
+import org.glassfish.admin.monitor.MLogger;
+import org.glassfish.api.ActionReport;
 
 /**
- *
- * @author bnevins
+ * Handling of options that the monitoring commands still accept but no longer act on.
  */
+final class IgnoredOptions {
 
-@Contract
-public interface DTraceContract {
-    boolean isSupported();
-    <T> T getProvider(Class<T> t);
-    <T> T getProvider(ProbeProviderInfo ppi);
-    Class getInterface(ProbeProviderInfo ppi);
+    private static final LocalStringManagerImpl LOCAL_STRINGS = new LocalStringManagerImpl(IgnoredOptions.class);
+
+    private IgnoredOptions() {
+    }
+
+    /**
+     * Warns once, in the command output and in the server log, that the given options have no effect.
+     * The exit code becomes WARNING unless the command already failed.
+     *
+     * @param report the report of the running command
+     * @param command the name of the command
+     * @param options the names of the options that were given
+     */
+    static void warn(ActionReport report, String command, String options) {
+        MLogger.getLogger().log(Level.WARNING, MLogger.IGNORED_OPTIONS, new Object[] {command, options});
+        report.appendMessage(LOCAL_STRINGS.getLocalString("ignored.options",
+                "The option(s) {1} of {0} have no effect in this release and are ignored.", command, options));
+        if (report.getActionExitCode() != ActionReport.ExitCode.FAILURE) {
+            report.setActionExitCode(ActionReport.ExitCode.WARNING);
+        }
+    }
 }

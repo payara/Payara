@@ -37,17 +37,15 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.flashlight.provider;
 
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 
 import java.util.*;
 import org.glassfish.flashlight.client.ProbeClientInvoker;
 import org.glassfish.flashlight.client.ProbeHandle;
-import org.glassfish.flashlight.client.StatefulProbeClientInvoker;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.List;
@@ -57,7 +55,6 @@ import java.util.logging.Level;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import org.glassfish.api.monitoring.ProbeInfo;
-import com.sun.enterprise.util.LocalStringManagerImpl;
 import org.glassfish.flashlight.FlashlightLoggerInfo;
 
 public class FlashlightProbe
@@ -65,8 +62,7 @@ public class FlashlightProbe
 
     public FlashlightProbe(int id, Class providerClazz, String moduleProviderName,
             String moduleName, String probeProviderName, String probeName,
-            String[] probeParamNames, Class[] paramTypes, boolean self, boolean hidden,
-            boolean stateful, boolean statefulReturn, boolean statefulException,
+            String[] probeParamNames, Class[] paramTypes, boolean hidden,
             String [] profileNames) {
         this.id = id;
         this.providerClazz = providerClazz;
@@ -76,32 +72,10 @@ public class FlashlightProbe
         this.probeName = probeName;
         this.probeDesc = moduleProviderName + ":" + moduleName + ":" +
                 probeProviderName + ":" + probeName;
-        this.hasSelf = self;
         this.hidden = hidden;
-        this.stateful = stateful;
-        this.statefulReturn = statefulReturn;
-        this.statefulException = statefulException;
         this.profileNames = profileNames;
-        
-        if (self) {
-            if (isMethodStatic()) {
-                String errStr = localStrings.getLocalString("cannotDefineSelfOnStatic", "Cannot define \"self\" on a static method - ", probeDesc);
-                throw new RuntimeException(errStr);
-            }
-            // Fill in the first slot of ParamNames with @Self and paramTypes with the providerClass type
-            this.probeParamNames = new String[probeParamNames.length+1];
-            this.paramTypes = new Class[paramTypes.length+1];
-            this.probeParamNames[0] = SELF;
-            this.paramTypes[0] = providerClazz;
-            for (int index = 0; index < probeParamNames.length; index++) {
-                this.probeParamNames[index+1] = probeParamNames[index];
-                this.paramTypes[index+1] = paramTypes[index];
-            }
-        } else {
-            this.probeParamNames = probeParamNames;
-            this.paramTypes = paramTypes;
-        }
-
+        this.probeParamNames = probeParamNames;
+        this.paramTypes = paramTypes;
     }
 
     public Method getProbeMethod() {
@@ -110,16 +84,6 @@ public class FlashlightProbe
 
     public void setProbeMethod(Method probeMethod) {
         this.probeMethod = probeMethod;
-    }
-
-    private boolean isMethodStatic() {
-        try {
-            int modifier = getProviderClazz().getDeclaredMethod(getProviderJavaMethodName(),
-                                                                    getParamTypes()).getModifiers();
-            return Modifier.isStatic(modifier);
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     public synchronized boolean addInvoker(ProbeClientInvoker invoker) {
@@ -183,75 +147,6 @@ public class FlashlightProbe
         } 
     }
 
-    public ArrayList<ProbeInvokeState> fireProbeBefore(Object[] params) {
-        if(!listenerEnabled.get()) {
-            return null;
-        }
-
-        ArrayList<ProbeInvokeState> probeInvokeStates = new ArrayList<ProbeInvokeState> (); 
-        
-        if (parent != null) {
-            ArrayList <ProbeInvokeState> parentStates = parent.fireProbeBefore(params);
-            probeInvokeStates.addAll(parentStates);
-        }
-
-        int sz = invokerList.size();
-
-        for (int i=0; i<sz; i++) {
-            StatefulProbeClientInvoker invoker = (StatefulProbeClientInvoker) invokerList.get(i);
-            if(invoker != null) {
-                probeInvokeStates.add(new ProbeInvokeState(invoker.getId(),
-                                               invoker.invokeBefore(params)));
-            }
-        } 
-        
-        return probeInvokeStates;
-    }
-
-    public void fireProbeAfter(Object returnValue, ArrayList<ProbeInvokeState> states) {
-        if(!listenerEnabled.get()) {
-            return;
-        }
-       
-        if (parent != null) {
-            parent.fireProbeAfter(returnValue, states);
-        }
-
-        int sz = invokerList.size();
-
-        int stateIndex = -1;
-        for (int i=0; i<sz; i++) {
-            StatefulProbeClientInvoker invoker = (StatefulProbeClientInvoker)invokerList.get(i);
-            if(invoker != null) {
-                stateIndex = findStateIndex(invoker.getId(), states);
-                if (stateIndex >= 0)
-                    invoker.invokeAfter(states.get(stateIndex).getState(), returnValue);
-            }
-        } 
-    }
-    
-    public void fireProbeOnException(Object exceptionValue, ArrayList<ProbeInvokeState> states) {
-        if(!listenerEnabled.get()) {
-            return;
-        }
-       
-        if (parent != null) {
-            parent.fireProbeOnException(exceptionValue, states);
-        }
-
-        int sz = invokerList.size();
-
-        int stateIndex = -1;
-        for (int i=0; i<sz; i++) {
-            StatefulProbeClientInvoker invoker = (StatefulProbeClientInvoker)invokerList.get(i);
-            if(invoker != null) {
-                stateIndex = findStateIndex(invoker.getId(), states);
-                if (stateIndex >= 0)
-                    invoker.invokeOnException(states.get(stateIndex).getState(), exceptionValue);
-            }
-        } 
-    }
-    
     public boolean isEnabled() {
         return listenerEnabled.get();
     }
@@ -324,87 +219,18 @@ public class FlashlightProbe
          return sbldr.toString();
      }
 
-    public void setDTraceProviderImpl(Object impl) {
-        dtraceProviderImpl = impl;
-    }
-
-    public Object getDTraceProviderImpl() {
-        return dtraceProviderImpl;
-    }
-
-    public Method getDTraceMethod() {
-        return dtraceMethod;
-    }
-
-    public void setDTraceMethod(Method m) {
-        dtraceMethod = m;
-    }
-
-    public boolean hasSelf() {
-        return hasSelf;
-    }
-
     public boolean isHidden() {
         return hidden;
     }
 
     public void setParent(FlashlightProbe parent) {
-        // Only setting the parent here if both are stateful or both are stateless (no mixing) 
-        if (stateful != parent.getStateful())
-            return;
         this.parent = parent;
     }
     
-    public boolean getStateful() { return stateful; }
-    public boolean getStatefulReturn() { return statefulReturn; }
-    public boolean getStatefulException() { return statefulException; }
     public String [] getProfileNames() { return profileNames; } 
    
     private void initInvokerList() {
-        Set<Map.Entry<Integer, ProbeClientInvoker>> entries = invokers.entrySet();
-        List<ProbeClientInvoker> invList = new ArrayList(2);
-        if (stateful) {
-            // If this is a stateful probe, we only want invokers in the list that actually can handle stateful
-            // invokes
-            for (Map.Entry<Integer, ProbeClientInvoker> entry : entries) {
-                ProbeClientInvoker invoker = entry.getValue();
-                if (invoker instanceof StatefulProbeClientInvoker)
-                    invList.add(invoker);
-            }
-        } else {
-            for (Map.Entry<Integer, ProbeClientInvoker> entry : entries) {
-                ProbeClientInvoker invoker = entry.getValue();
-                invList.add(invoker);
-            }
-        }
-
-        invokerList = invList;
-    }
-
-    private int findStateIndex(int invokerId, ArrayList <ProbeInvokeState> states) {
-        if (states == null)
-            return -1;
-
-        int size = states.size();
-        ProbeInvokeState state = null;
-        for (int stateIndex=0; stateIndex<size; stateIndex++) {
-            state = states.get(stateIndex);
-            if (invokerId == state.getInvokerId())
-                return stateIndex;
-        }
-        return -1;
-    }
-    
-    public static final class ProbeInvokeState {
-        private int invokerId;
-        private Object state = null;
-        /* package */ ProbeInvokeState() {}
-        /* package */ ProbeInvokeState(int invokerId, Object state) {
-            this.invokerId = invokerId;
-            this.state = state;
-        }
-        /* package */ final Object getState() { return state; }
-        /* package */ final int getInvokerId() { return invokerId; }
+        invokerList = new ArrayList<ProbeClientInvoker>(invokers.values());
     }
 
     public int getInvokerCount() {
@@ -412,7 +238,6 @@ public class FlashlightProbe
     }
 
     private Method probeMethod;
-    public static final String SELF = "@SELF";
     private int id;
     private Class providerClazz;
     private String moduleProviderName;
@@ -425,19 +250,11 @@ public class FlashlightProbe
     private String providerJavaMethodName;
     private AtomicBoolean listenerEnabled = new AtomicBoolean(false);
     private String probeDesc;
-    private Object  dtraceProviderImpl;
-    private Method  dtraceMethod;
-    private boolean hasSelf;
     private boolean hidden;
     private boolean firstTransform = true;
     private ConcurrentMap<Integer, ProbeClientInvoker> invokers = new ConcurrentHashMap<Integer, ProbeClientInvoker>();
     private static final Logger logger = FlashlightLoggerInfo.getLogger();
-    public final static LocalStringManagerImpl localStrings =
-                            new LocalStringManagerImpl(FlashlightProbe.class);
     private FlashlightProbe parent = null;
-    private boolean stateful = false;
-    private boolean statefulReturn = false;
-    private boolean statefulException = false;
     private String [] profileNames = null;
 }
 

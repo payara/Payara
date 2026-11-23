@@ -142,22 +142,11 @@ public class RuntimeInfo implements AdminCommand {
         RuntimeMXBean rmxb = ManagementFactory.getRuntimeMXBean();
         top.addProperty("startTimeMillis", "" + rmxb.getStartTime());
         top.addProperty("pid", "" + rmxb.getName());
-        checkDtrace();
         setDasName();
         top.addProperty("java.vm.name", System.getProperty("java.vm.name"));
 //        setRestartable();
         reportMessage.append(Strings.get("runtime.info.debug", jpdaEnabled ? "enabled" : "not enabled"));
         report.setMessage(reportMessage.toString());
-    }
-
-    private void checkDtrace() {
-        try {
-            Class.forName("com.sun.tracing.ProviderFactory");
-            top.addProperty("dtrace", "true");
-        }
-        catch (Exception ex) {
-            top.addProperty("dtrace", "false");
-        }
     }
 
     private void setDasName() {

@@ -130,22 +130,6 @@ public interface MonitoringService extends ConfigExtension, PropertyBag {
      */
     public void setMonitoringEnabled(String value) throws PropertyVetoException;
 
-    /**
-     * Gets the value of the dtrace-enabled attribute.
-     *
-     * @return present dtrace status
-     */
-    @Attribute(defaultValue = "false", dataType = Boolean.class)
-    public String getDtraceEnabled();
-
-    /**
-     * Sets the value of the dtrace-enabled attribute.
-     *
-     * @param value allowed object is String
-     * @throws PropertyVetoException
-     */
-    public void setDtraceEnabled(String value) throws PropertyVetoException;
-
     @Attribute(defaultValue = "false", dataType = Boolean.class)
     public String getOpenTelemetryEnabled();
 

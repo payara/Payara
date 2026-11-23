@@ -60,25 +60,13 @@ public class ProbeFactory {
 	static ProbeRegistry probeRegistry = ProbeRegistry.getInstance();
 
 	public static FlashlightProbe createProbe(Class providerClazz,
-			String moduleProviderName, String moduleName,
-			String probeProviderName, String probeName, String[] paramNames,
-			Class[] paramTypes, boolean self, boolean hidden) {
-	    return createProbe(providerClazz, moduleProviderName, moduleName, probeProviderName,
-	            probeName, paramNames, paramTypes, self, hidden,
-	            false, false, false, null); // not stateful, no profile names
-	}
-
-	public static FlashlightProbe createProbe(Class providerClazz,
 	        String moduleProviderName, String moduleName,
 	        String probeProviderName, String probeName, String[] paramNames,
-	        Class[] paramTypes, boolean self, boolean hidden,
-	        boolean stateful, boolean statefulReturn, boolean statefulException,
-	        String [] profileNames) {
+	        Class[] paramTypes, boolean hidden, String [] profileNames) {
 	    int id = counter.incrementAndGet();
 	    FlashlightProbe probe = new FlashlightProbe(id, providerClazz,
 	            moduleProviderName, moduleName, probeProviderName, probeName,
-	            paramNames, paramTypes, self, hidden, stateful, statefulReturn,
-	            statefulException, profileNames);
+	            paramNames, paramTypes, hidden, profileNames);
 
 	    probeRegistry.registerProbe(probe);
 	    return probe;

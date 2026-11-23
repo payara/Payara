@@ -42,7 +42,6 @@
 package org.glassfish.admin.monitor;
 
 import java.beans.PropertyChangeEvent;
-import java.net.URISyntaxException;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -72,10 +71,8 @@ import com.sun.enterprise.module.ModuleLifecycleListener;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FilenameFilter;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
-import java.net.URI;
 import java.util.jar.Manifest;
 import java.util.jar.Attributes;
 import java.util.ArrayList;
@@ -83,7 +80,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.StringTokenizer;
 
 import org.glassfish.external.amx.AMXGlassfish;
@@ -144,14 +140,11 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
     Map<String,HK2Module> map = Collections.synchronizedMap(new WeakHashMap<String,HK2Module>());
     List<String> appList = Collections.synchronizedList(new ArrayList<String>());
 
-    private static final String INSTALL_ROOT_URI_PROPERTY_NAME = "com.sun.aas.installRootURI";
     private static final Logger LOGGER = getLogger();
     private static final String PROBE_PROVIDER_CLASS_NAMES = "probe-provider-class-names";
-    private static final String PROBE_PROVIDER_XML_FILE_NAMES = "probe-provider-xml-file-names";
     private static final String DELIMITER = ",";
     private StatsProviderManagerDelegateImpl spmd;
     private boolean monitoringEnabled = false;
-    private boolean hasDiscoveredXMLProviders = false;
 
     @Override
     public void postConstruct() {
@@ -166,16 +159,16 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
         if (monitoringService != null && Boolean.parseBoolean(monitoringService.getMonitoringEnabled())
                     && monitoringService.isAnyModuleOn()){
             //Don't listen for any events and dont process any probeProviders or statsProviders (dont set delegate)
-            enableMonitoring(false);
+            enableMonitoring();
         }
 
     }
 
-    private void enableMonitoring(boolean isDiscoverXMLProbeProviders) {
+    private void enableMonitoring() {
         // Register as ModuleLifecycleListener
         events.register(this);
 
-        enableMonitoringForProbeProviders(isDiscoverXMLProbeProviders);
+        enableMonitoringForProbeProviders();
         AgentAttacher.attachAgent();
         //Lets do the catch up for all the statsProviders (we might have ignored the module level changes earlier)
         if (spmd != null) {
@@ -211,10 +204,6 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
     @Override
     public void event(Event event) {
         if (event.is(EventTypes.SERVER_READY)) {
-            // Process the XMLProviders in lib/monitor dir. Should be the last thing to do in server startup.
-            if (LOGGER.isLoggable(Level.FINE))
-                LOGGER.log(Level.FINE, "Discovering the XML ProbeProviders from lib/monitor");
-            discoverXMLProviders();
             if (spmd != null) {
                 spmd.updateAllStatsProviders();
             }
@@ -337,7 +326,6 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
         if (mf != null) {
             Attributes attrs = mf.getMainAttributes();
             String cnames = null;
-            String xnames = null;
             if (attrs != null) {
                 cnames = attrs.getValue(PROBE_PROVIDER_CLASS_NAMES);
                 if (cnames != null) {
@@ -351,15 +339,6 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
                         } catch (ClassNotFoundException | NoSuchElementException e) {
                             LOGGER.log(Level.SEVERE, unableToLoadProbeProvider, e);
                         }
-                    }
-                }
-                xnames = attrs.getValue(PROBE_PROVIDER_XML_FILE_NAMES);
-                if (xnames != null) {
-                    if (LOGGER.isLoggable(Level.FINE))
-                        LOGGER.log(Level.FINE, "xnames = {0}", xnames);
-                    StringTokenizer st = new StringTokenizer(xnames, DELIMITER);
-                    while (st.hasMoreTokens()) {
-                        processProbeProviderXML(mcl, st.nextToken(), true);
                     }
                 }
             }
@@ -393,75 +372,6 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
         }
     }
 
-    private void discoverXMLProviders() {
-        // Dont process if already discovered, Ideally we should do this whenever a new XML is dropped in lib/monitor
-        if (hasDiscoveredXMLProviders)
-            return;
-
-        try {
-            URI xmlProviderDirStr = new URI(System.getProperty(INSTALL_ROOT_URI_PROPERTY_NAME) + "/" + "lib" + "/" + "monitor");
-            if (LOGGER.isLoggable(Level.FINE))
-                LOGGER.log(Level.FINE, "ProviderXML''s Dir = {0}", xmlProviderDirStr.getPath());
-            File xmlProviderDir = new File(xmlProviderDirStr.getPath());
-            //File scriptFile = new File ("/space/GFV3_BLD/glassfish/domains/domain1/applications/scripts/InvokeJavaFromJavascript.js");
-            if (LOGGER.isLoggable(Level.FINE)) {
-                LOGGER.log(Level.FINE, "ProviderXML''s Dir exists = {0}", xmlProviderDir.exists());
-                LOGGER.log(Level.FINE, "ProviderXML''s Dir path - {0}", xmlProviderDir.getAbsolutePath());
-            }
-            loadXMLProviders(xmlProviderDir);
-            hasDiscoveredXMLProviders = true;
-        } catch (URISyntaxException ex) {
-            LOGGER.log(Level.SEVERE, unableToProcessXMLProbeProvider, ex);
-        }
-    }
-
-    private void loadXMLProviders(File xmlProvidersDir) {
-        // Creates a filter which will return only xml files
-        FilenameFilter filter = new FilenameFilter() {
-            @Override
-            public boolean accept(File dir, String name) {
-                return name.endsWith(".xml");
-            }
-        };
-        // Retrieves all the provider XML's
-        File[] files = xmlProvidersDir.listFiles(filter);
-        if (files == null)
-            return;
-        Map<String, File> providerMap = new HashMap();
-
-        for (File file : files) {
-            if (LOGGER.isLoggable(Level.FINE))
-                LOGGER.log(Level.FINE, "Found the provider xml - {0}", file.getAbsolutePath());
-            int index = file.getName().indexOf("-:");
-            if (index != -1) {
-                String moduleName = file.getName().substring(0,index);
-                providerMap.put(moduleName, file);
-                if (LOGGER.isLoggable(Level.FINE))
-                    LOGGER.log(Level.FINE, " The provider xml belongs to - \"{0}\"", moduleName);
-                if (!map.containsKey(moduleName)) {
-                    continue;
-                }
-                if (LOGGER.isLoggable(Level.FINE))
-                    LOGGER.fine (" Module found (containsKey)");
-                HK2Module module = map.get(moduleName);
-
-                if (module == null) {
-                    LOGGER.log(Level.SEVERE,
-                                monitoringMissingModuleFromXmlProbeProviders,
-                                        new Object[] {moduleName});
-                } else {
-                    ClassLoader mcl = module.getClassLoader();
-
-                    if (LOGGER.isLoggable(Level.FINE)) {
-                        LOGGER.log(Level.FINE, "ModuleClassLoader = {0}", mcl);
-                        LOGGER.log(Level.FINE, "XML File path = {0}", file.getAbsolutePath());
-                    }
-                    processProbeProviderXML(mcl, file.getAbsolutePath(), false);
-                }
-            }
-        }
-    }
-
     private void processProbeProviderClass(Class cls) {
         if (LOGGER.isLoggable(Level.FINE)) {
             LOGGER.log(Level.FINE, "processProbeProviderClass for {0}", cls);
@@ -473,10 +383,6 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
         } catch (InstantiationException | IllegalAccessException ex) {
             LOGGER.log(Level.SEVERE, unableToLoadProbeProvider, ex);
         }
-    }
-
-    private void processProbeProviderXML(ClassLoader mcl, String xname, boolean inBundle) {
-        probeProviderFactory.processXMLProbeProviders(mcl, xname, inBundle);
     }
 
     @Override
@@ -573,7 +479,7 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
             return;
 
         if (!monitoringEnabled && !"OFF".equals(enabledStr)) {
-            enableMonitoring(true);
+            enableMonitoring();
         }
 
         if(spmd == null)
@@ -611,16 +517,11 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
                     LOGGER.log(Level.INFO, mbeanDisabled);
                     spmd.unregisterAllGmbal();
                 }   break;
-            case "dtrace-enabled":
-                LOGGER.log(Level.INFO,dtraceEnabled);
-                probeProviderFactory.dtraceEnabledChanged(enabled);
-                break;
             case "monitoring-enabled":
-                //This we do it so we can (un)expose probes as DTrace
                 probeProviderFactory.monitoringEnabledChanged(enabled);
                 if(enabled) {
                     LOGGER.log(Level.INFO,monitoringEnabledLogMsg);
-                    enableMonitoring(true);
+                    enableMonitoring();
                 } else { // if disabled
                     LOGGER.log(Level.INFO,monitoringDisabledLogMsg);
                     disableMonitoringForProbeProviders();
@@ -633,17 +534,11 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
         }
     }
 
-    private void enableMonitoringForProbeProviders(boolean isDiscoverXMLProviders) {
+    private void enableMonitoringForProbeProviders() {
         //Process all ProbeProviders from modules loaded
         discoverProbeProviders();
         //Start listening to any new Modules that are coming in now
         registry.register(this);
-        //Don't do this the first time, since we need to wait till the server starts
-        // We should try to do this in a seperate thread, as we dont want to get held up in server start
-        if (isDiscoverXMLProviders) {
-            //Process all XMLProbeProviders from lib/monitor directory
-            discoverXMLProviders();
-        }
         //Start registering the cached StatsProviders and also those that are coming in new
         setStatsProviderManagerDelegate();
         //register probeprocee listener

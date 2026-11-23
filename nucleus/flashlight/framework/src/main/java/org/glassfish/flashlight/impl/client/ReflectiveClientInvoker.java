@@ -41,7 +41,6 @@ package org.glassfish.flashlight.impl.client;
 
 import java.lang.reflect.InvocationTargetException;
 import org.glassfish.flashlight.client.ProbeClientInvoker;
-import org.glassfish.flashlight.impl.core.ComputedParamsHandlerManager;
 import org.glassfish.flashlight.provider.FlashlightProbe;
 
 import java.lang.reflect.Method;
@@ -57,7 +56,6 @@ public class ReflectiveClientInvoker
     private Object target;
     private Method method;
     private String[] paramNames;
-    boolean hasComputedParams;
     int[] probeIndices;
     boolean useProbeArgs;
     Class[] methodParamTypes;
@@ -82,24 +80,20 @@ public class ReflectiveClientInvoker
         }
 
         for (int index = 0; index < size; index++) {
-            if (clientParamNames[index].startsWith("$")) {
-                hasComputedParams = true;
-                probeIndices[index] = -1;
+            Integer actualIndex = probeParamIndexMap.get(clientParamNames[index]);
+            if (actualIndex == null) {
+                throw new IllegalArgumentException("Listener method " + method + " declares parameter "
+                        + clientParamNames[index] + " which is not a parameter of probe " + probe.getProbeName()
+                        + " (computed $ parameters are not supported)");
             }
-            else {
-                int actualIndex = probeParamIndexMap.get(clientParamNames[index]);
-                probeIndices[index] = actualIndex;
-            }
+            probeIndices[index] = actualIndex;
         }
 
-        if (!hasComputedParams) {
-            useProbeArgs = true;
-            for (int index = 0; index < size; index++) {
-                int probeParamIndex = probeParamIndexMap.get(paramNames[index]);
-                if (index != probeParamIndex) {
-                    useProbeArgs = false;
-                    break;
-                }
+        useProbeArgs = true;
+        for (int index = 0; index < size; index++) {
+            if (index != probeIndices[index]) {
+                useProbeArgs = false;
+                break;
             }
         }
     }
@@ -112,8 +106,7 @@ public class ReflectiveClientInvoker
         sb.append("method=").append(method).append(", ");
         sb.append("paramNames=").append(Arrays.toString(paramNames)).append(", ");
         sb.append("probeIndices=").append(Arrays.toString(probeIndices)).append(", ");
-        sb.append("useProbeArgs=").append(useProbeArgs).append(", ");
-        sb.append("hasComputedParams=").append(hasComputedParams);
+        sb.append("useProbeArgs=").append(useProbeArgs);
         return sb.toString();
     }
 
@@ -128,20 +121,6 @@ public class ReflectiveClientInvoker
         try {
             if (useProbeArgs) {
                 //We can use the args as it is
-            }
-            else if (hasComputedParams) {
-                ComputedParamsHandlerManager cphm = ComputedParamsHandlerManager.getInstance();
-                int size = paramNames.length;
-                Object[] tempArgs = args;
-                args = new Object[size];
-                for (int i = 0; i < size; i++) {
-                    if (probeIndices[i] == -1) {
-                        args[i] = cphm.computeValue(paramNames[i]);
-                    }
-                    else {
-                        args[i] = tempArgs[probeIndices[i]];
-                    }
-                }
             }
             else {
                 int size = paramNames.length;

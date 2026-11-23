@@ -126,12 +126,6 @@ public class FlashlightProbeProvider implements ProbeProviderInfo{
         return infos;
     }
 
-    public boolean isDTraceInstrumented() {
-        return dtraceIsInstrumented;
-    }
-    public void setDTraceInstrumented(boolean b) {
-        dtraceIsInstrumented = b;
-    }
     
     // note that it is IMPOSSIBLE for an object instance to have null variables --
     // they are final and checked at instantiation time...
@@ -160,7 +154,6 @@ public class FlashlightProbeProvider implements ProbeProviderInfo{
         return clazz != null;
     }
 
-    private boolean dtraceIsInstrumented;
     private final String moduleProviderName;
     private final String moduleName;
     private final String probeProviderName;

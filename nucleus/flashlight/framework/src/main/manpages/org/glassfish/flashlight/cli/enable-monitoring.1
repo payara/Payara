@@ -61,8 +61,8 @@ OPTIONS
            Enables Mbean monitoring. Default value is false.
 
        --dtrace
-           Only usable if the DTrace Monitoring module is present. Enables
-           Oracle Solaris DTrace monitoring. Default value is false.
+           Deprecated. DTrace monitoring has been removed. The option is
+           accepted and ignored, and the subcommand logs a warning.
 
        --modules
            Enables specified module or modules by indicating monitoring level.
@@ -77,16 +77,14 @@ OPTIONS
 
        --pid
            Specifies the GlassFish Server JVM process identifier (PID). When
-           monitoring is enabled, the btrace-agent is attached, based on the
+           monitoring is enabled, the flashlight agent is attached, based on the
            specified PID. Need to specify only in exceptional cases when the
            system cannot determine the PID. In this situation, the subcommand
            prompts for the PID of the corresponding GlassFish Serverprocess.
 
        --options
-           Sets the following btrace-agent options:
-
-           debug
-               Enables debugging for BTrace. Default value is false.
+           Sets the options passed to the flashlight agent when it is
+           attached.
 
 EXAMPLES
        Example 1, Enabling the Monitoring Service for GlassFish Server
@@ -101,12 +99,6 @@ EXAMPLES
            their monitoring levels.
 
                asadmin> enable-monitoring --modules web-container=LOW:ejb-container=HIGH
-               Command enable-monitoring executed successfully
-
-       Example 3, Turning on Debugging for Monitoring
-           This example turns on debugging.
-
-               asadmin> enable-monitoring --options debug=true
                Command enable-monitoring executed successfully
 
 EXIT STATUS
