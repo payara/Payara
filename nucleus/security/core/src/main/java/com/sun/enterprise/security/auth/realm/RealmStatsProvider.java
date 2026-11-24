@@ -42,7 +42,6 @@ package com.sun.enterprise.security.auth.realm;
 
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.impl.CountStatisticImpl;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 
 import org.glassfish.gmbal.*;
@@ -54,7 +53,7 @@ import org.glassfish.gmbal.*;
 @AMXMetadata(type = "security-realm-mon", group = "monitoring", isSingleton = false)
 @ManagedObject
 @Description("Security Realm Statistics")
-public class RealmStatsProvider {
+public class RealmStatsProvider implements RealmsProbeProvider {
 
     private final CountStatisticImpl realmCount;
 
@@ -76,12 +75,12 @@ public class RealmStatsProvider {
         return realmCount;
     }
 
-    @ProbeListener("glassfish:security:realm:realmAddedEvent")
+    @Override
     public void realmAddedEvent(@ProbeParam("realmName") String realmName) {
         refresh();
     }
 
-    @ProbeListener("glassfish:security:realm:realmRemovedEvent")
+    @Override
     public void realmRemovedEvent(@ProbeParam("realmName") String realmName) {
         refresh();
     }

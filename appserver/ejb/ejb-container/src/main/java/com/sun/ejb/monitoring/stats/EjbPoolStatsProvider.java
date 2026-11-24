@@ -41,6 +41,7 @@
 
 package com.sun.ejb.monitoring.stats;
 
+import com.sun.ejb.monitoring.probes.EjbPoolProbeProvider;
 import java.util.logging.Logger;
 
 import com.sun.ejb.containers.EjbContainerUtilImpl;
@@ -63,7 +64,7 @@ import org.glassfish.gmbal.*;
 @AMXMetadata(type="bean-pool-mon", group="monitoring", isSingleton=false)
 @ManagedObject
 @Description("Bean Pool Statistics")
-public class EjbPoolStatsProvider {
+public class EjbPoolStatsProvider implements EjbPoolProbeProvider {
 
     private CountStatisticImpl createdStat = new CountStatisticImpl(
             "TotalBeansCreated", "count", "Number of beans created in the associated pool");
@@ -160,7 +161,7 @@ public class EjbPoolStatsProvider {
         return jmsStat;
     }
 
-    @ProbeListener("glassfish:ejb:pool:objectAddedEvent")
+    @Override
     public void ejbObjectAddedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -173,7 +174,7 @@ public class EjbPoolStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:pool:objectAddFailedEvent")
+    @Override
     public void ejbObjectAddFailedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -186,7 +187,7 @@ public class EjbPoolStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:pool:objectDestroyedEvent")
+    @Override
     public void ejbObjectDestroyedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,

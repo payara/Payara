@@ -37,14 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-//Portions Copyright [2016-2019] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.jdbc.pool.monitor;
 
 import com.sun.enterprise.connectors.ConnectorRuntime;
 import com.sun.enterprise.resource.pool.PoolLifeCycleListenerRegistry;
 import com.sun.enterprise.resource.pool.PoolStatus;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.RangeStatistic;
@@ -72,7 +71,7 @@ import java.util.logging.Logger;
 @AMXMetadata(type="jdbc-connection-pool-mon", group="monitoring")
 @ManagedObject
 @Description("JDBC Statistics")
-public class JdbcConnPoolStatsProvider {
+public class JdbcConnPoolStatsProvider implements JdbcConnPoolProbeProvider {
 
     private PoolInfo poolInfo;
     private Logger logger;
@@ -138,7 +137,6 @@ public class JdbcConnPoolStatsProvider {
     private CountStatisticImpl waitQueueLength = new CountStatisticImpl(
             "WaitQueueLength", StatisticImpl.UNIT_COUNT,
             "Number of connection requests in the queue waiting to be serviced.");
-    private static final String JDBC_PROBE_LISTENER = "glassfish:jdbc:connection-pool:";
 
 
     public JdbcConnPoolStatsProvider(PoolInfo poolInfo, Logger logger) {
@@ -150,7 +148,7 @@ public class JdbcConnPoolStatsProvider {
      * Whenever connection leak happens, increment numPotentialConnLeak
      * @param pool JdbcConnectionPool that got a connLeakEvent
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "potentialConnLeakEvent")
+    @Override
     public void potentialConnLeakEvent(@ProbeParam("poolName") String poolName,
                                        @ProbeParam("appName") String appName,
                                        @ProbeParam("moduleName") String moduleName
@@ -172,7 +170,7 @@ public class JdbcConnPoolStatsProvider {
      * Whenever connection timed-out event occurs, increment numConnTimedOut
      * @param pool JdbcConnectionPool that got a connTimedOutEvent
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionTimedOutEvent")
+    @Override
     public void connectionTimedOutEvent(@ProbeParam("poolName") String poolName,
                                         @ProbeParam("appName") String appName,
                                         @ProbeParam("moduleName") String moduleName
@@ -194,7 +192,7 @@ public class JdbcConnPoolStatsProvider {
      * @param poolName
      * @param steadyPoolSize
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "decrementNumConnFreeEvent")
+    @Override
     public void decrementNumConnFreeEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -220,7 +218,7 @@ public class JdbcConnPoolStatsProvider {
      * @param poolName
      * @param steadyPoolSize
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "incrementNumConnFreeEvent")
+    @Override
     public void incrementNumConnFreeEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -257,7 +255,7 @@ public class JdbcConnPoolStatsProvider {
      * @param beingDestroyed if the connection is destroyed due to error
      * @param steadyPoolSize
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "decrementConnectionUsedEvent")
+    @Override
     public void decrementConnectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -282,7 +280,7 @@ public class JdbcConnPoolStatsProvider {
      * @param poolName
      * @param count number of connections freed to the pool
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionsFreedEvent")
+    @Override
     public void connectionsFreedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -309,7 +307,7 @@ public class JdbcConnPoolStatsProvider {
      * Connection used event
      * @param poolName
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionUsedEvent")
+    @Override
     public void connectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -333,7 +331,7 @@ public class JdbcConnPoolStatsProvider {
      * Whenever connection leak happens, increment numConnFailedValidation
      * @param pool JdbcConnectionPool that got a failed validation event
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionValidationFailedEvent")
+    @Override
     public void connectionValidationFailedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -358,7 +356,7 @@ public class JdbcConnPoolStatsProvider {
      * @param poolName
      * @param timeTakenInMillis
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionRequestServedEvent")
+    @Override
     public void connectionRequestServedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -379,7 +377,7 @@ public class JdbcConnPoolStatsProvider {
     /**
      * When connection destroyed event is got increment numConnDestroyed.
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionDestroyedEvent")
+    @Override
     public void connectionDestroyedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -399,7 +397,7 @@ public class JdbcConnPoolStatsProvider {
     /**
      * When a connection is acquired increment counter
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionAcquiredEvent")
+    @Override
     public void connectionAcquiredEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -419,7 +417,7 @@ public class JdbcConnPoolStatsProvider {
     /**
      * When a connection is released increment counter
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionReleasedEvent")
+    @Override
     public void connectionReleasedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -439,7 +437,7 @@ public class JdbcConnPoolStatsProvider {
     /**
      * When a connection is created increment counter
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionCreatedEvent")
+    @Override
     public void connectionCreatedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -489,7 +487,7 @@ public class JdbcConnPoolStatsProvider {
      * When connection under test matches the current request ,
      * increment numConnSuccessfullyMatched.
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionMatchedEvent")
+    @Override
     public void connectionMatchedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -510,7 +508,7 @@ public class JdbcConnPoolStatsProvider {
      * When a connection under test does not match the current request,
      * increment numConnNotSuccessfullyMatched.
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionNotMatchedEvent")
+    @Override
     public void connectionNotMatchedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -530,7 +528,7 @@ public class JdbcConnPoolStatsProvider {
     /**
      * When an object is added to wait queue, increment the waitQueueLength.
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionRequestQueuedEvent")
+    @Override
     public void connectionRequestQueuedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,
@@ -550,7 +548,7 @@ public class JdbcConnPoolStatsProvider {
     /**
      * When an object is removed from the wait queue, decrement the waitQueueLength.
      */
-    @ProbeListener(JDBC_PROBE_LISTENER + "connectionRequestDequeuedEvent")
+    @Override
     public void connectionRequestDequeuedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName,

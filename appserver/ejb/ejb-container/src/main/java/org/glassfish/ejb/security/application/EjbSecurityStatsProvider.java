@@ -37,10 +37,10 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 package org.glassfish.ejb.security.application;
 
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
+import com.sun.enterprise.security.EjbSecurityPolicyProbeProvider;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.impl.CountStatisticImpl;
@@ -56,7 +56,7 @@ import org.glassfish.gmbal.ManagedObject;
 @AMXMetadata(type = "ejb-security-mon", group = "monitoring", isSingleton = false)
 @ManagedObject
 @Description("Ejb Security Deployment statistics")
-public class EjbSecurityStatsProvider {
+public class EjbSecurityStatsProvider implements EjbSecurityProbeProvider, EjbSecurityPolicyProbeProvider {
 
     CountStatisticImpl ejbSMCount = new CountStatisticImpl("SecurityManagerCount", "count", "Count of EJB Security managers");
     CountStatisticImpl ejbPCCount = new CountStatisticImpl("PolicyConfigurationCount", "count", "Count of Policy Configuration");
@@ -71,22 +71,22 @@ public class EjbSecurityStatsProvider {
         return ejbPCCount;
     }
 
-    @ProbeListener("glassfish:security:ejb:securityManagerCreationEvent")
+    @Override
     public void securityManagerCreationEvent(@ProbeParam("appName") String appName) {
         ejbSMCount.increment();
     }
 
-    @ProbeListener("glassfish:security:ejb:securityManagerDestructionEvent")
+    @Override
     public void securityManagerDestructionEvent(@ProbeParam("appName") String appName) {
         ejbSMCount.decrement();
     }
 
-    @ProbeListener("glassfish:security:ejbpolicy:policyCreationEvent")
+    @Override
     public void policyCreationEvent(@ProbeParam("contextId") String contextId) {
         ejbPCCount.increment();
     }
 
-    @ProbeListener("glassfish:security:ejb:policyDestructionEvent")
+    @Override
     public void policyDestructionEvent(@ProbeParam("contextId") String contextId) {
         ejbPCCount.decrement();
     }

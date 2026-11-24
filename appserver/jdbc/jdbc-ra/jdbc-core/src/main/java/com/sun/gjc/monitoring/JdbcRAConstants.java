@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.monitoring;
 
@@ -93,21 +93,6 @@ public interface JdbcRAConstants {
 
     public static final String STATEMENT_LEAK_PROBE = "statementleak";
 
-    /**
-     * Dotted name used in monitoring for Statement caching.
-     */
-    public static final String STATEMENT_CACHE_DOTTED_NAME = GLASSFISH + ":" +
-            JDBCRA + ":" + STATEMENT_CACHE_PROBE + ":";
-
-    /**
-     * Dotted name used in monitoring for Sql Tracing.
-     */
-    public static final String SQL_TRACING_DOTTED_NAME = GLASSFISH + ":" +
-            JDBCRA + ":" + SQL_TRACING_PROBE + ":";
-
-    public static final String STATEMENT_LEAK_DOTTED_NAME = GLASSFISH + ":" +
-            JDBCRA + ":" + STATEMENT_LEAK_PROBE + ":";
-    
     /**
      * Represents top queries to report.
      */

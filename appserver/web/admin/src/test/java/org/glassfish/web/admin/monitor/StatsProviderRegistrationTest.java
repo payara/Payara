@@ -43,6 +43,8 @@ package org.glassfish.web.admin.monitor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import com.sun.enterprise.v3.services.impl.monitor.probes.ConnectionQueueProbeProvider;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -50,14 +52,15 @@ import org.glassfish.flashlight.FlashlightUtils;
 import org.glassfish.flashlight.client.ProbeClientMethodHandle;
 import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.flashlight.impl.client.FlashlightProbeClientMediator;
+import org.glassfish.grizzly.config.dom.NetworkConfig;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 /**
  * The web statistics providers, registered through the real client mediator: the registration succeeds, and a fired
- * probe changes the statistic of the provider that listens to it. The request provider and the web module provider
- * have no statistics provider here; the legacy-shape test covers their interfaces.
+ * probe changes the statistic of the provider that listens to it. The web module provider has no statistics provider
+ * here; the legacy-shape test covers its interface.
  */
 public class StatsProviderRegistrationTest {
 
@@ -122,6 +125,37 @@ public class StatsProviderRegistrationTest {
         ProbeDispatchers.get(SessionProbeProvider.class).sessionCreatedEvent("session-1", "contract", "server");
 
         assertEquals(1, stats.getSessionsTotal().getCount());
+    }
+
+    @Test
+    public void connectionProbesChangeTheOpenConnections() {
+        HttpServiceStatsProvider stats = new HttpServiceStatsProvider("host", "http-listener-1", networkConfigWithoutListeners());
+        register(stats);
+
+        ConnectionQueueProbeProvider connections = ProbeDispatchers.get(ConnectionQueueProbeProvider.class);
+        connections.connectionAcceptedEvent("http-listener-1", 1, "127.0.0.1");
+        assertEquals(1, stats.getCountOpenConnections().getCount());
+
+        connections.connectionClosedEvent("http-listener-1", 1);
+        assertEquals(0, stats.getCountOpenConnections().getCount());
+    }
+
+    @Test
+    public void requestProbesCountOneRequestOfTheVirtualServer() {
+        HttpServiceStatsProvider stats = new HttpServiceStatsProvider("host", "http-listener-1", networkConfigWithoutListeners());
+        register(stats);
+
+        RequestProbeProvider requests = ProbeDispatchers.get(RequestProbeProvider.class);
+        requests.requestStartEvent("app", "host", "server", 8080, "/ctx", "/servlet");
+        requests.requestEndEvent("app", "host", "server", 8080, "/ctx", "/servlet", 200, "GET", "/uri");
+
+        assertEquals(1, stats.getCountRequests().getCount());
+        assertEquals(1, stats.getCount200().getCount());
+    }
+
+    private static NetworkConfig networkConfigWithoutListeners() {
+        return (NetworkConfig) Proxy.newProxyInstance(NetworkConfig.class.getClassLoader(),
+                new Class<?>[] {NetworkConfig.class}, (proxy, method, args) -> null);
     }
 
     private Collection<ProbeClientMethodHandle> register(Object listener) {

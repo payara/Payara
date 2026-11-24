@@ -37,13 +37,12 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2019] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.transaction.monitoring;
 
 import com.sun.enterprise.transaction.api.JavaEETransactionManager;
 import com.sun.enterprise.transaction.api.TransactionAdminBean;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.StringStatistic;
@@ -65,7 +64,7 @@ import java.util.logging.Logger;
 @AMXMetadata(type="transaction-service-mon", group="monitoring")
 @ManagedObject
 @Description("Transaction Service Statistics")
-public class TransactionServiceStatsProvider {
+public class TransactionServiceStatsProvider implements TransactionServiceProbeProvider {
 
     private static final int COLUMN_LENGTH = 25;
     private static final String LINE_BREAK = "%%%EOL%%%";
@@ -187,33 +186,33 @@ public class TransactionServiceStatsProvider {
         return inflightTransactions;
     }
 
-    @ProbeListener("glassfish:transaction:transaction-service:activated")
+    @Override
     public void transactionActivatedEvent() {
         _logger.fine("=== transaction-service active ++");
         activeCount.increment();
     }
 
-    @ProbeListener("glassfish:transaction:transaction-service:deactivated")
+    @Override
     public void transactionDeactivatedEvent() {
         _logger.fine("=== transaction-service active --");
         activeCount.decrement();
     }
 
-    @ProbeListener("glassfish:transaction:transaction-service:committed")
+    @Override
     public void transactionCommittedEvent() {
         _logger.fine("=== transaction-service committed ++");
         committedCount.increment();
         activeCount.decrement();
     }
 
-    @ProbeListener("glassfish:transaction:transaction-service:rolledback")
+    @Override
     public void transactionRolledbackEvent() {
         _logger.fine("=== transaction-service rolledback ++");
         rolledbackCount.increment();
         activeCount.decrement();
     }
 
-    @ProbeListener("glassfish:transaction:transaction-service:freeze")
+    @Override
     public void freezeEvent(@ProbeParam("isFrozen") boolean b) {
         isFrozen = b;
     }

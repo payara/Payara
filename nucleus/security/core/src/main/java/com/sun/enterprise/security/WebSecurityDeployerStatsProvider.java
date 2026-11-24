@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2018-2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.security;
 
 import org.glassfish.external.statistics.CountStatistic;
@@ -46,7 +46,6 @@ import org.glassfish.gmbal.Description;
 import org.glassfish.gmbal.AMXMetadata;
 import org.glassfish.gmbal.ManagedAttribute;
 import org.glassfish.gmbal.ManagedObject;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 
 /**
@@ -56,7 +55,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeParam;
 @AMXMetadata(type = "web-security-deployer-mon", group = "monitoring", isSingleton = false)
 @ManagedObject
 @Description("Web application Security Deployment statistics")
-public class WebSecurityDeployerStatsProvider {
+public class WebSecurityDeployerStatsProvider implements WebSecurityDeployerProbeProvider {
 
     CountStatisticImpl secMgrCount = new CountStatisticImpl("WebSecurityManagerCount", "count", "No of Web security managers");
 
@@ -73,23 +72,23 @@ public class WebSecurityDeployerStatsProvider {
         return policyConfCount;
     }
 
-    @ProbeListener("glassfish:security:web:securityManagerCreationEvent")
+    @Override
     public void securityManagerCreationEvent(@ProbeParam("appName") String appName) {
         secMgrCount.increment();
     }
 
-    @ProbeListener("glassfish:security:web:securityManagerDestructionEvent")
+    @Override
     public void securityManagerDestructionEvent(@ProbeParam("appName") String appName) {
         secMgrCount.decrement();
     }
 
-    @ProbeListener("glassfish:security:web:policyCreationEvent")
-    public void policyConfigurationCreationEvent(@ProbeParam("contextId") String contextId) {
+    @Override
+    public void policyCreationEvent(@ProbeParam("contextId") String contextId) {
         policyConfCount.increment();
     }
 
-    @ProbeListener("glassfish:security:web:policyDestructionEvent")
-    public void policyConfigurationDestructionEvent(@ProbeParam("contextId") String contextId) {
+    @Override
+    public void policyDestructionEvent(@ProbeParam("contextId") String contextId) {
         policyConfCount.decrement();
     }
 

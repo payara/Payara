@@ -41,6 +41,7 @@
 
 package com.sun.ejb.monitoring.stats;
 
+import com.sun.ejb.monitoring.probes.EjbTimedObjectProbeProvider;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -60,7 +61,7 @@ import org.glassfish.gmbal.*;
 @AMXMetadata(type="ejb-timed-object-mon", group="monitoring", isSingleton=false)
 @ManagedObject
 @Description("Ejb Timed Object Statistics")
-public class EjbTimedObjectStatsProvider {
+public class EjbTimedObjectStatsProvider implements EjbTimedObjectProbeProvider {
 
     private CountStatisticImpl timerCreateStat = new CountStatisticImpl("NumTimersCreated",
             "count", "Number of timers created in the system");
@@ -102,19 +103,19 @@ public class EjbTimedObjectStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:timers:timerCreatedEvent")
+    @Override
     public void ejbTimerCreatedEvent() {
         _logger.fine("=== timerCreatedEvent");
         timerCreateStat.increment();
     }
 
-    @ProbeListener("glassfish:ejb:timers:timerRemovedEvent")
+    @Override
     public void ejbTimerRemovedEvent() {
         _logger.fine("=== timerRemovedEvent");
         timerRemoveStat.increment();
     }
 
-    @ProbeListener("glassfish:ejb:timers:timerDeliveredEvent")
+    @Override
     public void ejbTimerDeliveredEvent() {
         _logger.fine("=== timerDeliveredEvent");
         timerDeliveredStat.increment();

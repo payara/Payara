@@ -41,6 +41,7 @@
 
 package org.glassfish.web.admin.monitor;
 
+import com.sun.enterprise.v3.services.impl.monitor.probes.ConnectionQueueProbeProvider;
 import org.glassfish.internal.api.Globals;
 import com.sun.enterprise.v3.services.impl.GrizzlyService;
 import com.sun.enterprise.v3.services.impl.monitor.GrizzlyMonitoring;
@@ -75,7 +76,7 @@ import org.glassfish.web.admin.LogFacade;
 @AMXMetadata(type="request-mon", group="monitoring")
 @ManagedObject
 @Description( "Web Container HTTP Service Statistics" )
-public class HttpServiceStatsProvider implements PostConstruct, RequestProbeProvider {
+public class HttpServiceStatsProvider implements PostConstruct, RequestProbeProvider, ConnectionQueueProbeProvider {
 
     private NetworkConfig networkConfig;
 
@@ -432,7 +433,7 @@ public class HttpServiceStatsProvider implements PostConstruct, RequestProbeProv
     }
 
     // ---------------- Connection related listeners -----------
-    @ProbeListener("glassfish:kernel:connection-queue:connectionAcceptedEvent")
+    @Override
     public void connectionAcceptedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId,
@@ -453,7 +454,7 @@ public class HttpServiceStatsProvider implements PostConstruct, RequestProbeProv
         }
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:connectionClosedEvent")
+    @Override
     public void connectionClosedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId) {

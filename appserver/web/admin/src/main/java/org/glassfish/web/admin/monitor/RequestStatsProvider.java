@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package org.glassfish.web.admin.monitor;
 
 import java.util.logging.Level;
@@ -62,7 +64,7 @@ import org.glassfish.web.admin.LogFacade;
 @AMXMetadata(type="web-request-mon", group="monitoring")
 @ManagedObject
 @Description("Web Request Statistics")
-public class RequestStatsProvider {
+public class RequestStatsProvider implements RequestProbeProvider {
 
     private static final Logger logger = LogFacade.getLogger();
 
@@ -142,7 +144,7 @@ public class RequestStatsProvider {
         return processingTime;
     }
 
-    @ProbeListener("glassfish:web:http-service:requestStartEvent")
+    @Override
     public void requestStartEvent(
             @ProbeParam("appName") String appName,
             @ProbeParam("hostName") String hostName,
@@ -187,7 +189,7 @@ public class RequestStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:web:http-service:requestEndEvent")
+    @Override
     public void requestEndEvent(
             @ProbeParam("appName") String appName,
             @ProbeParam("hostName") String hostName,

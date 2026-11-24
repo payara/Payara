@@ -41,6 +41,7 @@
 
 package com.sun.ejb.monitoring.stats;
 
+import com.sun.ejb.monitoring.probes.EjbMonitoringProbeProvider;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -62,7 +63,7 @@ import com.sun.ejb.containers.EjbContainerUtilImpl;
  */
 // @AMXMetadata and @ManagedObject should NOT be added here on this base class.
 // Need to be added to derived classes to define the individual types.
-public abstract class EjbMonitoringStatsProvider {
+public abstract class EjbMonitoringStatsProvider implements EjbMonitoringProbeProvider {
 
     Map<String, EjbMethodStatsProvider> methodMonitorMap;
 
@@ -155,7 +156,7 @@ public abstract class EjbMonitoringStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:methodStartEvent")
+    @Override
     public void ejbMethodStartEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -171,7 +172,7 @@ public abstract class EjbMonitoringStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:methodEndEvent")
+    @Override
     public void ejbMethodEndEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -188,7 +189,7 @@ public abstract class EjbMonitoringStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:beanCreatedEvent")
+    @Override
     public void ejbBeanCreatedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -200,7 +201,7 @@ public abstract class EjbMonitoringStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:beanDestroyedEvent")
+    @Override
     public void ejbBeanDestroyedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,

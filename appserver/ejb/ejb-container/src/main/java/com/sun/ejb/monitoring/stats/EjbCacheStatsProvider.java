@@ -41,6 +41,7 @@
 
 package com.sun.ejb.monitoring.stats;
 
+import com.sun.ejb.monitoring.probes.EjbCacheProbeProvider;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -63,7 +64,7 @@ import org.glassfish.gmbal.*;
 @AMXMetadata(type="bean-cache-mon", group="monitoring", isSingleton=false)
 @ManagedObject
 @Description("Bean Cache Statistics")
-public class EjbCacheStatsProvider {
+public class EjbCacheStatsProvider implements EjbCacheProbeProvider {
 
     private CountStatisticImpl expiredSessionsRemovedStat = new CountStatisticImpl(
             "NumExpiredSessionsRemoved", "count", 
@@ -185,7 +186,7 @@ public class EjbCacheStatsProvider {
         return passivationSuccess;
     }
 
-    @ProbeListener("glassfish:ejb:cache:beanPassivatedEvent")
+    @Override
     public void ejbBeanPassivatedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -202,7 +203,7 @@ public class EjbCacheStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:cache:expiredSessionsRemovedEvent")
+    @Override
     public void ejbExpiredSessionsRemovedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,

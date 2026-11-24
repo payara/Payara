@@ -70,7 +70,7 @@ public class MessageDrivenBeanStatsProvider extends EjbMonitoringStatsProvider {
         return messageCount;
     }
 
-    @ProbeListener("glassfish:ejb:bean:messageDeliveredEvent")
+    @Override
     public void messageDeliveredEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,

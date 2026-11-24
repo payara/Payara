@@ -41,6 +41,7 @@
 
 package com.sun.ejb.monitoring.stats;
 
+import com.sun.ejb.monitoring.probes.EjbCacheProbeProvider;
 import com.sun.ejb.containers.StatefulSessionContainer;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -56,7 +57,7 @@ import org.glassfish.gmbal.*;
  */
 @AMXMetadata(type="stateful-session-bean-mon", group="monitoring", isSingleton=false)
 @ManagedObject
-public class StatefulSessionBeanStatsProvider extends EjbMonitoringStatsProvider {
+public class StatefulSessionBeanStatsProvider extends EjbMonitoringStatsProvider implements EjbCacheProbeProvider {
 
     private BoundedRangeStatisticImpl methodReadyStat = null;
     private BoundedRangeStatisticImpl passiveCount = null;
@@ -96,7 +97,7 @@ public class StatefulSessionBeanStatsProvider extends EjbMonitoringStatsProvider
         return passiveCount;
     }
 
-    @ProbeListener("glassfish:ejb:bean:methodReadyAddEvent")
+    @Override
     public void methodReadyAddEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -108,7 +109,7 @@ public class StatefulSessionBeanStatsProvider extends EjbMonitoringStatsProvider
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:methodReadyRemoveEvent")
+    @Override
     public void methodReadyRemoveEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -120,7 +121,7 @@ public class StatefulSessionBeanStatsProvider extends EjbMonitoringStatsProvider
         }
     }
 
-    @ProbeListener("glassfish:ejb:cache:beanPassivatedEvent")
+    @Override
     public void ejbBeanPassivatedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -133,7 +134,7 @@ public class StatefulSessionBeanStatsProvider extends EjbMonitoringStatsProvider
         }
     }
 
-    @ProbeListener("glassfish:ejb:cache:expiredSessionsRemovedEvent")
+    @Override
     public void ejbExpiredSessionsRemovedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
