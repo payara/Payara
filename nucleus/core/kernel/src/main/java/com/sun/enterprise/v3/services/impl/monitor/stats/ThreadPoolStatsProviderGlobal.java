@@ -38,12 +38,11 @@
  * holder.
  */
 
-// Portions Copyright [2016] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.v3.services.impl.monitor.stats;
 
 import java.util.Set;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.annotations.Reset;
@@ -74,7 +73,6 @@ public class ThreadPoolStatsProviderGlobal extends ThreadPoolStatsProvider {
         return currentThreadCount;
     }
     
-    @ProbeListener("glassfish:kernel:thread-pool:setMaxThreadsEvent")
     @Override
     public void setMaxThreadsEvent(
             @ProbeParam("monitoringId") String monitoringId,
@@ -83,7 +81,6 @@ public class ThreadPoolStatsProviderGlobal extends ThreadPoolStatsProvider {
         maxThreadsCount.setCount(maxNumberOfThreads);
     }
 
-    @ProbeListener("glassfish:kernel:thread-pool:setCoreThreadsEvent")
     @Override
     public void setCoreThreadsEvent(
             @ProbeParam("monitoringId") String monitoringId,
@@ -92,7 +89,6 @@ public class ThreadPoolStatsProviderGlobal extends ThreadPoolStatsProvider {
         coreThreadsCount.setCount(coreNumberOfThreads);
     }
     
-    @ProbeListener("glassfish:kernel:thread-pool:threadDispatchedFromPoolEvent")
     @Override
     public void threadDispatchedFromPoolEvent(
             @ProbeParam("monitoringId") String monitoringId,
@@ -100,7 +96,6 @@ public class ThreadPoolStatsProviderGlobal extends ThreadPoolStatsProvider {
         currentThreadsBusy.increment();
     }
     
-    @ProbeListener("glassfish:kernel:thread-pool:threadReturnedToPoolEvent")
     @Override
     public void threadReturnedToPoolEvent(
             @ProbeParam("monitoringId") String monitoringId,

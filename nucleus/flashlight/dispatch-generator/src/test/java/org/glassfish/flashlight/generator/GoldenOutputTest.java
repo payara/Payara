@@ -51,7 +51,7 @@ import java.nio.file.Path;
 import org.junit.Test;
 
 /**
- * Byte for byte comparison with the files in {@code src/test/resources}. Regenerate them with
+ * Comparison with the files in {@code src/test/resources}, ignoring line endings. Regenerate them with
  * {@code -Dgolden.update=true}.
  */
 public class GoldenOutputTest {
@@ -68,7 +68,11 @@ public class GoldenOutputTest {
             Files.writeString(Path.of("src/test/resources", resource), actual);
             return;
         }
-        assertEquals(file, resource(resource), actual);
+        assertEquals(file, lf(resource(resource)), lf(actual));
+    }
+
+    private static String lf(String text) {
+        return text.replace("\r\n", "\n");
     }
 
     @Test

@@ -52,10 +52,17 @@ import org.junit.Test;
 
 public class ProbeRulesTest {
 
-    private static final String IMPORT = "import org.glassfish.external.probe.provider.annotations.*;\n";
+    private static final String IMPORT = "import org.glassfish.external.probe.provider.annotations.*;";
 
     private static String provider(String body) {
-        return "package p;\n" + IMPORT + "@ProbeProvider(probeProviderName = \"x\")\npublic interface I {\n" + body + "\n}\n";
+        return """
+                package p;
+                %s
+                @ProbeProvider(probeProviderName = "x")
+                public interface I {
+                %s
+                }
+                """.formatted(IMPORT, body);
     }
 
     private static CompileHarness.Result compile(String body) throws IOException {
@@ -70,18 +77,25 @@ public class ProbeRulesTest {
 
     @Test
     public void validProviderIsGenerated() throws IOException {
-        CompileHarness.Result result = compile(
-                "@Probe(name = \"a\") void a(@ProbeParam(\"x\") int x);\n"
-                + "@Probe(name = \"b\") default void b(@ProbeParam(\"y\") String y) { }\n");
+        CompileHarness.Result result = compile("""
+                @Probe(name = "a") void a(@ProbeParam("x") int x);
+                @Probe(name = "b") default void b(@ProbeParam("y") String y) { }
+                """);
         assertTrue(result.errors.toString(), result.success);
         assertEquals(List.of("I_ClientBridge.java", "I_Dispatch.java"), List.copyOf(result.generated.keySet()));
     }
 
     @Test
     public void nestedInterface() throws IOException {
-        CompileHarness.Result result = CompileHarness.compile("p.Outer", "package p;\n" + IMPORT
-                + "public class Outer {\n @ProbeProvider public interface Inner {\n"
-                + "  @Probe void a();\n }\n}\n");
+        CompileHarness.Result result = CompileHarness.compile("p.Outer", """
+                package p;
+                %s
+                public class Outer {
+                 @ProbeProvider public interface Inner {
+                  @Probe void a();
+                 }
+                }
+                """.formatted(IMPORT));
         assertRejected(result, "p.Outer.Inner: a @ProbeProvider interface must be top-level");
     }
 
@@ -166,7 +180,13 @@ public class ProbeRulesTest {
     @Test
     public void inheritedProbe() throws IOException {
         Map<String, String> sources = new LinkedHashMap<>();
-        sources.put("p.Base", "package p;\n" + IMPORT + "public interface Base {\n @Probe void a();\n}\n");
+        sources.put("p.Base", """
+                package p;
+                %s
+                public interface Base {
+                 @Probe void a();
+                }
+                """.formatted(IMPORT));
         sources.put("p.I", provider("@Probe void b();").replace("interface I {", "interface I extends Base {"));
         assertRejected(CompileHarness.compile(sources), "p.I.a: declare the probe in p.I itself");
     }
@@ -181,7 +201,10 @@ public class ProbeRulesTest {
     public void handWrittenDispatch() throws IOException {
         Map<String, String> sources = new LinkedHashMap<>();
         sources.put("p.I", provider("@Probe void a();"));
-        sources.put("p.I_Dispatch", "package p;\nfinal class I_Dispatch { }\n");
+        sources.put("p.I_Dispatch", """
+                package p;
+                final class I_Dispatch { }
+                """);
         CompileHarness.Result result = CompileHarness.compile(sources);
         assertFalse(result.success);
         assertTrue(result.errors.toString(), result.hasError("p.I_Dispatch exists as source; delete it"));
@@ -192,10 +215,16 @@ public class ProbeRulesTest {
     public void listenerOfImplementedProvider() throws IOException {
         Map<String, String> sources = new LinkedHashMap<>();
         sources.put("p.I", provider("@Probe void a();\n@Probe void b();"));
-        sources.put("p.C", "package p;\n" + IMPORT + "public class C implements I {\n"
-                + " public void a() { }\n public void b() { }\n"
-                + " @ProbeListener(\"p.I:p.I:x:a\") public void onA() { }\n"
-                + " @ProbeListener(\"other:other:other:a\") public void onOther() { }\n}\n");
+        sources.put("p.C", """
+                package p;
+                %s
+                public class C implements I {
+                 public void a() { }
+                 public void b() { }
+                 @ProbeListener("p.I:p.I:x:a") public void onA() { }
+                 @ProbeListener("other:other:other:a") public void onOther() { }
+                }
+                """.formatted(IMPORT));
         CompileHarness.Result result = CompileHarness.compile(sources);
         assertFalse(result.success);
         assertEquals(List.of("p.C.onA: @ProbeListener(\"p.I:p.I:x:a\") duplicates the probe of p.I, which p.C implements; remove it"),
@@ -206,22 +235,95 @@ public class ProbeRulesTest {
     public void listenerOfOtherProviderIsLegal() throws IOException {
         Map<String, String> sources = new LinkedHashMap<>();
         sources.put("p.I", provider("@Probe void a();"));
-        sources.put("p.C", "package p;\n" + IMPORT + "public class C {\n"
-                + " @ProbeListener(\"p.I:p.I:x:a\") public void onA() { }\n}\n");
+        sources.put("p.C", """
+                package p;
+                %s
+                public class C {
+                 @ProbeListener("p.I:p.I:x:a") public void onA() { }
+                }
+                """.formatted(IMPORT));
+        CompileHarness.Result result = CompileHarness.compile(sources);
+        assertTrue(result.errors.toString(), result.success);
+    }
+
+    @Test
+    public void listenerOfAProviderImplementedByTheSuperclassIsRejected() throws IOException {
+        Map<String, String> sources = new LinkedHashMap<>();
+        sources.put("p.I", provider("@Probe void a();"));
+        sources.put("p.C", """
+                package p;
+                public class C implements I {
+                 public void a() { }
+                }
+                """);
+        sources.put("p.D", """
+                package p;
+                %s
+                public class D extends C {
+                 @ProbeListener("p.I:p.I:x:a") @Override public void a() { }
+                }
+                """.formatted(IMPORT));
+        CompileHarness.Result result = CompileHarness.compile(sources);
+        assertFalse(result.success);
+        assertEquals(List.of("p.D.a: @ProbeListener(\"p.I:p.I:x:a\") duplicates the probe of p.I, which p.D implements; remove it"),
+                result.errors);
+    }
+
+    @Test
+    public void listenerOfAnImplementedProviderIsRejectedWhateverItsSignature() throws IOException {
+        Map<String, String> sources = new LinkedHashMap<>();
+        sources.put("p.I", provider("@Probe void a(@ProbeParam(\"n\") int n);"));
+        sources.put("p.C", """
+                package p;
+                %s
+                public class C implements I {
+                 public void a(int n) { }
+                 @ProbeListener("p.I:p.I:x:a") public void onA(@ProbeParam("n") String n) { }
+                }
+                """.formatted(IMPORT));
+        CompileHarness.Result result = CompileHarness.compile(sources);
+        assertFalse(result.success);
+        assertEquals(List.of("p.C.onA: @ProbeListener(\"p.I:p.I:x:a\") duplicates the probe of p.I, which p.C implements; remove it"),
+                result.errors);
+    }
+
+    /** Current behaviour: the rule matches whole probe strings, so a misspelled probe of an implemented provider builds. */
+    @Test
+    public void misspelledProbeOfAnImplementedProviderBuilds() throws IOException {
+        Map<String, String> sources = new LinkedHashMap<>();
+        sources.put("p.I", provider("@Probe void a();"));
+        sources.put("p.C", """
+                package p;
+                %s
+                public class C implements I {
+                 public void a() { }
+                 @ProbeListener("p.I:p.I:x:aa") public void onA() { }
+                }
+                """.formatted(IMPORT));
         CompileHarness.Result result = CompileHarness.compile(sources);
         assertTrue(result.errors.toString(), result.success);
     }
 
     @Test
     public void defaultPackage() throws IOException {
-        CompileHarness.Result result = CompileHarness.compile("I", IMPORT + "@ProbeProvider public interface I {\n @Probe void a();\n}\n");
+        CompileHarness.Result result = CompileHarness.compile("I", """
+                %s
+                @ProbeProvider public interface I {
+                 @Probe void a();
+                }
+                """.formatted(IMPORT));
         assertRejected(result, "I: a @ProbeProvider interface must be in a named package");
     }
 
     @Test
     public void classesAreRejected() throws IOException {
-        CompileHarness.Result result = CompileHarness.compile("p.K", "package p;\n" + IMPORT
-                + "@ProbeProvider public class K {\n @Probe public void a() { }\n}\n");
+        CompileHarness.Result result = CompileHarness.compile("p.K", """
+                package p;
+                %s
+                @ProbeProvider public class K {
+                 @Probe public void a() { }
+                }
+                """.formatted(IMPORT));
         assertRejected(result, "p.K: a @ProbeProvider must be a top-level interface; probe provider classes were"
                 + " served by the Flashlight agent, which was removed");
     }

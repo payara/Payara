@@ -130,6 +130,44 @@ public class StatsProviderRegistrationTest {
         assertEquals(1, stats.getCurrentThreadsBusy().getCount());
     }
 
+    /**
+     * With the monitoring gate closed a bridge-route listener receives nothing, so a delivery here can only come
+     * through the direct route: the dispatcher calls the provider through its interface.
+     */
+    @Test
+    public void everyStatsProviderReceivesEachEventOnceThroughItsInterface() {
+        ConnectionQueueStatsProvider connections = new ConnectionQueueStatsProvider("contract");
+        ConnectionQueueStatsProviderGlobal globalConnections = new ConnectionQueueStatsProviderGlobal("");
+        FileCacheStatsProvider fileCache = new FileCacheStatsProvider("contract");
+        FileCacheStatsProviderGlobal globalFileCache = new FileCacheStatsProviderGlobal("");
+        KeepAliveStatsProvider keepAlive = new KeepAliveStatsProvider("contract");
+        KeepAliveStatsProviderGlobal globalKeepAlive = new KeepAliveStatsProviderGlobal("");
+        ThreadPoolStatsProvider threadPool = new ThreadPoolStatsProvider("contract");
+        ThreadPoolStatsProviderGlobal globalThreadPool = new ThreadPoolStatsProviderGlobal("");
+        for (Object stats : List.of(connections, globalConnections, fileCache, globalFileCache, keepAlive,
+                globalKeepAlive, threadPool, globalThreadPool)) {
+            register(stats);
+        }
+        FlashlightUtils.setMonitoringEnabled(false);
+        try {
+            ProbeDispatchers.get(ConnectionQueueProbeProvider.class).connectionAcceptedEvent("contract", 7, "127.0.0.1");
+            ProbeDispatchers.get(FileCacheProbeProvider.class).countHitEvent("contract");
+            ProbeDispatchers.get(KeepAliveProbeProvider.class).incrementCountHitsEvent("contract");
+            ProbeDispatchers.get(ThreadPoolProbeProvider.class).threadDispatchedFromPoolEvent("contract", 9L);
+        } finally {
+            FlashlightUtils.setMonitoringEnabled(true);
+        }
+
+        assertEquals(1, connections.getTotalConnectionsCount().getCount());
+        assertEquals(1, globalConnections.getTotalConnectionsCount().getCount());
+        assertEquals(1, fileCache.getHitsCount().getCount());
+        assertEquals(1, globalFileCache.getHitsCount().getCount());
+        assertEquals(1, keepAlive.getHitsCount().getCount());
+        assertEquals(1, globalKeepAlive.getHitsCount().getCount());
+        assertEquals(1, threadPool.getCurrentThreadsBusy().getCount());
+        assertEquals(1, globalThreadPool.getCurrentThreadsBusy().getCount());
+    }
+
     private Collection<ProbeClientMethodHandle> register(Object listener) {
         Collection<ProbeClientMethodHandle> bound = mediator.registerListener(listener);
         handles.addAll(bound);

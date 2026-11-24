@@ -68,20 +68,24 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  */
 final class CompileHarness {
 
-    static final String STUB_DISPATCH = "package org.glassfish.flashlight.dispatch;\n"
-            + "public abstract class AbstractProbeDispatch<T> {\n"
-            + "  protected AbstractProbeDispatch() { }\n"
-            + "  protected final T target() { return null; }\n"
-            + "  protected abstract T pair(T first, T rest);\n"
-            + "  protected static void listenerFailed(Object listener, Throwable failure) { }\n"
-            + "}\n";
+    static final String STUB_DISPATCH = """
+            package org.glassfish.flashlight.dispatch;
+            public abstract class AbstractProbeDispatch<T> {
+              protected AbstractProbeDispatch() { }
+              protected final T target() { return null; }
+              protected abstract T pair(T first, T rest);
+              protected static void listenerFailed(Object listener, Throwable failure) { }
+            }
+            """;
 
-    static final String STUB_BRIDGE = "package org.glassfish.flashlight.dispatch;\n"
-            + "public abstract class AbstractClientBridge {\n"
-            + "  protected AbstractClientBridge(Object client) { }\n"
-            + "  protected boolean gate() { return true; }\n"
-            + "  protected final void failed(Throwable failure) { }\n"
-            + "}\n";
+    static final String STUB_BRIDGE = """
+            package org.glassfish.flashlight.dispatch;
+            public abstract class AbstractClientBridge {
+              protected AbstractClientBridge(Object client) { }
+              protected boolean gate() { return true; }
+              protected final void failed(Throwable failure) { }
+            }
+            """;
 
     static final class Result {
         final boolean success;

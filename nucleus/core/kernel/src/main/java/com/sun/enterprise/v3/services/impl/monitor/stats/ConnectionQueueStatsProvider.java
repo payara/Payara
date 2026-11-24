@@ -38,12 +38,14 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.v3.services.impl.monitor.stats;
 
+import com.sun.enterprise.v3.services.impl.monitor.probes.ConnectionQueueProbeProvider;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.annotations.Reset;
@@ -63,7 +65,7 @@ import org.glassfish.grizzly.threadpool.ThreadPoolConfig;
 @AMXMetadata(type = "connection-queue-mon", group = "monitoring")
 @ManagedObject
 @Description("Connection Queue Statistics")
-public class ConnectionQueueStatsProvider implements StatsProvider {
+public class ConnectionQueueStatsProvider implements StatsProvider, ConnectionQueueProbeProvider {
     protected static final long MINUTE = 60 * 1000;
     
     private final String name;
@@ -192,7 +194,7 @@ public class ConnectionQueueStatsProvider implements StatsProvider {
     }
 
     // ---------------- Connection related listeners -----------
-    @ProbeListener("glassfish:kernel:connection-queue:connectionAcceptedEvent")
+    @Override
     public void connectionAcceptedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId,
@@ -211,7 +213,7 @@ public class ConnectionQueueStatsProvider implements StatsProvider {
 //            @ProbeParam("connection") int connectionId,
 //            @ProbeParam("address") String address) {
 //    }
-    @ProbeListener("glassfish:kernel:connection-queue:connectionClosedEvent")
+    @Override
     public void connectionClosedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId) {
@@ -222,7 +224,7 @@ public class ConnectionQueueStatsProvider implements StatsProvider {
 
     // -----------------------------------------------------------------------
 
-    @ProbeListener("glassfish:kernel:connection-queue:setMaxTaskQueueSizeEvent")
+    @Override
     public void setMaxTaskQueueSizeEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("size") int size) {
@@ -231,7 +233,7 @@ public class ConnectionQueueStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:onTaskQueuedEvent")
+    @Override
     public void onTaskQueuedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("task") String taskId) {
@@ -255,7 +257,7 @@ public class ConnectionQueueStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:onTaskDequeuedEvent")
+    @Override
     public void onTaskDequeuedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("task") String taskId) {
@@ -264,7 +266,7 @@ public class ConnectionQueueStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:onTaskQueueOverflowEvent")
+    @Override
     public void onTaskQueueOverflowEvent(
             @ProbeParam("listenerName") String listenerName) {
         if (name.equals(listenerName)) {
