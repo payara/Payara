@@ -42,6 +42,7 @@ package fish.payara.samples.probeclient;
 import fish.payara.samples.PayaraArquillianTestRunner;
 import static fish.payara.samples.probeclient.ProbeClientApiSupport.probeWebArchive;
 import fish.payara.samples.probeclient.Recorder.Call;
+import fish.payara.samples.probeclient.listeners.JdbcRaLeakListener;
 import fish.payara.samples.probeclient.listeners.JdbcRaListener;
 import org.glassfish.flashlight.client.ProbeClientMethodHandle;
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -194,6 +195,11 @@ public class ProbeClientApiJdbcRaIT extends ProbeClientApiITBase {
         return filter(Recorder.calls(JdbcRaListener.NAME, probe), call -> pool.equals(call.argument(0)));
     }
 
+    private static List<Call> leakCalls(String pool) {
+        return filter(Recorder.calls(JdbcRaLeakListener.NAME, "potentialStatementLeakEvent"),
+                call -> pool.equals(call.argument(0)));
+    }
+
     @Test
     public void statementCacheHitsAndSqlTraceAreCountedThroughTheAdapterLoader() throws Exception {
         setModuleLevel("jdbc-connection-pool", "HIGH");
@@ -283,6 +289,51 @@ public class ProbeClientApiJdbcRaIT extends ProbeClientApiITBase {
             }
             assertTrue(failures.toString(), failures.isEmpty());
         } finally {
+            ProbeClientApiSupport.deleteH2Pool(DRIVER_POOL, DRIVER_JNDI);
+            ProbeClientApiSupport.deleteH2Pool(XA_POOL, XA_JNDI);
+        }
+    }
+
+    /**
+     * Each pool leaks one statement past its statement leak timeout. The statement-leak listener and the tree counter
+     * numpotentialstatementleak of that pool must count the same events.
+     */
+    @Test
+    public void potentialStatementLeaksAreCountedPerPool() throws Exception {
+        setModuleLevel("jdbc-connection-pool", "HIGH");
+        setConfig(POOL_CONFIG + "statement-leak-timeout-in-seconds=1");
+        setConfig(POOL_CONFIG + "associate-with-thread=true");
+        try {
+            ProbeClientApiSupport.createH2Pool(XA_POOL, XA_JNDI, "javax.sql.XADataSource", false);
+            setConfig("resources.jdbc-connection-pool." + XA_POOL + ".statement-leak-timeout-in-seconds=1");
+            awaitStatistics(XA_POOL, XA_JNDI);
+            ProbeClientApiSupport.createH2Pool(DRIVER_POOL, DRIVER_JNDI, "java.sql.Driver", false);
+            setConfig("resources.jdbc-connection-pool." + DRIVER_POOL + ".statement-leak-timeout-in-seconds=1");
+            awaitStatistics(DRIVER_POOL, DRIVER_JNDI);
+            awaitStatistics(POOL_NAME, DEFAULT_JNDI);
+            handles.addAll(mediator().registerListener(new JdbcRaLeakListener()));
+            settle();
+
+            List<String> failures = new ArrayList<>();
+            for (String[] pool : new String[][]{{POOL_NAME, DEFAULT_JNDI}, {XA_POOL, XA_JNDI}, {DRIVER_POOL, DRIVER_JNDI}}) {
+                Recorder.clear();
+                long leaksBefore = value(pool[0], "numpotentialstatementleak");
+                try (Connection connection = dataSource(pool[1]).getConnection()) {
+                    connection.createStatement().executeQuery(SQL);
+                    awaitCondition(() -> !leakCalls(pool[0]).isEmpty());
+                }
+                settle();
+                int leaks = leakCalls(pool[0]).size();
+                long treeLeaks = value(pool[0], "numpotentialstatementleak") - leaksBefore;
+                String seen = pool[0] + ": listener leaks " + leaks + ", tree leaks " + treeLeaks;
+                if (leaks < 1 || leaks != treeLeaks) {
+                    failures.add(seen);
+                }
+            }
+            assertTrue(failures.toString(), failures.isEmpty());
+        } finally {
+            setConfig(POOL_CONFIG + "statement-leak-timeout-in-seconds=0");
+            setConfig(POOL_CONFIG + "associate-with-thread=false");
             ProbeClientApiSupport.deleteH2Pool(DRIVER_POOL, DRIVER_JNDI);
             ProbeClientApiSupport.deleteH2Pool(XA_POOL, XA_JNDI);
         }
