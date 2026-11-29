@@ -96,10 +96,15 @@ public class DeployerImplRetrieveTest {
     }
 
     /**
-     * Pins the FISH-14853 opt-out: DeployerImpl extracts through {@code Perm.unconfined}, so a part whose
-     * {@code file-xfer-root} points outside the retrieve directory is still honoured. A regular
-     * {@code --retrieve} never needs this (its root is the retrieve directory itself, which a confined
-     * manager also accepts), so this test documents the deliberate choice rather than a user-facing feature.
+     * Pins the FISH-14853 opt-out. FISH-14853 made {@code PayloadFilesManager.Perm} confined by default, with
+     * {@code Perm.unconfined} as the explicit opt-out for trusted, caller-chosen destinations such as the
+     * {@code --retrieve} directory. DeployerImpl was missed in that migration and kept using the confined
+     * constructor, which rejects retrieved files outside the target directory, and nothing in CI noticed.
+     * <p>
+     * A regular {@code --retrieve} cannot tell the two apart (its {@code file-xfer-root} is the retrieve
+     * directory itself, which a confined manager also accepts), so the other tests here pass either way. This one
+     * uses a part whose {@code file-xfer-root} points outside the retrieve directory and fails if DeployerImpl
+     * goes back to a confined {@code Perm}.
      */
     @Test
     public void fileXferRootOutsideRetrieveDirIsHonouredBecauseExtractionIsUnconfined() throws Exception {
