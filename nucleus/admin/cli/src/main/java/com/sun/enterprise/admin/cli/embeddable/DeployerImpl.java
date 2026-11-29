@@ -185,7 +185,7 @@ public class DeployerImpl implements Deployer {
      * @param actionReport    ActionReport of the deploy command.
      * @param retrieveDir     Directory where the payload should be extracted to.
      */
-    private void extractPayload(Payload.Outbound outboundPayload,
+    static void extractPayload(Payload.Outbound outboundPayload,
                                 ActionReport actionReport, File retrieveDir) {
         File payloadZip = null;
         FileOutputStream payloadOutputStream = null;
