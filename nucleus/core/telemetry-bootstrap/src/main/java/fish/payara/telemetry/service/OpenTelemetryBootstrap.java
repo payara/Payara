@@ -86,11 +86,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_ENV_PREFIX;
-import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_LOGS_EXPORTER;
-import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_METRICS_EXPORTER;
 import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_PROPERTY_PREFIX;
 import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_SDK_DISABLED;
-import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_TRACES_EXPORTER;
 
 @Service
 @RunLevel(InitRunLevel.VAL)
@@ -201,10 +198,10 @@ public class OpenTelemetryBootstrap {
     private OpenTelemetrySdk initializeSdk(Map<String, String> props, Consumer<AutoConfigurationCustomizer> customizer) {
         AutoConfiguredOpenTelemetrySdkBuilder builder = AutoConfiguredOpenTelemetrySdk.builder()
                 .addPropertiesSupplier(() -> props)
-                .addPropertiesCustomizer(this::requireExplicitExporters)
                 .addResourceCustomizer(this::addDefaultResourceAttributes)
                 .setServiceClassLoader(Thread.currentThread().getContextClassLoader())
                 .disableShutdownHook();
+        new GatingOtlpExporters().customize(builder);
         List<AutoConfigurationCustomizerProvider> customizers = new ArrayList<>();
         serverCustomizations.forEach(customizers::add);
         Collections.sort(customizers, Comparator.comparing(AutoConfigurationCustomizerProvider::order));
@@ -219,23 +216,6 @@ public class OpenTelemetryBootstrap {
 
     private void notifySdkCreated(AutoConfiguredOpenTelemetrySdk sdk) {
         sdkListeners.forEach(l -> l.afterAutoConfigure(sdk.getOpenTelemetrySdk()));
-    }
-
-    /**
-     * Require explicit specification of exporters for all signals; default to "none" if unset.
-     */
-    private Map<String, String> requireExplicitExporters(ConfigProperties configProperties) {
-        Map<String, String> defaults = new HashMap<>();
-        if (configProperties.getString(OTEL_LOGS_EXPORTER) == null) {
-            defaults.put(OTEL_LOGS_EXPORTER, "none");
-        }
-        if (configProperties.getString(OTEL_TRACES_EXPORTER) == null) {
-            defaults.put(OTEL_TRACES_EXPORTER, "none");
-        }
-        if (configProperties.getString(OTEL_METRICS_EXPORTER) == null) {
-            defaults.put(OTEL_METRICS_EXPORTER, "none");
-        }
-        return defaults;
     }
 
     private boolean checkRuntimeTelemetryDisabled() {

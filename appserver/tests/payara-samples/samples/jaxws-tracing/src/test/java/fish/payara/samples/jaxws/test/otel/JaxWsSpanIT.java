@@ -125,8 +125,18 @@ public class JaxWsSpanIT {
                                 .asFile());
     }
 
+    private static boolean wsContainerInitialized;
+
     @Before
-    public void reset() {
+    public void reset() throws Exception {
+        // Workaround for FISH-15380: WSContainerResolver only registers itself with Metro on the
+        // first @WebServiceRef lookup; trigger it once before any Service.create(...) test runs.
+        if (!wsContainerInitialized) {
+            refBean.callEndpoint(ejbEndpointAddress(), "warmup");
+            exporter.getSpans();
+            metricExporter.getHistogramPoints(HTTP_SERVER_REQUEST_DURATION);
+            wsContainerInitialized = true;
+        }
         exporter.reset();
         metricExporter.reset();
     }
