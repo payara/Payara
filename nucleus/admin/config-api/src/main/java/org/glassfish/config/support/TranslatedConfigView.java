@@ -276,15 +276,21 @@ public class TranslatedConfigView implements ConfigView {
     }
 
     public static String getRealPasswordFromAlias(final String at) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException, UnrecoverableKeyException {
+        // The alias store is loaded lazily, so it must be resolved here rather than read from the static field,
+        // which is still null if nothing has triggered the lazy initialisation yet
+        final DomainScopedPasswordAliasStore aliasStore = domainPasswordAliasStore();
+        if (aliasStore == null) {
+            throw new IllegalStateException("The domain password alias store is not available");
+        }
 
         final String an = getAlias(at);
-        final boolean exists = domainPasswordAliasStore.containsKey(an);
+        final boolean exists = aliasStore.containsKey(an);
         if (!exists) {
 
             final String msg = String.format("Alias  %s does not exist", an);
             throw new IllegalArgumentException(msg);
         }
-        return new String(domainPasswordAliasStore.get(an));
+        return new String(aliasStore.get(an));
     }
 
     @Override
