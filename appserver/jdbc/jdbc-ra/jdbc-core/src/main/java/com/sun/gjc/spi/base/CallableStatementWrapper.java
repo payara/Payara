@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.spi.base;
 
@@ -61,10 +61,11 @@ public abstract class CallableStatementWrapper extends PreparedStatementWrapper 
      *
      * @param con       ConnectionWrapper <br>
      * @param statement Statement that is to be wrapped<br>
+     * @param sql       The SQL string <br>
      */
     public CallableStatementWrapper(Connection con, CallableStatement statement,
-                                    boolean cachingEnabled) throws SQLException{
-        super(con, statement, cachingEnabled);
+                                    boolean cachingEnabled, String sql) throws SQLException{
+        super(con, statement, cachingEnabled, sql);
         callableStatement = statement;
     }
 
