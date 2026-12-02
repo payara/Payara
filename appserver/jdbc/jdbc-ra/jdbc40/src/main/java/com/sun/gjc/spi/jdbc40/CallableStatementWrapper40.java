@@ -37,12 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2017-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2017-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.spi.jdbc40;
 
 import com.sun.gjc.common.DataSourceObjectBuilder;
 import com.sun.gjc.spi.base.CallableStatementWrapper;
+import fish.payara.jdbc.JdbcTelemetry;
 
 import java.io.InputStream;
 import java.io.Reader;
@@ -60,12 +61,13 @@ public class CallableStatementWrapper40 extends CallableStatementWrapper {
      * @param con       ConnectionWrapper
      * @param statement CallableStatement that is wrapped
      * @param cachingEnabled Boolean that enabled/ disables caching
+     * @param sql       The SQL string <br>
      * @throws SQLException Exception thrown from underlying statement
      */
     public CallableStatementWrapper40(Connection con, CallableStatement statement,
-                                      boolean cachingEnabled)
+                                      boolean cachingEnabled, String sql)
             throws SQLException {
-        super(con, statement, cachingEnabled);
+        super(con, statement, cachingEnabled, sql);
     }
 
     /**
@@ -1453,7 +1455,9 @@ public class CallableStatementWrapper40 extends CallableStatementWrapper {
      */
     @Override
     public java.sql.ResultSet executeQuery() throws java.sql.SQLException {
-        ResultSet rs = callableStatement.executeQuery();
+        ResultSet rs = JdbcTelemetry.inTrace()
+                ? JdbcTelemetry.execute(connection, queryText(), 0, () -> callableStatement.executeQuery())
+                : callableStatement.executeQuery();
         incrementResultSetReferenceCount();
         return new ResultSetWrapper40(this, rs);
     }
@@ -1474,7 +1478,9 @@ public class CallableStatementWrapper40 extends CallableStatementWrapper {
     @Override
     public java.sql.ResultSet executeQuery(String sql) throws
             java.sql.SQLException {
-        ResultSet rs = callableStatement.executeQuery(sql);
+        ResultSet rs = JdbcTelemetry.inTrace()
+                ? JdbcTelemetry.execute(connection, null, 0, () -> callableStatement.executeQuery(sql))
+                : callableStatement.executeQuery(sql);
         incrementResultSetReferenceCount();
         return new ResultSetWrapper40(this, rs);
     }

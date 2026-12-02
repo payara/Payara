@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2016-2025 Payara Foundation and/or its affiliates.
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates.
 
 package com.sun.gjc.spi;
 
@@ -54,10 +54,9 @@ import com.sun.gjc.spi.base.datastructure.CacheFactory;
 import com.sun.gjc.util.SQLTraceDelegator;
 import com.sun.gjc.util.StatementLeakDetector;
 import com.sun.logging.LogDomains;
-import fish.payara.jdbc.RequestTracingListener;
+import fish.payara.jdbc.JdbcTelemetry;
 import fish.payara.jdbc.SQLTraceStoreAdapter;
 import fish.payara.jdbc.SlowSQLLogger;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
 
 import static java.lang.Double.parseDouble;
 
@@ -82,9 +81,7 @@ import javax.sql.PooledConnection;
 import javax.sql.XAConnection;
 import javax.transaction.xa.XAResource;
 
-import org.glassfish.api.StartupRunLevel;
 import org.glassfish.api.admin.ProcessEnvironment;
-import org.glassfish.hk2.runlevel.RunLevelController;
 import org.glassfish.internal.api.Globals;
 import org.glassfish.jdbc.config.JdbcConnectionPool;
 import org.glassfish.resourcebase.resources.api.PoolInfo;
@@ -166,8 +163,10 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
     private Boolean isClientInfoSupported = null;
     
     private JdbcConnectionPool connectionPool;
-    private RequestTracingService requestTracing;
-    
+
+    /** The catalog JDBC telemetry last saw on this physical connection; null until it is looked up. */
+    private volatile JdbcTelemetry.Namespace telemetryNamespace;
+
     /**
      * Constructor for <code>ManagedConnectionImpl</code>. The pooledConn parameter is expected
      * to be null and sqlConn parameter is the actual connection in case where
@@ -228,15 +227,14 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
         
         connectionPool = getJdbcConnectionPool(mcf);
         skipClientInfoValidation = connectionPool != null && Boolean.parseBoolean(connectionPool.getSkipClientInfoValidation());
-        try {
-            RunLevelController runLevelController = Globals.getDefaultHabitat().getService(RunLevelController.class);
-            if (runLevelController != null && runLevelController.getCurrentRunLevel() == StartupRunLevel.VAL) {
-                requestTracing = Globals.getDefaultHabitat().getService(RequestTracingService.class);
-            }
-        } catch (NullPointerException ex) {
-            _logger.log(Level.INFO, "Error retrieving Request Tracing service "
-                    + "during initialisation of ManagedConnectionImpl - NullPointerException");
-        }
+    }
+
+    public JdbcTelemetry.Namespace getTelemetryNamespace() {
+        return telemetryNamespace;
+    }
+
+    public void setTelemetryNamespace(JdbcTelemetry.Namespace namespace) {
+        this.telemetryNamespace = namespace;
     }
 
     public StatementLeakDetector getLeakDetector() {
@@ -504,41 +502,21 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
         }
         
         /**
-         * Register a RequestTracingListener if request tracing is enabled,
-         * creating a SQLTraceDelegator if one does not already exist.
-         * This check is required here to prevent having to
-         * recreate the connection pool to accommodate dynamic request tracing
-         * enabling/disabling.
+         * Create a SQLTraceDelegator if slow query logging is enabled.
          */
-        
-        if (sqlTraceDelegator == null) {
-            if ((requestTracing != null && requestTracing.isRequestTracingEnabled())
-                    || (isSlowQueryLoggingEnabled())) {
-                sqlTraceDelegator = new SQLTraceDelegator(spiMCF.getPoolName(),
-                        spiMCF.getApplicationName(), spiMCF.getModuleName());
-            }
+
+        if (sqlTraceDelegator == null && isSlowQueryLoggingEnabled()) {
+            sqlTraceDelegator = new SQLTraceDelegator(spiMCF.getPoolName(),
+                    spiMCF.getApplicationName(), spiMCF.getModuleName());
         }
 
         if (sqlTraceDelegator != null) {
-            if (requestTracing != null && requestTracing.isRequestTracingEnabled()) {
-                // This method will only register a request tracing listener 
-                // if one doesn't already exist
-                sqlTraceDelegator.registerSQLTraceListener(new RequestTracingListener());
-            } else {
-                /**
-                 * If request tracing is not enabled, but there is a SQL trace
-                 * delegator, deregister the request tracing listener if one is
-                 * registered.
-                 */
-                sqlTraceDelegator.deregisterSQLTraceListener(RequestTracingListener.class);
-            }
-
-            if (!isSlowQueryLoggingEnabled()) {
-                sqlTraceDelegator.deregisterSQLTraceListener(SlowSQLLogger.class);
-                sqlTraceDelegator.deregisterSQLTraceListener(SQLTraceStoreAdapter.class);
-            } else {
+            if (isSlowQueryLoggingEnabled()) {
                 sqlTraceDelegator.registerSQLTraceListener(new SlowSQLLogger(getSlowQueryThresholdInMillis(), TimeUnit.MILLISECONDS));
                 sqlTraceDelegator.registerSQLTraceListener(new SQLTraceStoreAdapter());
+            } else {
+                sqlTraceDelegator.deregisterSQLTraceListener(SlowSQLLogger.class);
+                sqlTraceDelegator.deregisterSQLTraceListener(SQLTraceStoreAdapter.class);
             }
             /**
              * If there are no longer any listeners registered, set the

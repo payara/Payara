@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018-2025] Payara Foundation and/or affiliates
+// Portions Copyright 2018-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.spi.base;
 
@@ -729,6 +729,10 @@ public abstract class ConnectionHolder implements Connection {
     public void setCatalog(String catalog) throws SQLException {
         checkValidity();
         con.setCatalog(catalog);
+        if (mc != null) {
+            // JDBC telemetry looks the catalog up again on the next statement
+            mc.setTelemetryNamespace(null);
+        }
     }
 
     /**

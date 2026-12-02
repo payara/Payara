@@ -38,7 +38,7 @@
 # holder.
 #
 
-# Portions Copyright 2016-2023 Payara Foundation and/or its affiliates
+# Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 -exportcontents: \
                         com.sun.enterprise.v3.admin; \
@@ -58,6 +58,14 @@ DynamicImport-Package: fish.payara.nucleus.requesttracing, \
                        fish.payara.nucleus.requesttracing.domain, \
                        fish.payara.nucleus.requesttracing.configuration, \
                        fish.payara.nucleus.requesttracing.domain.execoptions, \
+                       fish.payara.opentracing, \
+                       fish.payara.telemetry.service, \
+                       io.opentelemetry.api, \
+                       io.opentelemetry.api.common, \
+                       io.opentelemetry.api.trace, \
+                       io.opentelemetry.context, \
+                       io.opentelemetry.semconv, \
+                       org.eclipse.microprofile.config, \
                        org.glassfish.flashlight.provider, \
                        com.sun.pkg.client, \
                        org.glassfish.branding, \
