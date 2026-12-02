@@ -223,7 +223,12 @@ public class OpenTelemetryBootstrap {
                 .orElse(!Boolean.parseBoolean(monitoringService.getOpenTelemetryEnabled()));
     }
 
-    private Config serverConfig() {
+    /**
+     * Server-level configuration, the source of runtime telemetry settings.
+     *
+     * @return the server configuration
+     */
+    public Config serverConfig() {
         return serverConfigProvider.getConfig();
     }
 
