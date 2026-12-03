@@ -260,8 +260,6 @@ public class ContextSetupProviderTest {
 
         @Override public Tracer getTracer() { return tracer; }
         @Override public io.opentelemetry.api.OpenTelemetry getOpenTelemetry() { return sdk; }
-        @Override public boolean isRequestTracingEnabled() { return false; }
-        @Override public void endTrace() {}
         @Override public void registerStuckThread(long threadId) {}
         @Override public void deregisterStuckThread(long threadId) {}
     }

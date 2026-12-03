@@ -40,7 +40,6 @@
 package fish.payara.opentracing;
 
 import fish.payara.nucleus.requesttracing.RequestTracingService;
-import fish.payara.nucleus.requesttracing.configuration.RequestTracingServiceConfiguration;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.sdk.autoconfigure.spi.AutoConfigurationCustomizer;
 import io.opentelemetry.sdk.autoconfigure.spi.AutoConfigurationCustomizerProvider;
@@ -49,76 +48,78 @@ import io.opentelemetry.sdk.trace.ReadWriteSpan;
 import io.opentelemetry.sdk.trace.ReadableSpan;
 import io.opentelemetry.sdk.trace.SpanProcessor;
 import jakarta.inject.Inject;
-import jakarta.inject.Named;
-import org.glassfish.api.admin.ServerEnvironment;
 import org.glassfish.hk2.api.IterableProvider;
+import org.glassfish.hk2.api.ServiceHandle;
 import org.jvnet.hk2.annotations.ContractsProvided;
 import org.jvnet.hk2.annotations.Service;
 
 /**
- * Bridge OTEL traces to Payara Request Service if the service is enabled at time of Sdk creation
+ * Bridge OTEL traces to Payara Request Service. The processor is always registered and checks
+ * isRequestTracingEnabled() per span, so request tracing can be enabled dynamically; when disabled
+ * it does no work.
  */
 @Service
 @ContractsProvided(AutoConfigurationCustomizerProvider.class)
 class RequestTracingBridgeProvider implements AutoConfigurationCustomizerProvider {
     @Inject
-    @Named(ServerEnvironment.DEFAULT_INSTANCE_NAME)
-    RequestTracingServiceConfiguration requestTracingServiceConfiguration;
-
-    @Inject
     IterableProvider<RequestTracingService> requestTracingServiceHandle;
 
     @Override
     public void customize(AutoConfigurationCustomizer autoConfiguration) {
-        if (Boolean.parseBoolean(requestTracingServiceConfiguration.getEnabled())) {
-            autoConfiguration.addTracerProviderCustomizer((builder, config) ->
-                builder.addSpanProcessor(new LazyRequestTracingProcessor())
-            );
+        // Request tracing module not installed => nothing to bridge. (explicit feature check, not an error)
+        ServiceHandle<RequestTracingService> handle = requestTracingServiceHandle.getHandle();
+        if (handle == null) {
+            return;
         }
+        autoConfiguration.addTracerProviderCustomizer((builder, config) ->
+            builder.addSpanProcessor(new LazyRequestTracingProcessor(handle)));
     }
 
     class LazyRequestTracingProcessor implements SpanProcessor {
-        private SpanProcessor delegate;
+        private final ServiceHandle<RequestTracingService> handle;
+        private volatile PayaraRequestTracingProcessor delegate;
 
+        LazyRequestTracingProcessor(ServiceHandle<RequestTracingService> handle) {
+            this.handle = handle;
+        }
+
+        /** Cheap while the service is not active (no lock, no lookup); created exactly once afterwards. */
+        private PayaraRequestTracingProcessor delegate() {
+            PayaraRequestTracingProcessor current = delegate;
+            if (current != null) { return current; }
+            if (!handle.isActive()) { return null; }
+            synchronized (this) {
+                if (delegate == null) {
+                    delegate = new PayaraRequestTracingProcessor(handle.getService());
+                }
+                return delegate;
+            }
+        }
 
         @Override
         public void onStart(Context parentContext, ReadWriteSpan span) {
-            if (delegate == null) {
-                return;
+            PayaraRequestTracingProcessor proc = delegate();
+            if (proc != null) {
+                proc.onStart(parentContext, span);
             }
-            delegate.onStart(parentContext, span);
         }
 
         @Override
         public boolean isStartRequired() {
-            if (delegate == null) {
-                return reevaluate();
-            }
-            return false;
-        }
-
-        private boolean reevaluate() {
-            if (!requestTracingServiceHandle.getHandle().isActive()) {
-                return false;
-            }
-            delegate = new PayaraRequestTracingProcessor(requestTracingServiceHandle.get());
             return true;
         }
 
         @Override
         public void onEnd(ReadableSpan span) {
-            if (delegate == null) {
-                return;
+            PayaraRequestTracingProcessor proc = delegate();
+            if (proc != null) {
+                proc.onEnd(span);
             }
-            delegate.onEnd(span);
         }
 
         @Override
         public boolean isEndRequired() {
-            if (delegate == null) {
-                return false;
-            }
-            return delegate.isEndRequired();
+            return true;
         }
 
         @Override
