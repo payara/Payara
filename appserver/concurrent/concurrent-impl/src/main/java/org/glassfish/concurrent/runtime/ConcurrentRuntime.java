@@ -48,7 +48,6 @@ import com.sun.enterprise.deployment.JndiNameEnvironment;
 import com.sun.enterprise.transaction.api.JavaEETransactionManager;
 import com.sun.enterprise.util.Utility;
 import fish.payara.nucleus.healthcheck.stuck.StuckThreadsStore;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
 import fish.payara.opentracing.OpenTelemetryService;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Tracer;
@@ -151,10 +150,6 @@ public class ConcurrentRuntime implements PostConstruct, PreDestroy {
 
     @Inject
     @Optional
-    private RequestTracingService requestTracingService;
-
-    @Inject
-    @Optional
     private StuckThreadsStore stuckThreadsStore;
 
     private final InvocationFacade invocationFacade = new InvocationFacade() {
@@ -213,8 +208,6 @@ public class ConcurrentRuntime implements PostConstruct, PreDestroy {
     private final MonitoringFacade monitoringFacade = new MonitoringFacade() {
         @Override public Tracer getTracer() { return openTelemetryService.isEnabled() ? openTelemetryService.getCurrentTracer() : null; }
         @Override public OpenTelemetry getOpenTelemetry() { return openTelemetryService.isEnabled() ? openTelemetryService.getCurrentSdk() : null; }
-        @Override public boolean isRequestTracingEnabled() { return requestTracingService != null && requestTracingService.isRequestTracingEnabled(); }
-        @Override public void endTrace() { if (requestTracingService != null) requestTracingService.endTrace(); }
         @Override public void registerStuckThread(long tid) { if (stuckThreadsStore != null) stuckThreadsStore.registerThread(tid); }
         @Override public void deregisterStuckThread(long tid) { if (stuckThreadsStore != null) stuckThreadsStore.deregisterThread(tid); }
     };

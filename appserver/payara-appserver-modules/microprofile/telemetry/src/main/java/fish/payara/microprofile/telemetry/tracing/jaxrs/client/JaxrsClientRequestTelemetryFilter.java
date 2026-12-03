@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- *    Copyright (c) [2023-2026] Payara Foundation and/or its affiliates. All rights reserved.
+ *    Copyright (c) 2023-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  *     The contents of this file are subject to the terms of either the GNU
  *     General Public License Version 2 only ("GPL") or the Common Development
@@ -71,6 +71,9 @@ import java.util.logging.Logger;
 
 public class JaxrsClientRequestTelemetryFilter implements ClientRequestFilter, ClientResponseFilter {
 
+    /** Request property carrying the OpenTelemetry context captured before the client call. */
+    static final String TELEMETRY_PROPAGATED_SPANCONTEXT = "Payara-Telemetry-Tracing-SpanContext";
+
     public static final String REQUEST_CONTEXT_TRACING_PREDICATE = "fish.payara.requesttracing.jaxrs.client.TracingPredicate";
 
     @Override
@@ -128,7 +131,7 @@ public class JaxrsClientRequestTelemetryFilter implements ClientRequestFilter, C
 
             // Get the propagated span context from the request if present
             // This is required to account for asynchronous client requests
-            var parentSpanContext = (Context) requestContext.getProperty(PropagationHeaders.TELEMETRY_PROPAGATED_SPANCONTEXT);
+            var parentSpanContext = (Context) requestContext.getProperty(TELEMETRY_PROPAGATED_SPANCONTEXT);
             if (parentSpanContext != null) {
                 spanBuilder.setParent(parentSpanContext);
             } else {
