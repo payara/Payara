@@ -64,22 +64,29 @@ import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.spi.ConfigProviderResolver;
+import org.glassfish.hk2.api.ServiceLocator;
+import org.glassfish.internal.api.Globals;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.MockedStatic;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -438,8 +445,8 @@ public class JdbcTelemetryTest {
         inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
         inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
 
-        verify(con, times(1)).getMetaData();
-        verify(con, times(1)).getCatalog();
+        verify(physical(con), times(1)).getMetaData();
+        verify(physical(con), times(1)).getCatalog();
         List<SpanData> spans = exporter.getFinishedSpanItems();
         assertEquals(2, spans.size());
         for (SpanData s : spans) {
@@ -455,8 +462,9 @@ public class JdbcTelemetryTest {
     public void aFailedFirstLookupIsNotCachedAndIsRetried() throws Exception {
         JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
         ConnectionHolder con = pooledConnection("PostgreSQL", "shop");
-        DatabaseMetaData md = con.getMetaData();
-        when(con.getMetaData()).thenThrow(new SQLException("down", "08003")).thenReturn(md);
+        Connection physical = physical(con);
+        DatabaseMetaData md = physical.getMetaData();
+        when(physical.getMetaData()).thenThrow(new SQLException("down", "08003")).thenReturn(md);
 
         inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
         SpanData first = only();
@@ -476,18 +484,178 @@ public class JdbcTelemetryTest {
         JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
         ConnectionHolder con = pooledConnection("PostgreSQL", "shop");
         when(con.getManagedConnection()).thenReturn(null);
+        // a real ConnectionHolder has no connection left to ask: getMetaData() and getCatalog() throw
+        // NullPointerException, not SQLException
+        doThrow(new NullPointerException()).when(con).getMetaData();
+        doThrow(new NullPointerException()).when(con).getCatalog();
 
         assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> "ran")));
         SpanData s = only();
-        assertEquals("shop", s.getName());
+        assertEquals("other_sql", s.getName());
         assertFalse(has(s, "db.client.connection.pool.name"));
+        assertEquals("nothing to ask, so nothing failed", 0, s.getEvents().size());
+    }
+
+    @Test
+    public void aStatementCachedFromAClosedHandleStillGetsItsFacts() throws Exception {
+        // a cached prepared statement keeps the handle of the borrower that prepared it; that handle is closed
+        // when a later borrower runs the statement, so the facts must come from the physical connection
+        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        ConnectionHolder closedHandle = pooledConnection("PostgreSQL", "shop");
+
+        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(closedHandle, null, 0, () -> "ran")));
+        SpanData s = only();
+        assertEquals("shop", s.getName());
+        assertEquals("postgresql", str(s, "db.system.name"));
+        assertEquals("no spurious exception event", 0, s.getEvents().size());
+        verify(closedHandle, never()).getMetaData();
+        verify(closedHandle, never()).getCatalog();
+    }
+
+    @Test
+    public void withoutAnOpenPhysicalConnectionThePoolFactsStillShowAndNothingIsCached() throws Exception {
+        // pooled/XA connections close the physical connection between transactions
+        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        ManagedConnectionFactoryImpl pool = factory("db.host", "5432");
+        ConnectionHolder con = pooledConnection(pool, "PostgreSQL", "shop", null);
+        Connection open = physical(con);
+        ManagedConnectionImpl mc = con.getManagedConnection();
+        when(mc.getTelemetryConnection()).thenReturn(null);
+
+        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        SpanData closed = only();
+        assertEquals("pool1", str(closed, "db.client.connection.pool.name"));
+        assertEquals(0, closed.getEvents().size());
+        assertNull(mc.getTelemetryNamespace());
+        verify(pool, never()).setTelemetryTarget(any());
+
+        when(mc.getTelemetryConnection()).thenReturn(open);
+        exporter.reset();
+        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        assertEquals("shop", only().getName());
+    }
+
+    @Test
+    public void aTransientCatalogFailureIsNotRememberedAndIsAskedAgain() throws Exception {
+        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        ConnectionHolder con = pooledConnection("PostgreSQL", "unused");
+        when(physical(con).getCatalog()).thenThrow(new SQLException("timeout", "08S01")).thenReturn("shop");
+
+        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        SpanData first = only();
+        assertEquals(1, first.getEvents().size());
+        assertFalse(has(first, "db.namespace"));
+        assertNull("not remembered", con.getManagedConnection().getTelemetryNamespace());
+
+        exporter.reset();
+        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        SpanData second = only();
+        assertEquals("shop", second.getName());
+        assertEquals(0, second.getEvents().size());
+    }
+
+    @Test
+    public void readingTheSwitchesWithAJdbcStatementDoesNotRecurse() throws Exception {
+        // a JDBC-backed ConfigSource runs a statement while the switches are read; that statement must run
+        // untraced instead of reading the switches again, and again
+        Connection configSourceConnection = connection("H2", "config");
+        AtomicInteger reads = new AtomicInteger();
+        AtomicInteger configSourceStatements = new AtomicInteger();
+        Config config = mock(Config.class);
+        when(config.getOptionalValue(anyString(), any())).thenAnswer(i -> {
+            reads.incrementAndGet();
+            JdbcTelemetry.execute(configSourceConnection, "select v from config where k = ?", 0,
+                    () -> configSourceStatements.incrementAndGet());
+            return Optional.empty();
+        });
+        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, config));
+
+        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "q", 0, () -> "ran")));
+
+        assertEquals("enabled and query-text, each read once", 2, reads.get());
+        assertEquals("the config source's statements ran", 2, configSourceStatements.get());
+        assertEquals("only the application's statement has a span", 1, exporter.getFinishedSpanItems().size());
+        assertEquals("db", only().getName());
+
+        // the guard is released afterwards
+        exporter.reset();
+        inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "q", 0, () -> "ran"));
+        assertEquals(4, reads.get());
+        assertEquals(1, exporter.getFinishedSpanItems().size());
+    }
+
+    @Test
+    public void theGuardIsReleasedWhenReadingTheSwitchesFails() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        JdbcTelemetry.setContextForTests(() -> {
+            if (calls.incrementAndGet() == 1) {
+                throw new IllegalStateException("config unavailable");
+            }
+            return new JdbcTelemetry.Context(tracer, null);
+        });
+        try {
+            inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "q", 0, () -> 1));
+            fail("the failure is not swallowed");
+        } catch (IllegalStateException expected) {
+        }
+        inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "q", 0, () -> 1));
+        assertEquals("traced again after the failure", 1, exporter.getFinishedSpanItems().size());
+    }
+
+    @Test
+    public void serverServicesAreLookedUpAgainForANewServiceLocator() {
+        ServiceLocator first = locator("first");
+        ServiceLocator second = locator("second");
+        try (MockedStatic<Globals> globals = mockStatic(Globals.class)) {
+            globals.when(Globals::getDefaultHabitat).thenReturn(first);
+            assertNotNull(JdbcTelemetry.serverContext());
+            assertNotNull(JdbcTelemetry.serverContext());
+            verify(first, times(1)).getService(OpenTelemetryService.class);
+
+            globals.when(Globals::getDefaultHabitat).thenReturn(second);
+            assertNotNull(JdbcTelemetry.serverContext());
+            verify(second, times(1)).getService(OpenTelemetryService.class);
+
+            globals.when(Globals::getDefaultHabitat).thenReturn(null);
+            assertNull(JdbcTelemetry.serverContext());
+        }
+    }
+
+    private ServiceLocator locator(String name) {
+        ServiceLocator locator = mock(ServiceLocator.class, name);
+        OpenTelemetryBootstrap bootstrap = mock(OpenTelemetryBootstrap.class);
+        when(bootstrap.isRuntimeTelemetryDisabled()).thenReturn(false);
+        when(bootstrap.serverConfig()).thenReturn(null);
+        OpenTelemetryService service = enabledService();
+        when(locator.getService(OpenTelemetryService.class)).thenReturn(service);
+        when(locator.getService(OpenTelemetryBootstrap.class)).thenReturn(bootstrap);
+        return locator;
+    }
+
+    @Test
+    public void portsOutsideTheValidRangeAreIgnoredAndOracleAcceptsBracketedIpv6() throws Exception {
+        String[][] table = {
+            {"jdbc:postgresql://db:0/app", "db", null},
+            {"jdbc:postgresql://db:1/app", "db", "1"},
+            {"jdbc:postgresql://db:65535/app", "db", "65535"},
+            {"jdbc:postgresql://db:65536/app", "db", null},
+            {"jdbc:postgresql://db:99999/app", "db", null},
+            {"jdbc:oracle:thin:@[::1]:1521:ORCL", "::1", "1521"},
+            {"jdbc:oracle:thin:@//[fe80::1]:1521/svc", "fe80::1", "1521"},
+            {"jdbc:oracle:thin:@ora.example:70000:ORCL", "ora.example", null},
+        };
+        for (String[] row : table) {
+            Target t = JdbcTelemetry.lookup(pooledConnection(factory(null, null), "PostgreSQL", null, row[0])).target();
+            assertEquals(row[0], row[1], t.serverAddress());
+            assertEquals(row[0], row[2] == null ? null : Integer.valueOf(row[2]), t.serverPort());
+        }
     }
 
     @Test
     public void aCatalogTheDriverCannotReportIsAskedForOnlyOnce() throws Exception {
         JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
         ConnectionHolder con = pooledConnection("PostgreSQL", "unused");
-        when(con.getCatalog()).thenThrow(new java.sql.SQLFeatureNotSupportedException("no catalogs"));
+        when(physical(con).getCatalog()).thenThrow(new java.sql.SQLFeatureNotSupportedException("no catalogs"));
 
         inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
         assertEquals("the first span carries the failure", 1, only().getEvents().size());
@@ -498,7 +666,7 @@ public class JdbcTelemetryTest {
         assertEquals("later spans are clean", 0, second.getEvents().size());
         assertEquals("postgresql", second.getName());
         assertFalse(has(second, "db.namespace"));
-        verify(con, times(1)).getCatalog();
+        verify(physical(con), times(1)).getCatalog();
     }
 
     @Test
@@ -512,7 +680,7 @@ public class JdbcTelemetryTest {
         inTrace(() -> JdbcTelemetry.execute(hr, null, 0, () -> 1));
 
         assertEquals(List.of("sales", "hr"), exporter.getFinishedSpanItems().stream().map(SpanData::getName).toList());
-        verify(hr, never()).getMetaData(); // the pool facts were cached from the first connection
+        verify(physical(hr), never()).getMetaData(); // the pool facts were cached from the first connection
     }
 
     @Test
@@ -521,7 +689,7 @@ public class JdbcTelemetryTest {
         ConnectionHolder con = pooledConnection("PostgreSQL", "before");
         inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
 
-        when(con.getCatalog()).thenReturn("after");
+        when(physical(con).getCatalog()).thenReturn("after");
         con.getManagedConnection().setTelemetryNamespace(null); // what ConnectionHolder.setCatalog does
         exporter.reset();
         inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
@@ -676,14 +844,22 @@ public class JdbcTelemetryTest {
             namespace.set(i.getArgument(0));
             return null;
         }).when(mc).setTelemetryNamespace(any());
+        // The facts come from the physical connection. The handle is what a cached statement may still hold from an
+        // earlier borrower: closed, so asking it anything fails.
+        Connection physical = connection(product, catalog);
+        when(physical.getMetaData().getURL()).thenReturn(url);
+        clearInvocations(physical, physical.getMetaData()); // stubbing is not a use
+        when(mc.getTelemetryConnection()).thenReturn(physical);
         ConnectionHolder con = mock(ConnectionHolder.class);
         when(con.getManagedConnection()).thenReturn(mc);
-        DatabaseMetaData md = mock(DatabaseMetaData.class);
-        when(md.getDatabaseProductName()).thenReturn(product);
-        when(md.getURL()).thenReturn(url);
-        when(con.getMetaData()).thenReturn(md);
-        when(con.getCatalog()).thenReturn(catalog);
+        when(con.getMetaData()).thenThrow(new SQLException("Connection closed"));
+        when(con.getCatalog()).thenThrow(new SQLException("Connection closed"));
         return con;
+    }
+
+    /** The physical connection behind a handle made by {@code pooledConnection}. */
+    private static Connection physical(ConnectionHolder holder) {
+        return holder.getManagedConnection().getTelemetryConnection();
     }
 
     private static Connection connection(String product, String catalog) throws SQLException {

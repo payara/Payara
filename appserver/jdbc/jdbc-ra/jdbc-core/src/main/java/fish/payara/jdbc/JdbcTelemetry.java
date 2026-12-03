@@ -62,6 +62,7 @@ import org.glassfish.internal.api.Globals;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.util.Locale;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -110,7 +111,7 @@ public final class JdbcTelemetry {
      * before the {@code @}, and TNS descriptors, are not parsed.
      */
     private static final Pattern ORACLE_HOST = Pattern.compile(
-            "^jdbc:oracle:thin:@(?://)?([A-Za-z0-9._-]+)(?::(\\d{1,5}))?(?=[:/?]|$)");
+            "^jdbc:oracle:thin:@(?://)?(\\[[0-9A-Fa-f:.%]+\\]|[A-Za-z0-9._-]+)(?::(\\d{1,5}))?(?=[:/?]|$)");
 
     @FunctionalInterface
     public interface Call<T> {
@@ -142,8 +143,12 @@ public final class JdbcTelemetry {
         }
     }
 
-    private static volatile OpenTelemetryService otelService;
-    private static volatile OpenTelemetryBootstrap otelBootstrap;
+    /** The server services, with the service locator they came from: a new locator means new services. */
+    private record Services(Object habitat, OpenTelemetryService service, OpenTelemetryBootstrap bootstrap) {
+    }
+
+    private static volatile Services services;
+    private static final ThreadLocal<Boolean> RESOLVING = new ThreadLocal<>();
     private static volatile Supplier<Context> contextSource = JdbcTelemetry::serverContext;
 
     private JdbcTelemetry() {
@@ -167,14 +172,26 @@ public final class JdbcTelemetry {
      */
     public static <T> T execute(Connection connection, String queryText, long batchSize, Call<T> call)
             throws SQLException {
-        if (!inTrace()) {
+        // Reading the switches can itself run JDBC statements (a JDBC-backed ConfigSource): those must not be traced,
+        // or they would read the switches again and recurse without end.
+        if (!inTrace() || RESOLVING.get() != null) {
             return call.call();
         }
-        Context context = contextSource.get();
-        if (context == null || !context.isOn(ENABLED_PROPERTY)) {
+        Context context = null;
+        boolean enabled = false;
+        boolean withQueryText = false;
+        RESOLVING.set(Boolean.TRUE);
+        try {
+            context = contextSource.get();
+            enabled = context != null && context.isOn(ENABLED_PROPERTY);
+            withQueryText = enabled && context.isOn(QUERY_TEXT_PROPERTY);
+        } finally {
+            RESOLVING.remove();
+        }
+        if (!enabled) {
             return call.call();
         }
-        String exportedText = context.isOn(QUERY_TEXT_PROPERTY) ? queryText : null;
+        String exportedText = withQueryText ? queryText : null;
         // The span describes the statement: asking the connection about itself must never be what stops the
         // statement from running. A failed lookup is recorded on the span (as an exception event) instead.
         Lookup lookup = lookup(connection);
@@ -274,32 +291,50 @@ public final class JdbcTelemetry {
     static Lookup lookup(Connection connection) {
         ManagedConnectionImpl managed = managedConnection(connection);
         ManagedConnectionFactoryImpl factory = managed == null ? null : managed.getManagedConnectionFactory();
+        // Ask the physical connection, not the handle: a cached statement keeps the handle of the borrower that
+        // prepared it, which is closed by now, and a dissociated handle has nothing to ask at all.
+        Connection source = connection;
+        if (connection instanceof ConnectionHolder) {
+            if (managed == null) {
+                return new Lookup(poolFacts(null, null, null), null);
+            }
+            source = managed.getTelemetryConnection();
+        }
         Target pool = factory == null ? null : factory.getTelemetryTarget();
         if (pool == null) {
-            try {
-                DatabaseMetaData metaData = connection.getMetaData();
-                pool = poolFacts(factory, dbSystem(metaData.getDatabaseProductName()), metaData.getURL());
-            } catch (SQLException e) {
-                return new Lookup(poolFacts(factory, null, null), e);
-            }
-            if (factory != null) {
-                factory.setTelemetryTarget(pool);
+            if (source == null) {
+                // no open physical connection (pooled/XA between transactions): not cached, asked again later
+                pool = poolFacts(factory, null, null);
+            } else {
+                try {
+                    DatabaseMetaData metaData = source.getMetaData();
+                    pool = poolFacts(factory, dbSystem(metaData.getDatabaseProductName()), metaData.getURL());
+                } catch (SQLException e) {
+                    return new Lookup(poolFacts(factory, null, null), e);
+                }
+                if (factory != null) {
+                    factory.setTelemetryTarget(pool);
+                }
             }
         }
         Namespace namespace = managed == null ? null : managed.getTelemetryNamespace();
         SQLException failure = null;
-        if (namespace == null) {
+        if (namespace == null && source != null) {
             try {
-                namespace = new Namespace(blankToNull(connection.getCatalog()));
-            } catch (SQLException e) {
+                namespace = new Namespace(blankToNull(source.getCatalog()));
+            } catch (SQLFeatureNotSupportedException e) {
+                // the driver has no catalogs: remember that, so it is asked only once
                 namespace = new Namespace(null);
                 failure = e;
+            } catch (SQLException e) {
+                // possibly transient: not remembered, so the next execution asks again
+                failure = e;
             }
-            if (managed != null) {
+            if (namespace != null && managed != null) {
                 managed.setTelemetryNamespace(namespace);
             }
         }
-        return new Lookup(pool.withNamespace(namespace.value()), failure);
+        return new Lookup(pool.withNamespace(namespace == null ? null : namespace.value()), failure);
     }
 
     /** The managed connection, or null when not pooled or not associated (lazy connection association). */
@@ -338,7 +373,11 @@ public final class JdbcTelemetry {
     }
 
     private static Integer port(String text) {
-        return text != null && text.matches("\\d{1,5}") ? Integer.valueOf(text) : null;
+        if (text == null || !text.matches("\\d{1,5}")) {
+            return null;
+        }
+        int port = Integer.parseInt(text);
+        return port >= 1 && port <= 65535 ? port : null;
     }
 
     private static String stripBrackets(String host) {
@@ -354,23 +393,21 @@ public final class JdbcTelemetry {
      * the application's MicroProfile Config in application mode (it also holds the server-level sources, in ordinal
      * order), the server configuration in runtime mode, where application configuration is ignored.
      */
-    private static Context serverContext() {
-        OpenTelemetryService service = otelService;
-        OpenTelemetryBootstrap bootstrap = otelBootstrap;
-        if (service == null || bootstrap == null) {
-            var habitat = Globals.getDefaultHabitat();
-            if (habitat == null) {
-                return null;
-            }
-            service = habitat.getService(OpenTelemetryService.class);
-            bootstrap = habitat.getService(OpenTelemetryBootstrap.class);
+    static Context serverContext() {
+        var habitat = Globals.getDefaultHabitat();
+        if (habitat == null) {
+            return null;
+        }
+        Services current = services;
+        if (current == null || current.habitat() != habitat) {
+            OpenTelemetryService service = habitat.getService(OpenTelemetryService.class);
+            OpenTelemetryBootstrap bootstrap = habitat.getService(OpenTelemetryBootstrap.class);
             if (service == null || bootstrap == null) {
                 return null;
             }
-            otelService = service;
-            otelBootstrap = bootstrap;
+            services = current = new Services(habitat, service, bootstrap);
         }
-        return context(service, bootstrap);
+        return context(current.service(), current.bootstrap());
     }
 
     static Context context(OpenTelemetryService service, OpenTelemetryBootstrap bootstrap) {

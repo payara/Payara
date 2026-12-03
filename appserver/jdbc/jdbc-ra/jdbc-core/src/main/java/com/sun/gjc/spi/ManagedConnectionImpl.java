@@ -237,6 +237,11 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
         this.telemetryNamespace = namespace;
     }
 
+    /** The open physical connection, or null when there is none. Never opens one. */
+    public java.sql.Connection getTelemetryConnection() {
+        return actualConnection;
+    }
+
     public StatementLeakDetector getLeakDetector() {
         return leakDetector;
     }
@@ -437,6 +442,7 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
             leakDetector.clearAllStatementLeakTasks();
         }
 
+        telemetryNamespace = null;
         try {
             if (connectionType == ISXACONNECTION || connectionType == ISPOOLEDCONNECTION) {
                 pc.close();
@@ -693,6 +699,8 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
             transactionInProgress = false;
             if (connectionType == ISPOOLEDCONNECTION || connectionType == ISXACONNECTION) {
                 if (connectionCount <= 0) {
+                    // the next physical connection may not have this one's catalog
+                    telemetryNamespace = null;
                     try {
                         actualConnection.close();
                         actualConnection = null;
@@ -787,6 +795,7 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
             try {
                 if (actualConnection == null) {
                     actualConnection = pc.getConnection();
+                    telemetryNamespace = null;
 
                     //re-initialize lastAutoCommitValue such that resetAutoCommit() wont
                     // affect autoCommit of actualConnection

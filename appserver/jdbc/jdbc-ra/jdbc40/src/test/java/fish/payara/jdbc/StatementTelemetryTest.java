@@ -45,6 +45,7 @@ package fish.payara.jdbc;
 import com.sun.gjc.spi.ManagedConnectionFactoryImpl;
 import com.sun.gjc.spi.ManagedConnectionImpl;
 import com.sun.gjc.spi.base.ConnectionHolder;
+import com.sun.gjc.spi.jdbc40.CallableStatementWrapper40;
 import com.sun.gjc.spi.jdbc40.ConnectionWrapper40;
 import com.sun.gjc.spi.jdbc40.PreparedStatementWrapper40;
 import com.sun.gjc.spi.jdbc40.ResultSetWrapper40;
@@ -110,6 +111,7 @@ public class StatementTelemetryTest {
         when(mcf.getServerName()).thenReturn("dbhost");
         when(mcf.getPortNumber()).thenReturn("9092");
         when(mc.getManagedConnectionFactory()).thenReturn(mcf);
+        when(mc.getTelemetryConnection()).thenReturn(real);
         holder = mock(ConnectionHolder.class);
         when(holder.getManagedConnection()).thenReturn(mc);
         when(holder.getMetaData()).thenAnswer(i -> real.getMetaData());
@@ -272,6 +274,30 @@ public class StatementTelemetryTest {
         assertTrue(st.execute("select * from t"));
         assertEquals(1, exporter.getFinishedSpanItems().size());
         assertNull(str(only(), "db.query.text"));
+    }
+
+    @Test
+    public void callableStatementExecutionsAreSpansWithTheCallText() throws Exception {
+        String sql = "call abs(-5)";
+        CallableStatementWrapper40 cs = new CallableStatementWrapper40(holder, real.prepareCall(sql), false, sql);
+
+        try (ResultSet rs = cs.executeQuery()) {
+            assertTrue(rs.next());
+        }
+        assertEquals(sql, str(only(), "db.query.text"));
+        exporter.reset();
+
+        assertTrue(cs.execute());
+        assertEquals(sql, str(only(), "db.query.text"));
+        exporter.reset();
+
+        String update = "update t set name = ? where id = 1";
+        CallableStatementWrapper40 us = new CallableStatementWrapper40(holder, real.prepareCall(update), false, update);
+        us.setString(1, SECRET);
+        assertEquals(1, us.executeUpdate());
+        SpanData s = only();
+        assertEquals(update, str(s, "db.query.text"));
+        assertFalse("no bind value is exported", s.getAttributes().asMap().values().toString().contains(SECRET));
     }
 
     @Test
