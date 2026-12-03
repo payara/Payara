@@ -46,7 +46,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>fish.payara.server</groupId>
     <artifactId>payara-aggregator</artifactId>
-    <version>7.2026.12-SNAPSHOT</version>
+    <version>7.2027.1-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>Payara Project</name>
@@ -280,7 +280,7 @@
         <osgi.dto.version>1.1.1</osgi.dto.version>
         <soteria.version>4.0.2</soteria.version>
         <cdi-api.version>4.1.0</cdi-api.version>
-        <grizzly.version>5.0.3</grizzly.version>
+        <grizzly.version>5.0.3.payara-p2</grizzly.version>
         <servlet-api.version>6.1.0</servlet-api.version>
         <jakarta.el-api.version>6.0.1</jakarta.el-api.version>
         <expressly.version>6.0.0</expressly.version>
@@ -341,7 +341,7 @@
         <mail.version>2.1.5</mail.version>
         <angus.mail.version>2.0.5</angus.mail.version>
         <opentelemetry.version>1.68.0</opentelemetry.version>
-        <opentelemetry-semconv.version>1.44.0</opentelemetry-semconv.version>
+        <opentelemetry-semconv.version>1.45.0</opentelemetry-semconv.version>
         <opentelemetry-instrumentation-annotations.version>2.33.1</opentelemetry-instrumentation-annotations.version>
         <opentelemetry-instrumentation-annotation-support.version>2.33.1-alpha</opentelemetry-instrumentation-annotation-support.version>
         <jakarta.faces-api.version>4.1.2</jakarta.faces-api.version>
