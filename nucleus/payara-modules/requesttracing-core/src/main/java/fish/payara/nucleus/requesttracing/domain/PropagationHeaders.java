@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  * 
- *    Copyright (c) [2017] Payara Foundation and/or its affiliates. All rights reserved.
+ *    Copyright (c) 2017-2026 Payara Foundation and/or its affiliates. All rights reserved.
  * 
  *     The contents of this file are subject to the terms of either the GNU
  *     General Public License Version 2 only ("GPL") or the Common Development
@@ -50,7 +50,5 @@ public class PropagationHeaders {
     public static final String PROPAGATED_PARENT_ID = "Payara-Tracing-ParentId";
     public static final String PROPAGATED_RELATIONSHIP_TYPE = "Payara-Tracing-RelationshipType";
     public static final String OPENTRACING_PROPAGATED_SPANCONTEXT = "Payara-Tracing-OpenTracing-SpanContext";
-
-    public static final String TELEMETRY_PROPAGATED_SPANCONTEXT = "Payara-Telemetry-Tracing-SpanContext";
     
 }
