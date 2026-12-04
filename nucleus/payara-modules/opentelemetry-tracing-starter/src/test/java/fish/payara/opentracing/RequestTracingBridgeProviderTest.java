@@ -56,10 +56,13 @@ import org.junit.Test;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -77,13 +80,7 @@ public class RequestTracingBridgeProviderTest {
         IterableProvider<RequestTracingService> iterableProvider = mock(IterableProvider.class);
         when(iterableProvider.getHandle()).thenReturn(null);
 
-        try {
-            java.lang.reflect.Field field = RequestTracingBridgeProvider.class.getDeclaredField("requestTracingServiceHandle");
-            field.setAccessible(true);
-            field.set(provider, iterableProvider);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            throw new RuntimeException(e);
-        }
+        provider.requestTracingServiceHandle = iterableProvider;
 
         AutoConfigurationCustomizer mockCustomizer = mock(AutoConfigurationCustomizer.class);
         provider.customize(mockCustomizer);
@@ -103,13 +100,7 @@ public class RequestTracingBridgeProviderTest {
         when(handle.isActive()).thenReturn(false);
         when(handle.getService()).thenReturn(requestTracingService);
 
-        try {
-            java.lang.reflect.Field field = RequestTracingBridgeProvider.class.getDeclaredField("requestTracingServiceHandle");
-            field.setAccessible(true);
-            field.set(provider, iterableProvider);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            throw new RuntimeException(e);
-        }
+        provider.requestTracingServiceHandle = iterableProvider;
 
         AutoConfigurationCustomizer mockCustomizer = mock(AutoConfigurationCustomizer.class);
         provider.customize(mockCustomizer);
@@ -119,7 +110,7 @@ public class RequestTracingBridgeProviderTest {
 
         // Build tracer with the lazy processor while service is inactive
         RequestTracingBridgeProvider.LazyRequestTracingProcessor lazyProc =
-            provider.new LazyRequestTracingProcessor(handle);
+            new RequestTracingBridgeProvider.LazyRequestTracingProcessor(handle);
 
         Tracer tracer = SdkTracerProvider.builder()
                 .addSpanProcessor(lazyProc)
@@ -161,16 +152,10 @@ public class RequestTracingBridgeProviderTest {
 
         when(handle.getService()).thenAnswer(inv -> requestTracingService);
 
-        try {
-            java.lang.reflect.Field field = RequestTracingBridgeProvider.class.getDeclaredField("requestTracingServiceHandle");
-            field.setAccessible(true);
-            field.set(provider, iterableProvider);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            throw new RuntimeException(e);
-        }
+        provider.requestTracingServiceHandle = iterableProvider;
 
         RequestTracingBridgeProvider.LazyRequestTracingProcessor lazyProc =
-            provider.new LazyRequestTracingProcessor(handle);
+            new RequestTracingBridgeProvider.LazyRequestTracingProcessor(handle);
 
         Tracer tracer = SdkTracerProvider.builder()
                 .addSpanProcessor(lazyProc)
@@ -224,16 +209,10 @@ public class RequestTracingBridgeProviderTest {
         when(handle.isActive()).thenReturn(true);
         when(handle.getService()).thenThrow(new IllegalStateException("Service unavailable"));
 
-        try {
-            java.lang.reflect.Field field = RequestTracingBridgeProvider.class.getDeclaredField("requestTracingServiceHandle");
-            field.setAccessible(true);
-            field.set(provider, iterableProvider);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            throw new RuntimeException(e);
-        }
+        provider.requestTracingServiceHandle = iterableProvider;
 
         RequestTracingBridgeProvider.LazyRequestTracingProcessor lazyProc =
-            provider.new LazyRequestTracingProcessor(handle);
+            new RequestTracingBridgeProvider.LazyRequestTracingProcessor(handle);
 
         Tracer tracer = SdkTracerProvider.builder()
                 .addSpanProcessor(lazyProc)
@@ -245,6 +224,51 @@ public class RequestTracingBridgeProviderTest {
             throw new AssertionError("Expected IllegalStateException to be thrown");
         } catch (IllegalStateException e) {
             assertEquals("Service unavailable", e.getMessage());
+        }
+    }
+
+    private static Tracer tracerThrough(RequestTracingService rt) {
+        ServiceHandle<RequestTracingService> handle = mock(ServiceHandle.class);
+        when(handle.isActive()).thenReturn(true);
+        when(handle.getService()).thenReturn(rt);
+        return SdkTracerProvider.builder()
+                .addSpanProcessor(new RequestTracingBridgeProvider.LazyRequestTracingProcessor(handle))
+                .build().get("test");
+    }
+
+    @Test
+    public void exceptionsFromStartTraceAreNotSwallowed() {
+        RequestTracingService rt = mock(RequestTracingService.class);
+        when(rt.isRequestTracingEnabled()).thenReturn(true);
+        when(rt.startTrace(any(RequestTraceSpan.class))).thenThrow(new IllegalStateException("start failed"));
+
+        try {
+            tracerThrough(rt).spanBuilder("root").startSpan();
+            fail("expected the exception from startTrace");
+        } catch (IllegalStateException e) {
+            assertEquals("start failed", e.getMessage());
+        }
+    }
+
+    @Test
+    public void exceptionsFromTraceSpanAreNotSwallowed() {
+        RequestTracingService rt = mock(RequestTracingService.class);
+        AtomicReference<RequestTraceSpan> started = new AtomicReference<>();
+        when(rt.isRequestTracingEnabled()).thenReturn(true);
+        when(rt.startTrace(any(RequestTraceSpan.class))).thenAnswer(i -> {
+            started.set(i.getArgument(0));
+            return i.getArgument(0);
+        });
+        when(rt.isTraceInProgress()).thenReturn(true);
+        when(rt.getStartingTraceID()).thenAnswer(i -> started.get().getId());
+        doThrow(new IllegalStateException("store failed")).when(rt).traceSpan(any(RequestTraceSpan.class), anyLong());
+
+        Span root = tracerThrough(rt).spanBuilder("root").startSpan();
+        try {
+            root.end();
+            fail("expected the exception from traceSpan");
+        } catch (IllegalStateException e) {
+            assertEquals("store failed", e.getMessage());
         }
     }
 }

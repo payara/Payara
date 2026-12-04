@@ -75,7 +75,7 @@ class RequestTracingBridgeProvider implements AutoConfigurationCustomizerProvide
             builder.addSpanProcessor(new LazyRequestTracingProcessor(handle)));
     }
 
-    class LazyRequestTracingProcessor implements SpanProcessor {
+    static class LazyRequestTracingProcessor implements SpanProcessor {
         private final ServiceHandle<RequestTracingService> handle;
         private volatile PayaraRequestTracingProcessor delegate;
 
@@ -124,16 +124,18 @@ class RequestTracingBridgeProvider implements AutoConfigurationCustomizerProvide
 
         @Override
         public CompletableResultCode shutdown() {
-            if (delegate != null) {
-                return delegate.shutdown();
+            PayaraRequestTracingProcessor current = delegate;
+            if (current != null) {
+                return current.shutdown();
             }
             return SpanProcessor.super.shutdown();
         }
 
         @Override
         public CompletableResultCode forceFlush() {
-            if (delegate != null) {
-                return delegate.forceFlush();
+            PayaraRequestTracingProcessor current = delegate;
+            if (current != null) {
+                return current.forceFlush();
             }
             return SpanProcessor.super.forceFlush();
         }

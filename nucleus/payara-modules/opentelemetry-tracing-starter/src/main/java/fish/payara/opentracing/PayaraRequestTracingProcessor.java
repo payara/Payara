@@ -57,6 +57,7 @@ import fish.payara.nucleus.requesttracing.RequestTracingService;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.ReadWriteSpan;
 import io.opentelemetry.sdk.trace.ReadableSpan;
 import io.opentelemetry.sdk.trace.SpanProcessor;
@@ -94,7 +95,9 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
         }
     }
 
-    private ConcurrentMap<ReadableSpan, RootState> rootInProgressSpans = new ConcurrentHashMap<>();
+    // Keyed by span id so an unended span is not pinned in memory. ponytail: a root that never ends still leaves its
+    // small entry here until shutdown(); add expiry if that ever shows up in practice.
+    private final ConcurrentMap<String, RootState> rootInProgressSpans = new ConcurrentHashMap<>();
 
     public PayaraRequestTracingProcessor(RequestTracingService requestTracingService) {
         this.requestTracingService = requestTracingService;
@@ -128,7 +131,7 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
             // children are not taken for roots, and its end reports nothing.
             RequestTraceSpan started = requestTracingService.startTrace(createSpan(span, eventType));
             // Tracked only once startTrace returned: if it throws, the span is never handed out and onEnd never runs.
-            rootInProgressSpans.put(span, new RootState(started, traceId));
+            rootInProgressSpans.put(span.getSpanContext().getSpanId(), new RootState(started, traceId));
         }
     }
 
@@ -140,8 +143,12 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
 
     // Linear scan over in-flight roots per sampled span start; index by trace id if that ever shows up in profiles.
     private boolean hasTrackedRoot(String traceId) {
-        return rootInProgressSpans.values().stream()
-                .anyMatch(root -> root.traceId.equals(traceId));
+        for (RootState root : rootInProgressSpans.values()) {
+            if (root.traceId.equals(traceId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static RequestTraceSpan createSpan(ReadableSpan span, EventType type) {
@@ -159,14 +166,19 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
         if (!span.getSpanContext().isSampled()) {
             return;
         }
-        RootState root = rootInProgressSpans.remove(span);
+        RootState root = rootInProgressSpans.remove(span.getSpanContext().getSpanId());
         if (!requestTracingService.isRequestTracingEnabled()) {
             return;
         }
-        var data = span.toSpanData();
-        long endMillis = TimeUnit.NANOSECONDS.toMillis(data.getEndEpochNanos());
+        // Decide whether the span is reported before toSpanData(): it copies every attribute and event under the
+        // span's lock, and most of the paths below throw the result away.
+        boolean traceOpen = requestTracingService.isTraceInProgress();
         if (root == null) {
-            requestTracingService.traceSpan(fill(data, createTraceSpan(data)), endMillis);
+            if (!traceOpen) {
+                return; // a plain event outside any trace is discarded by Request Tracing anyway
+            }
+            var data = span.toSpanData();
+            requestTracingService.traceSpan(fill(data, createTraceSpan(data)), endMillis(data));
             return;
         }
         if (root.span == null) {
@@ -174,19 +186,37 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
             return;
         }
         if (ownsOpenTrace(root)) {
-            requestTracingService.traceSpan(fill(data, root.span), endMillis);
+            var data = span.toSpanData();
+            requestTracingService.traceSpan(fill(data, root.span), endMillis(data));
             return;
         }
-        if (requestTracingService.isTraceInProgress()) {
+        if (traceOpen) {
             // Another request's trace is open on this thread (e.g. async completion inside it); the thread-bound store
             // cannot hold two traces, and reporting this root would replace that one.
             LOG.log(Level.FINE, "Dropping root span {0}: another trace is open on this thread", span.getName());
             return;
         }
+        var data = span.toSpanData();
         RequestTraceSpan copy = fill(data, createSpan(span, root.span.getEventType()));
+        // ponytail: startTrace samples again, so with sampleRate < 1 a root ending on another thread is sampled twice;
+        // add an unconditional start in RequestTracingService if that matters.
         if (requestTracingService.startTrace(copy) != null) {
-            requestTracingService.traceSpan(copy, endMillis);
+            requestTracingService.traceSpan(copy, endMillis(data));
         }
+    }
+
+    /**
+     * End time in milliseconds, rounded up: Request Tracing computes the duration as end minus the span's
+     * nanosecond start, so truncating would give a negative duration to a span that ends within its first millisecond.
+     */
+    private static long endMillis(SpanData data) {
+        return (data.getEndEpochNanos() + 999_999L) / 1_000_000L;
+    }
+
+    @Override
+    public CompletableResultCode shutdown() {
+        rootInProgressSpans.clear();
+        return CompletableResultCode.ofSuccess();
     }
 
     @Override
@@ -202,8 +232,8 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
         result.setStartInstant(Instant.ofEpochSecond(
                 data.getStartEpochNanos() / NANOS_PER_SECOND,
                 data.getStartEpochNanos() % NANOS_PER_SECOND));
-        result.setTraceEndTime(Instant.ofEpochSecond(data.getStartEpochNanos() / NANOS_PER_SECOND,
-                data.getStartEpochNanos() % NANOS_PER_SECOND));
+        result.setTraceEndTime(Instant.ofEpochSecond(data.getEndEpochNanos() / NANOS_PER_SECOND,
+                data.getEndEpochNanos() % NANOS_PER_SECOND));
         result.setSpanDuration(data.getEndEpochNanos() - data.getStartEpochNanos());
         data.getAttributes().forEach((key, value) -> result.addSpanTag(key.getKey(), value.toString()));
         data.getEvents().forEach(ev -> result.addSpanLog(convert(ev)));

@@ -73,6 +73,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.same;
 import static org.mockito.Mockito.times;
@@ -382,6 +383,7 @@ public class PayaraRequestTracingProcessorTest {
         RequestTracingService rt = mock(RequestTracingService.class);
         // Return false first, then true for subsequent calls
         when(rt.isRequestTracingEnabled()).thenReturn(false, true, true, true, true);
+        when(rt.isTraceInProgress()).thenReturn(true);
         when(rt.startTrace(any(RequestTraceSpan.class))).thenAnswer(inv -> inv.getArgument(0));
         Tracer t = tracer(rt);
         Span root = t.spanBuilder("toggle-root").startSpan();
@@ -642,5 +644,84 @@ public class PayaraRequestTracingProcessorTest {
 
         foreignParent.end();
         foreignProvider.close();
+    }
+
+    @Test
+    public void spanEndingOutsideAnyTraceIsNotConvertedOrReported() {
+        RequestTracingService rt = mock(RequestTracingService.class);
+        when(rt.isRequestTracingEnabled()).thenReturn(false, true, true, true, true);
+        when(rt.isTraceInProgress()).thenReturn(false);
+        Tracer t = tracer(rt);
+        t.spanBuilder("started-before-enabling").startSpan().end();
+
+        verify(rt, never()).traceSpan(any(RequestTraceSpan.class), anyLong());
+        verify(rt, never()).startTrace(any(RequestTraceSpan.class));
+    }
+
+    @Test
+    public void spanEndedInsideAnotherTracesIsNotConvertedForADroppedRoot() throws Exception {
+        // a root whose trace is not the one open on the ending thread is dropped; nothing is reported for it
+        RequestTracingService rt = enabledService();
+        Tracer t = tracer(rt);
+        Span root = t.spanBuilder("root").startSpan();
+        when(rt.isTraceInProgress()).thenReturn(true);
+        when(rt.getStartingTraceID()).thenReturn(java.util.UUID.randomUUID());
+        root.end();
+
+        verify(rt, never()).traceSpan(any(RequestTraceSpan.class), anyLong());
+    }
+
+    @Test
+    public void sameMillisecondSpanNeverGetsANegativeEndTime() {
+        RequestTracingService rt = enabledService();
+        when(rt.isTraceInProgress()).thenReturn(true);
+        Tracer t = tracer(rt);
+        Span child = t.spanBuilder("fast").startSpan();
+        child.end();
+
+        ArgumentCaptor<Long> millis = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<RequestTraceSpan> reported = ArgumentCaptor.forClass(RequestTraceSpan.class);
+        verify(rt, atLeastOnce()).traceSpan(reported.capture(), millis.capture());
+        RequestTraceSpan span = reported.getValue();
+        long endNanos = millis.getValue() * 1_000_000L;
+        long startNanos = span.getStartInstant().getEpochSecond() * 1_000_000_000L + span.getStartInstant().getNano();
+        assertTrue("the end time Request Tracing receives is not before the start", endNanos >= startNanos);
+    }
+
+    @Test
+    public void serverSpanWithTrackedLocalParentAndNoOpenScopeIsAChild() {
+        RequestTracingService rt = enabledService();
+        Tracer t = tracer(rt);
+        Span root = t.spanBuilder("GET").setSpanKind(SpanKind.SERVER).startSpan();
+        verify(rt, times(1)).startTrace(any(RequestTraceSpan.class));
+
+        // no scope is open on this thread: only the tracked-root rule can tell the child belongs to the trace
+        Span child = t.spanBuilder("nested-server").setSpanKind(SpanKind.SERVER)
+                .setParent(Context.root().with(root)).startSpan();
+
+        verify(rt, times(1)).startTrace(any(RequestTraceSpan.class));
+        verify(rt, times(1)).discardTrace();
+        child.end();
+        root.end();
+    }
+
+    @Test
+    public void spanStartedOnAnotherThreadInsideAPropagatedScopeOfATrackedRootIsAChild() throws Exception {
+        RequestTracingService rt = enabledService();
+        Tracer t = tracer(rt);
+        Span rootOnThisThread = t.spanBuilder("root").startSpan();
+        verify(rt, times(1)).startTrace(any(RequestTraceSpan.class));
+
+        // a context propagated to a worker thread: the span there belongs to the trace of the open scope
+        Thread worker = new Thread(() -> {
+            try (Scope s = Context.root().with(rootOnThisThread).makeCurrent()) {
+                t.spanBuilder("on-worker").setNoParent().startSpan().end();
+            }
+        });
+        worker.start();
+        worker.join(10_000);
+
+        verify(rt, times(1)).startTrace(any(RequestTraceSpan.class));
+        rootOnThisThread.end();
     }
 }
