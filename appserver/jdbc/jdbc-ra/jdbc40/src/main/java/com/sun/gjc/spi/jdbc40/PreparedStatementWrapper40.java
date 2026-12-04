@@ -43,6 +43,7 @@ package com.sun.gjc.spi.jdbc40;
 
 import com.sun.gjc.spi.base.PreparedStatementWrapper;
 import fish.payara.jdbc.JdbcTelemetry;
+import fish.payara.opentracing.TelemetryContext;
 
 import java.io.InputStream;
 import java.io.Reader;
@@ -657,8 +658,9 @@ public class PreparedStatementWrapper40 extends PreparedStatementWrapper {
      */
     @Override
     public java.sql.ResultSet executeQuery() throws java.sql.SQLException {
-        ResultSet rs = JdbcTelemetry.inTrace()
-                ? JdbcTelemetry.execute(connection, queryText(), 0, () -> preparedStatement.executeQuery())
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        ResultSet rs = telemetry != null
+                ? JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> preparedStatement.executeQuery())
                 : preparedStatement.executeQuery();
         incrementResultSetReferenceCount();
         return new ResultSetWrapper40(this, rs);
@@ -680,8 +682,9 @@ public class PreparedStatementWrapper40 extends PreparedStatementWrapper {
     @Override
     public java.sql.ResultSet executeQuery(String sql) throws
             java.sql.SQLException {
-        ResultSet rs = JdbcTelemetry.inTrace()
-                ? JdbcTelemetry.execute(connection, null, 0, () -> preparedStatement.executeQuery(sql))
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        ResultSet rs = telemetry != null
+                ? JdbcTelemetry.execute(telemetry, connection, null, 0, () -> preparedStatement.executeQuery(sql))
                 : preparedStatement.executeQuery(sql);
         incrementResultSetReferenceCount();
         return new ResultSetWrapper40(this, rs);
@@ -802,9 +805,10 @@ public class PreparedStatementWrapper40 extends PreparedStatementWrapper {
      */
     @Override
     public long executeLargeUpdate() throws SQLException {
-        if (!JdbcTelemetry.inTrace()) {
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        if (telemetry == null) {
             return preparedStatement.executeLargeUpdate();
         }
-        return JdbcTelemetry.execute(connection, queryText(), 0, () -> preparedStatement.executeLargeUpdate());
+        return JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> preparedStatement.executeLargeUpdate());
     }
 }

@@ -50,6 +50,11 @@ import com.sun.gjc.spi.jdbc40.ConnectionWrapper40;
 import com.sun.gjc.spi.jdbc40.PreparedStatementWrapper40;
 import com.sun.gjc.spi.jdbc40.ResultSetWrapper40;
 import com.sun.gjc.spi.jdbc40.StatementWrapper40;
+import fish.payara.opentracing.InstrumentationConfig;
+import fish.payara.opentracing.OpenTelemetryService;
+import fish.payara.opentracing.TelemetryContext;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
@@ -57,6 +62,7 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.TraceFlags;
 import io.opentelemetry.api.trace.TraceState;
+import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
@@ -88,6 +94,7 @@ public class StatementTelemetryTest {
 
     private InMemorySpanExporter exporter;
     private SdkTracerProvider provider;
+    private OpenTelemetryService otelService;
     private Connection real;
     private ConnectionHolder holder;
     /** Statements only get a span inside a trace; this sampled remote parent is never exported. */
@@ -97,7 +104,32 @@ public class StatementTelemetryTest {
     public void setUp() throws Exception {
         exporter = InMemorySpanExporter.create();
         provider = SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(exporter)).build();
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(provider.get("test"), null));
+        Tracer testTracer = provider.get("test");
+        InstrumentationConfig testConfig = new InstrumentationConfig(java.util.Map.of());
+        TelemetryContext testContext = new TelemetryContext() {
+            @Override
+            public Tracer tracer() {
+                return testTracer;
+            }
+
+            @Override
+            public Meter meter() {
+                return OpenTelemetry.noop().getMeter("test");
+            }
+
+            @Override
+            public OpenTelemetry sdk() {
+                return OpenTelemetry.noop();
+            }
+
+            @Override
+            public InstrumentationConfig config() {
+                return testConfig;
+            }
+        };
+        otelService = mock(OpenTelemetryService.class);
+        when(otelService.getCurrentContext()).thenReturn(testContext);
+        JdbcTelemetry.setServiceForTests(otelService);
 
         real = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
         try (Statement s = real.createStatement()) {
@@ -124,7 +156,7 @@ public class StatementTelemetryTest {
     @After
     public void tearDown() throws Exception {
         parent.close();
-        JdbcTelemetry.setContextForTests(null);
+        JdbcTelemetry.setServiceForTests(null);
         provider.close();
         real.close();
     }
@@ -335,7 +367,7 @@ public class StatementTelemetryTest {
 
     @Test
     public void telemetryOffRunsWithoutSpans() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> null);
+        when(otelService.getCurrentContext()).thenReturn(null);
         PreparedStatementWrapper40 ps = prepared(SELECT);
         ps.setString(1, "b");
         ResultSet rs = ps.executeQuery();
@@ -402,7 +434,7 @@ public class StatementTelemetryTest {
         ConnectionWrapper40 connection = new ConnectionWrapper40(real, mc, null);
         connection.setActive(true);
         connection.setCatalog(real.getCatalog());
-        org.mockito.Mockito.verify(mc).setTelemetryNamespace(null);
+        org.mockito.Mockito.verify(mc).setTelemetryTarget(null);
     }
 
     @Test

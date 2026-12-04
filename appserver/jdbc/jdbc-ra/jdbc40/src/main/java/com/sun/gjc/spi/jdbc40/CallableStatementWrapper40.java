@@ -44,6 +44,7 @@ package com.sun.gjc.spi.jdbc40;
 import com.sun.gjc.common.DataSourceObjectBuilder;
 import com.sun.gjc.spi.base.CallableStatementWrapper;
 import fish.payara.jdbc.JdbcTelemetry;
+import fish.payara.opentracing.TelemetryContext;
 
 import java.io.InputStream;
 import java.io.Reader;
@@ -1455,8 +1456,9 @@ public class CallableStatementWrapper40 extends CallableStatementWrapper {
      */
     @Override
     public java.sql.ResultSet executeQuery() throws java.sql.SQLException {
-        ResultSet rs = JdbcTelemetry.inTrace()
-                ? JdbcTelemetry.execute(connection, queryText(), 0, () -> callableStatement.executeQuery())
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        ResultSet rs = telemetry != null
+                ? JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> callableStatement.executeQuery())
                 : callableStatement.executeQuery();
         incrementResultSetReferenceCount();
         return new ResultSetWrapper40(this, rs);
@@ -1478,8 +1480,9 @@ public class CallableStatementWrapper40 extends CallableStatementWrapper {
     @Override
     public java.sql.ResultSet executeQuery(String sql) throws
             java.sql.SQLException {
-        ResultSet rs = JdbcTelemetry.inTrace()
-                ? JdbcTelemetry.execute(connection, null, 0, () -> callableStatement.executeQuery(sql))
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        ResultSet rs = telemetry != null
+                ? JdbcTelemetry.execute(telemetry, connection, null, 0, () -> callableStatement.executeQuery(sql))
                 : callableStatement.executeQuery(sql);
         incrementResultSetReferenceCount();
         return new ResultSetWrapper40(this, rs);

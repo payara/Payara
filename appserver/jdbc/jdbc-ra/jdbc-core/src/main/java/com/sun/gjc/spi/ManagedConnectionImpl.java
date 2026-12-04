@@ -164,8 +164,8 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
     
     private JdbcConnectionPool connectionPool;
 
-    /** The catalog JDBC telemetry last saw on this physical connection; null until it is looked up. */
-    private volatile JdbcTelemetry.Namespace telemetryNamespace;
+    /** Cached JDBC telemetry target (including catalog) for this physical connection; null until looked up. */
+    private volatile JdbcTelemetry.Target telemetryTarget;
 
     /**
      * Constructor for <code>ManagedConnectionImpl</code>. The pooledConn parameter is expected
@@ -229,12 +229,12 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
         skipClientInfoValidation = connectionPool != null && Boolean.parseBoolean(connectionPool.getSkipClientInfoValidation());
     }
 
-    public JdbcTelemetry.Namespace getTelemetryNamespace() {
-        return telemetryNamespace;
+    public JdbcTelemetry.Target getTelemetryTarget() {
+        return telemetryTarget;
     }
 
-    public void setTelemetryNamespace(JdbcTelemetry.Namespace namespace) {
-        this.telemetryNamespace = namespace;
+    public void setTelemetryTarget(JdbcTelemetry.Target target) {
+        this.telemetryTarget = target;
     }
 
     /** The open physical connection, or null when there is none. Never opens one. */
@@ -442,7 +442,7 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
             leakDetector.clearAllStatementLeakTasks();
         }
 
-        telemetryNamespace = null;
+        telemetryTarget = null;
         try {
             if (connectionType == ISXACONNECTION || connectionType == ISPOOLEDCONNECTION) {
                 pc.close();
@@ -700,7 +700,7 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
             if (connectionType == ISPOOLEDCONNECTION || connectionType == ISXACONNECTION) {
                 if (connectionCount <= 0) {
                     // the next physical connection may not have this one's catalog
-                    telemetryNamespace = null;
+                    telemetryTarget = null;
                     try {
                         actualConnection.close();
                         actualConnection = null;
@@ -795,7 +795,7 @@ public class ManagedConnectionImpl implements jakarta.resource.spi.ManagedConnec
             try {
                 if (actualConnection == null) {
                     actualConnection = pc.getConnection();
-                    telemetryNamespace = null;
+                    telemetryTarget = null;
 
                     //re-initialize lastAutoCommitValue such that resetAutoCommit() wont
                     // affect autoCommit of actualConnection

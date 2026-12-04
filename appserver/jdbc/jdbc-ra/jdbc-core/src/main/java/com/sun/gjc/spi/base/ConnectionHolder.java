@@ -731,7 +731,7 @@ public abstract class ConnectionHolder implements Connection {
         con.setCatalog(catalog);
         if (mc != null) {
             // JDBC telemetry looks the catalog up again on the next statement
-            mc.setTelemetryNamespace(null);
+            mc.setTelemetryTarget(null);
         }
     }
 

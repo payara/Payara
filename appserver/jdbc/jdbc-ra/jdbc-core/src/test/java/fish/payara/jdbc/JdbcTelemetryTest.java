@@ -45,11 +45,13 @@ package fish.payara.jdbc;
 import com.sun.gjc.spi.ManagedConnectionFactoryImpl;
 import com.sun.gjc.spi.ManagedConnectionImpl;
 import com.sun.gjc.spi.base.ConnectionHolder;
-import fish.payara.jdbc.JdbcTelemetry.Namespace;
 import fish.payara.jdbc.JdbcTelemetry.Target;
+import fish.payara.opentracing.InstrumentationConfig;
 import fish.payara.opentracing.OpenTelemetryService;
-import fish.payara.telemetry.service.OpenTelemetryBootstrap;
+import fish.payara.opentracing.TelemetryContext;
+import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.SpanKind;
@@ -62,8 +64,6 @@ import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
-import org.eclipse.microprofile.config.Config;
-import org.eclipse.microprofile.config.spi.ConfigProviderResolver;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.internal.api.Globals;
 import org.junit.After;
@@ -75,13 +75,12 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -115,7 +114,7 @@ public class JdbcTelemetryTest {
 
     @After
     public void tearDown() {
-        JdbcTelemetry.setContextForTests(null);
+        JdbcTelemetry.setServiceForTests(null);
         provider.close();
     }
 
@@ -312,22 +311,9 @@ public class JdbcTelemetryTest {
     }
 
     @Test
-    public void executeWithoutTelemetryJustRunsTheCall() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> null);
-        // null connection is fine: it is never touched when telemetry is off
-        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(null, "q", 0, () -> "ran")));
-        assertTrue(exporter.getFinishedSpanItems().isEmpty());
-
-        Connection con = connection("H2", "db");
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
-        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(con, "q", 0, () -> "ran")));
-        assertEquals(1, exporter.getFinishedSpanItems().size());
-    }
-
-    @Test
     public void executeUsesTargetOfTheConnection() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
-        inTrace(() -> JdbcTelemetry.execute(connection("PostgreSQL", "shop"), null, 0, () -> 1));
+        TelemetryContext ctx = telemetryContext(Map.of());
+        inTrace(() -> JdbcTelemetry.execute(ctx, connection("PostgreSQL", "shop"), null, 0, () -> 1));
         SpanData s = only();
         assertEquals("shop", s.getName());
         assertEquals("postgresql", str(s, "db.system.name"));
@@ -336,7 +322,7 @@ public class JdbcTelemetryTest {
         assertFalse(has(s, "server.address"));
 
         exporter.reset();
-        inTrace(() -> JdbcTelemetry.execute(connection("PostgreSQL", "  "), null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, connection("PostgreSQL", "  "), null, 0, () -> 1));
         s = only();
         assertFalse(has(s, "db.namespace"));
         assertEquals("postgresql", s.getName());
@@ -344,12 +330,12 @@ public class JdbcTelemetryTest {
 
     @Test
     public void connectionMetadataFailureDoesNotStopTheStatementAndIsRecordedOnTheSpan() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         Connection con = mock(Connection.class);
         SQLException broken = new SQLException("connection is half dead", "08003");
         when(con.getMetaData()).thenThrow(broken);
 
-        String result = inTrace(() -> JdbcTelemetry.execute(con, "select 1", 0, () -> "the statement ran"));
+        String result = inTrace(() -> JdbcTelemetry.execute(ctx, con, "select 1", 0, () -> "the statement ran"));
 
         assertEquals("the statement ran", result);
         SpanData s = only();
@@ -367,24 +353,24 @@ public class JdbcTelemetryTest {
 
     @Test
     public void catalogFailureAlsoKeepsTheStatementRunning() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         Connection con = connection("PostgreSQL", "shop");
         when(con.getCatalog()).thenThrow(new SQLException("no catalog", "08006"));
 
-        assertEquals(7, (int) inTrace(() -> JdbcTelemetry.execute(con, "q", 0, () -> 7)));
+        assertEquals(7, (int) inTrace(() -> JdbcTelemetry.execute(ctx, con, "q", 0, () -> 7)));
         SpanData s = only();
         assertEquals(1, s.getEvents().size());
     }
 
     @Test
     public void aFailingStatementStillReportsItsOwnErrorWhenMetadataAlsoFailed() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         Connection con = mock(Connection.class);
         when(con.getMetaData()).thenThrow(new SQLException("metadata", "08003"));
         SQLException statementFailure = new SQLException("duplicate key", "23505");
 
         try {
-            inTrace(() -> JdbcTelemetry.execute(con, "q", 0, () -> { throw statementFailure; }));
+            inTrace(() -> JdbcTelemetry.execute(ctx, con, "q", 0, () -> { throw statementFailure; }));
             fail("expected the statement's exception");
         } catch (SQLException e) {
             assertSame("the statement's own failure, not the metadata one", statementFailure, e);
@@ -396,36 +382,55 @@ public class JdbcTelemetryTest {
     }
 
     @Test
-    public void noParentMeansNoSpanAndTheConnectionIsNeverAsked() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
-        Connection con = mock(Connection.class);
-        assertEquals("ran", JdbcTelemetry.execute(con, "q", 0, () -> "ran"));
-        assertTrue(exporter.getFinishedSpanItems().isEmpty());
-        verifyNoInteractions(con);
+    public void noParentMeansInactiveAndServiceIsNeverConsulted() {
+        OpenTelemetryService service = mock(OpenTelemetryService.class);
+        JdbcTelemetry.setServiceForTests(service);
+        assertNull(JdbcTelemetry.active());
+        verifyNoInteractions(service);
     }
 
     @Test
-    public void noActiveTracerMeansNoLookup() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> null);
-        Connection con = mock(Connection.class);
-        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(con, "q", 0, () -> "ran")));
-        assertTrue(exporter.getFinishedSpanItems().isEmpty());
-        verifyNoInteractions(con);
+    public void unsampledParentMeansInactiveAndServiceIsNeverConsulted() {
+        SpanContext unsampled = SpanContext.createFromRemoteParent(
+                "0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331",
+                TraceFlags.getDefault(), TraceState.getDefault());
+        OpenTelemetryService service = mock(OpenTelemetryService.class);
+        JdbcTelemetry.setServiceForTests(service);
+        try (Scope ignored = Span.wrap(unsampled).makeCurrent()) {
+            assertNull(JdbcTelemetry.active());
+        }
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    public void noActiveServiceContextMeansInactive() throws Exception {
+        OpenTelemetryService service = mock(OpenTelemetryService.class);
+        when(service.getCurrentContext()).thenReturn(null);
+        JdbcTelemetry.setServiceForTests(service);
+        assertNull(inTrace(JdbcTelemetry::active));
     }
 
     @Test
     public void enabledFalseTurnsSpansOff() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, config(JdbcTelemetry.ENABLED_PROPERTY, false)));
-        Connection con = mock(Connection.class);
-        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(con, "q", 0, () -> "ran")));
-        assertTrue(exporter.getFinishedSpanItems().isEmpty());
-        verifyNoInteractions(con);
+        OpenTelemetryService service = mock(OpenTelemetryService.class);
+        when(service.getCurrentContext()).thenReturn(telemetryContext(Map.of(JdbcTelemetry.ENABLED_PROPERTY, "false")));
+        JdbcTelemetry.setServiceForTests(service);
+        assertNull(inTrace(JdbcTelemetry::active));
+    }
+
+    @Test
+    public void activeReturnsContextWhenInTraceAndEnabled() throws Exception {
+        TelemetryContext ctx = telemetryContext(Map.of());
+        OpenTelemetryService service = mock(OpenTelemetryService.class);
+        when(service.getCurrentContext()).thenReturn(ctx);
+        JdbcTelemetry.setServiceForTests(service);
+        assertSame(ctx, inTrace(JdbcTelemetry::active));
     }
 
     @Test
     public void queryTextFalseDropsTheQueryTextButKeepsTheSpan() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, config(JdbcTelemetry.QUERY_TEXT_PROPERTY, false)));
-        inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "select ?", 0, () -> 1));
+        TelemetryContext ctx = telemetryContext(Map.of(JdbcTelemetry.QUERY_TEXT_PROPERTY, "false"));
+        inTrace(() -> JdbcTelemetry.execute(ctx, connection("H2", "db"), "select ?", 0, () -> 1));
         SpanData s = only();
         assertFalse(has(s, "db.query.text"));
         assertEquals("h2database", str(s, "db.system.name"));
@@ -433,17 +438,17 @@ public class JdbcTelemetryTest {
 
     @Test
     public void switchesDefaultToOnWhenTheConfigHasNoValue() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, config("unrelated", false)));
-        inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "select ?", 0, () -> 1));
+        TelemetryContext ctx = telemetryContext(Map.of("unrelated", "false"));
+        inTrace(() -> JdbcTelemetry.execute(ctx, connection("H2", "db"), "select ?", 0, () -> 1));
         assertEquals("select ?", str(only(), "db.query.text"));
     }
 
     @Test
     public void targetIsComputedOncePerPoolAndReused() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ConnectionHolder con = pooledConnection("PostgreSQL", "shop");
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
 
         verify(physical(con), times(1)).getMetaData();
         verify(physical(con), times(1)).getCatalog();
@@ -460,13 +465,13 @@ public class JdbcTelemetryTest {
 
     @Test
     public void aFailedFirstLookupIsNotCachedAndIsRetried() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ConnectionHolder con = pooledConnection("PostgreSQL", "shop");
         Connection physical = physical(con);
         DatabaseMetaData md = physical.getMetaData();
         when(physical.getMetaData()).thenThrow(new SQLException("down", "08003")).thenReturn(md);
 
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         SpanData first = only();
         assertEquals("other_sql", first.getName());
         assertEquals("pool facts are known without asking the database",
@@ -474,14 +479,14 @@ public class JdbcTelemetryTest {
         assertEquals(1, first.getEvents().size());
 
         exporter.reset();
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         assertEquals("shop", only().getName());
     }
 
     @Test
     public void aDissociatedConnectionStillRunsTheStatement() throws Exception {
         // lazy connection association clears the managed connection while statements can still be used
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ConnectionHolder con = pooledConnection("PostgreSQL", "shop");
         when(con.getManagedConnection()).thenReturn(null);
         // a real ConnectionHolder has no connection left to ask: getMetaData() and getCatalog() throw
@@ -489,7 +494,7 @@ public class JdbcTelemetryTest {
         doThrow(new NullPointerException()).when(con).getMetaData();
         doThrow(new NullPointerException()).when(con).getCatalog();
 
-        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> "ran")));
+        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> "ran")));
         SpanData s = only();
         assertEquals("other_sql", s.getName());
         assertFalse(has(s, "db.client.connection.pool.name"));
@@ -500,10 +505,10 @@ public class JdbcTelemetryTest {
     public void aStatementCachedFromAClosedHandleStillGetsItsFacts() throws Exception {
         // a cached prepared statement keeps the handle of the borrower that prepared it; that handle is closed
         // when a later borrower runs the statement, so the facts must come from the physical connection
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ConnectionHolder closedHandle = pooledConnection("PostgreSQL", "shop");
 
-        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(closedHandle, null, 0, () -> "ran")));
+        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(ctx, closedHandle, null, 0, () -> "ran")));
         SpanData s = only();
         assertEquals("shop", s.getName());
         assertEquals("postgresql", str(s, "db.system.name"));
@@ -515,40 +520,40 @@ public class JdbcTelemetryTest {
     @Test
     public void withoutAnOpenPhysicalConnectionThePoolFactsStillShowAndNothingIsCached() throws Exception {
         // pooled/XA connections close the physical connection between transactions
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ManagedConnectionFactoryImpl pool = factory("db.host", "5432");
         ConnectionHolder con = pooledConnection(pool, "PostgreSQL", "shop", null);
         Connection open = physical(con);
         ManagedConnectionImpl mc = con.getManagedConnection();
         when(mc.getTelemetryConnection()).thenReturn(null);
 
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         SpanData closed = only();
         assertEquals("pool1", str(closed, "db.client.connection.pool.name"));
         assertEquals(0, closed.getEvents().size());
-        assertNull(mc.getTelemetryNamespace());
+        assertNull(mc.getTelemetryTarget());
         verify(pool, never()).setTelemetryTarget(any());
 
         when(mc.getTelemetryConnection()).thenReturn(open);
         exporter.reset();
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         assertEquals("shop", only().getName());
     }
 
     @Test
     public void aTransientCatalogFailureIsNotRememberedAndIsAskedAgain() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ConnectionHolder con = pooledConnection("PostgreSQL", "unused");
         when(physical(con).getCatalog()).thenThrow(new SQLException("timeout", "08S01")).thenReturn("shop");
 
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         SpanData first = only();
         assertEquals(1, first.getEvents().size());
         assertFalse(has(first, "db.namespace"));
-        assertNull("not remembered", con.getManagedConnection().getTelemetryNamespace());
+        assertNull("not remembered", con.getManagedConnection().getTelemetryTarget());
 
         exporter.reset();
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         SpanData second = only();
         assertEquals("shop", second.getName());
         assertEquals(0, second.getEvents().size());
@@ -558,48 +563,43 @@ public class JdbcTelemetryTest {
     public void readingTheSwitchesWithAJdbcStatementDoesNotRecurse() throws Exception {
         // a JDBC-backed ConfigSource runs a statement while the switches are read; that statement must run
         // untraced instead of reading the switches again, and again
-        Connection configSourceConnection = connection("H2", "config");
-        AtomicInteger reads = new AtomicInteger();
-        AtomicInteger configSourceStatements = new AtomicInteger();
-        Config config = mock(Config.class);
-        when(config.getOptionalValue(anyString(), any())).thenAnswer(i -> {
-            reads.incrementAndGet();
-            JdbcTelemetry.execute(configSourceConnection, "select v from config where k = ?", 0,
-                    () -> configSourceStatements.incrementAndGet());
-            return Optional.empty();
+        AtomicInteger configSourceActiveChecks = new AtomicInteger();
+        OpenTelemetryService service = mock(OpenTelemetryService.class);
+        TelemetryContext ctx = telemetryContext(Map.of());
+        when(service.getCurrentContext()).thenAnswer(i -> {
+            assertNull("nested JDBC statement during switch lookup must not be traced", JdbcTelemetry.active());
+            configSourceActiveChecks.incrementAndGet();
+            return ctx;
         });
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, config));
+        JdbcTelemetry.setServiceForTests(service);
 
-        assertEquals("ran", inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "q", 0, () -> "ran")));
-
-        assertEquals("enabled and query-text, each read once", 2, reads.get());
-        assertEquals("the config source's statements ran", 2, configSourceStatements.get());
-        assertEquals("only the application's statement has a span", 1, exporter.getFinishedSpanItems().size());
-        assertEquals("db", only().getName());
+        TelemetryContext active = inTrace(JdbcTelemetry::active);
+        assertSame(ctx, active);
+        assertEquals(1, configSourceActiveChecks.get());
 
         // the guard is released afterwards
-        exporter.reset();
-        inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "q", 0, () -> "ran"));
-        assertEquals(4, reads.get());
-        assertEquals(1, exporter.getFinishedSpanItems().size());
+        assertSame(ctx, inTrace(JdbcTelemetry::active));
+        assertEquals(2, configSourceActiveChecks.get());
     }
 
     @Test
     public void theGuardIsReleasedWhenReadingTheSwitchesFails() throws Exception {
         AtomicInteger calls = new AtomicInteger();
-        JdbcTelemetry.setContextForTests(() -> {
+        TelemetryContext ctx = telemetryContext(Map.of());
+        OpenTelemetryService service = mock(OpenTelemetryService.class);
+        when(service.getCurrentContext()).thenAnswer(i -> {
             if (calls.incrementAndGet() == 1) {
                 throw new IllegalStateException("config unavailable");
             }
-            return new JdbcTelemetry.Context(tracer, null);
+            return ctx;
         });
+        JdbcTelemetry.setServiceForTests(service);
         try {
-            inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "q", 0, () -> 1));
+            inTrace(JdbcTelemetry::active);
             fail("the failure is not swallowed");
         } catch (IllegalStateException expected) {
         }
-        inTrace(() -> JdbcTelemetry.execute(connection("H2", "db"), "q", 0, () -> 1));
-        assertEquals("traced again after the failure", 1, exporter.getFinishedSpanItems().size());
+        assertSame("traced again after the failure", ctx, inTrace(JdbcTelemetry::active));
     }
 
     @Test
@@ -623,12 +623,9 @@ public class JdbcTelemetryTest {
 
     private ServiceLocator locator(String name) {
         ServiceLocator locator = mock(ServiceLocator.class, name);
-        OpenTelemetryBootstrap bootstrap = mock(OpenTelemetryBootstrap.class);
-        when(bootstrap.isRuntimeTelemetryDisabled()).thenReturn(false);
-        when(bootstrap.serverConfig()).thenReturn(null);
-        OpenTelemetryService service = enabledService();
+        OpenTelemetryService service = mock(OpenTelemetryService.class);
+        when(service.getCurrentContext()).thenReturn(telemetryContext(Map.of()));
         when(locator.getService(OpenTelemetryService.class)).thenReturn(service);
-        when(locator.getService(OpenTelemetryBootstrap.class)).thenReturn(bootstrap);
         return locator;
     }
 
@@ -644,24 +641,29 @@ public class JdbcTelemetryTest {
             {"jdbc:oracle:thin:@//[fe80::1]:1521/svc", "fe80::1", "1521"},
             {"jdbc:oracle:thin:@ora.example:70000:ORCL", "ora.example", null},
         };
+        TelemetryContext ctx = telemetryContext(Map.of());
         for (String[] row : table) {
-            Target t = JdbcTelemetry.lookup(pooledConnection(factory(null, null), "PostgreSQL", null, row[0])).target();
-            assertEquals(row[0], row[1], t.serverAddress());
-            assertEquals(row[0], row[2] == null ? null : Integer.valueOf(row[2]), t.serverPort());
+            exporter.reset();
+            ConnectionHolder con = pooledConnection(factory(null, null), "PostgreSQL", null, row[0]);
+            inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
+            SpanData s = only();
+            assertEquals(row[0], row[1], str(s, "server.address"));
+            assertEquals(row[0], row[2] == null ? null : Long.valueOf(row[2]),
+                    s.getAttributes().get(AttributeKey.longKey("server.port")));
         }
     }
 
     @Test
     public void aCatalogTheDriverCannotReportIsAskedForOnlyOnce() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ConnectionHolder con = pooledConnection("PostgreSQL", "unused");
         when(physical(con).getCatalog()).thenThrow(new java.sql.SQLFeatureNotSupportedException("no catalogs"));
 
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         assertEquals("the first span carries the failure", 1, only().getEvents().size());
 
         exporter.reset();
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         SpanData second = only();
         assertEquals("later spans are clean", 0, second.getEvents().size());
         assertEquals("postgresql", second.getName());
@@ -671,13 +673,13 @@ public class JdbcTelemetryTest {
 
     @Test
     public void theNamespaceBelongsToEachPhysicalConnectionNotThePool() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ManagedConnectionFactoryImpl pool = factory("db.host", "5432");
         ConnectionHolder sales = pooledConnection(pool, "Microsoft SQL Server", "sales", null);
         ConnectionHolder hr = pooledConnection(pool, "Microsoft SQL Server", "hr", null);
 
-        inTrace(() -> JdbcTelemetry.execute(sales, null, 0, () -> 1));
-        inTrace(() -> JdbcTelemetry.execute(hr, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, sales, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, hr, null, 0, () -> 1));
 
         assertEquals(List.of("sales", "hr"), exporter.getFinishedSpanItems().stream().map(SpanData::getName).toList());
         verify(physical(hr), never()).getMetaData(); // the pool facts were cached from the first connection
@@ -685,14 +687,14 @@ public class JdbcTelemetryTest {
 
     @Test
     public void aForgottenNamespaceIsLookedUpAgain() throws Exception {
-        JdbcTelemetry.setContextForTests(() -> new JdbcTelemetry.Context(tracer, null));
+        TelemetryContext ctx = telemetryContext(Map.of());
         ConnectionHolder con = pooledConnection("PostgreSQL", "before");
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
 
         when(physical(con).getCatalog()).thenReturn("after");
-        con.getManagedConnection().setTelemetryNamespace(null); // what ConnectionHolder.setCatalog does
+        con.getManagedConnection().setTelemetryTarget(null); // what ConnectionHolder.setCatalog does
         exporter.reset();
-        inTrace(() -> JdbcTelemetry.execute(con, null, 0, () -> 1));
+        inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
         assertEquals("after", only().getName());
     }
 
@@ -719,10 +721,15 @@ public class JdbcTelemetryTest {
             {"jdbc:h2:mem:test", null, null},
             {"jdbc:example://db%2Fprod!x:5432/app", null, null},
         };
+        TelemetryContext ctx = telemetryContext(Map.of());
         for (String[] row : table) {
-            Target t = JdbcTelemetry.lookup(pooledConnection(factory(null, null), "PostgreSQL", null, row[0])).target();
-            assertEquals(row[0], row[1], t.serverAddress());
-            assertEquals(row[0], row[2] == null ? null : Integer.valueOf(row[2]), t.serverPort());
+            exporter.reset();
+            ConnectionHolder con = pooledConnection(factory(null, null), "PostgreSQL", null, row[0]);
+            inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
+            SpanData s = only();
+            assertEquals(row[0], row[1], str(s, "server.address"));
+            assertEquals(row[0], row[2] == null ? null : Long.valueOf(row[2]),
+                    s.getAttributes().get(AttributeKey.longKey("server.port")));
         }
     }
 
@@ -747,71 +754,47 @@ public class JdbcTelemetryTest {
 
     @Test
     public void poolPropertiesWinAndAUrlPortIsNotMixedWithAnotherHost() throws Exception {
-        Target configured = JdbcTelemetry.lookup(pooledConnection(factory("db.host", "6000"), "PostgreSQL", null,
-                "jdbc:postgresql://other:5432/app")).target();
-        assertEquals("db.host", configured.serverAddress());
-        assertEquals(Integer.valueOf(6000), configured.serverPort());
+        TelemetryContext ctx = telemetryContext(Map.of());
+        ConnectionHolder configuredCon = pooledConnection(factory("db.host", "6000"), "PostgreSQL", null,
+                "jdbc:postgresql://other:5432/app");
+        inTrace(() -> JdbcTelemetry.execute(ctx, configuredCon, null, 0, () -> 1));
+        SpanData configured = only();
+        assertEquals("db.host", str(configured, "server.address"));
+        assertEquals(Long.valueOf(6000), configured.getAttributes().get(AttributeKey.longKey("server.port")));
 
-        Target otherHost = JdbcTelemetry.lookup(pooledConnection(factory("db.host", null), "PostgreSQL", null,
-                "jdbc:postgresql://other:5432/app")).target();
-        assertEquals("db.host", otherHost.serverAddress());
-        assertNull("5432 belongs to 'other', not to db.host", otherHost.serverPort());
+        exporter.reset();
+        ConnectionHolder otherHostCon = pooledConnection(factory("db.host", null), "PostgreSQL", null,
+                "jdbc:postgresql://other:5432/app");
+        inTrace(() -> JdbcTelemetry.execute(ctx, otherHostCon, null, 0, () -> 1));
+        SpanData otherHost = only();
+        assertEquals("db.host", str(otherHost, "server.address"));
+        assertNull("5432 belongs to 'other', not to db.host",
+                otherHost.getAttributes().get(AttributeKey.longKey("server.port")));
     }
 
-    @Test
-    public void applicationModeReadsTheApplicationsOwnConfigurationOnly() {
-        // the application's Config already holds the server-level sources in ordinal order; the server
-        // configuration must not be AND-ed on top, or an application could never turn a switch back on
-        Config server = config(JdbcTelemetry.QUERY_TEXT_PROPERTY, false);
-        Config app = config(JdbcTelemetry.QUERY_TEXT_PROPERTY, true);
-        OpenTelemetryBootstrap bootstrap = mock(OpenTelemetryBootstrap.class);
-        when(bootstrap.isRuntimeTelemetryDisabled()).thenReturn(true);
-        when(bootstrap.serverConfig()).thenReturn(server);
-        ConfigProviderResolver resolver = mock(ConfigProviderResolver.class);
-        when(resolver.getConfig()).thenReturn(app);
-        when(resolver.getConfig(any())).thenReturn(app);
-        ConfigProviderResolver.setInstance(resolver);
-        try {
-            JdbcTelemetry.Context context = JdbcTelemetry.context(enabledService(), bootstrap);
-            assertSame(tracer, context.tracer());
-            assertTrue(context.isOn(JdbcTelemetry.QUERY_TEXT_PROPERTY));
-        } finally {
-            ConfigProviderResolver.setInstance(null);
-        }
-    }
+    private TelemetryContext telemetryContext(Map<String, String> properties) {
+        InstrumentationConfig config = new InstrumentationConfig(properties);
+        return new TelemetryContext() {
+            @Override
+            public Tracer tracer() {
+                return tracer;
+            }
 
-    @Test
-    public void runtimeModeReadsTheServerConfiguration() {
-        Config server = config(JdbcTelemetry.ENABLED_PROPERTY, false);
-        OpenTelemetryBootstrap bootstrap = mock(OpenTelemetryBootstrap.class);
-        when(bootstrap.isRuntimeTelemetryDisabled()).thenReturn(false);
-        when(bootstrap.serverConfig()).thenReturn(server);
+            @Override
+            public Meter meter() {
+                return OpenTelemetry.noop().getMeter("test");
+            }
 
-        assertFalse(JdbcTelemetry.context(enabledService(), bootstrap).isOn(JdbcTelemetry.ENABLED_PROPERTY));
-    }
+            @Override
+            public OpenTelemetry sdk() {
+                return OpenTelemetry.noop();
+            }
 
-    @Test
-    public void noContextWhenOpenTelemetryIsOffForTheCurrentApplication() {
-        OpenTelemetryService service = mock(OpenTelemetryService.class);
-        when(service.isEnabled()).thenReturn(false);
-        OpenTelemetryBootstrap bootstrap = mock(OpenTelemetryBootstrap.class);
-
-        assertNull(JdbcTelemetry.context(service, bootstrap));
-        verifyNoInteractions(bootstrap);
-    }
-
-    private OpenTelemetryService enabledService() {
-        OpenTelemetryService service = mock(OpenTelemetryService.class);
-        when(service.isEnabled()).thenReturn(true);
-        when(service.getCurrentTracer()).thenReturn(tracer);
-        return service;
-    }
-
-    private static Config config(String property, boolean value) {
-        Config config = mock(Config.class);
-        when(config.getOptionalValue(anyString(), any())).thenReturn(Optional.empty());
-        when(config.getOptionalValue(property, Boolean.class)).thenReturn(Optional.of(value));
-        return config;
+            @Override
+            public InstrumentationConfig config() {
+                return config;
+            }
+        };
     }
 
     /** A connection whose managed connection factory caches the target the way the real one does. */
@@ -838,12 +821,12 @@ public class JdbcTelemetryTest {
             String url) throws SQLException {
         ManagedConnectionImpl mc = mock(ManagedConnectionImpl.class);
         when(mc.getManagedConnectionFactory()).thenReturn(mcf);
-        AtomicReference<Namespace> namespace = new AtomicReference<>();
-        when(mc.getTelemetryNamespace()).thenAnswer(i -> namespace.get());
+        AtomicReference<Target> targetCache = new AtomicReference<>();
+        when(mc.getTelemetryTarget()).thenAnswer(i -> targetCache.get());
         doAnswer(i -> {
-            namespace.set(i.getArgument(0));
+            targetCache.set(i.getArgument(0));
             return null;
-        }).when(mc).setTelemetryNamespace(any());
+        }).when(mc).setTelemetryTarget(any());
         // The facts come from the physical connection. The handle is what a cached statement may still hold from an
         // earlier borrower: closed, so asking it anything fails.
         Connection physical = connection(product, catalog);

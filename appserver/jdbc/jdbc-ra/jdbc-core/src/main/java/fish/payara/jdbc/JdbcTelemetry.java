@@ -23,17 +23,17 @@
  *
  *  Modifications:
  *  If applicable, add the following below the License Header, with the fields
- *  enclosed by brackets [] replaced with your own identifying information:
+ *  enclosed by brackets [] replaced by your own identifying information:
  *  "Portions Copyright [year] [name of copyright owner]"
  *
  *  Contributor(s):
- *  If you wish your version of this file to be governed under only the CDDL or
+ *  If you wish your version of this file to be governed by only the CDDL or
  *  only the GPL Version 2, indicate your decision by adding "[Contributor]
  *  elects to include this software in this distribution under the [CDDL or GPL
  *  Version 2] license."  If you don't indicate a single choice of license, a
  *  recipient has the option to distribute your version of this file under
  *  either the CDDL, the GPL Version 2 or to extend the choice of license to
- *  its licensees are provided above.  However, if you add GPL Version 2 code
+ *  its licensees as provided above.  However, if you add GPL Version 2 code
  *  and therefore, elected the GPL Version 2 license, then the option applies
  *  only if the new code is made subject to such option by the copyright
  *  holder.
@@ -45,8 +45,9 @@ package fish.payara.jdbc;
 import com.sun.gjc.spi.ManagedConnectionFactoryImpl;
 import com.sun.gjc.spi.ManagedConnectionImpl;
 import com.sun.gjc.spi.base.ConnectionHolder;
+import fish.payara.opentracing.InstrumentationConfig;
 import fish.payara.opentracing.OpenTelemetryService;
-import fish.payara.telemetry.service.OpenTelemetryBootstrap;
+import fish.payara.opentracing.TelemetryContext;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
@@ -55,8 +56,6 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
-import org.eclipse.microprofile.config.Config;
-import org.eclipse.microprofile.config.ConfigProvider;
 import org.glassfish.internal.api.Globals;
 
 import java.sql.Connection;
@@ -64,7 +63,6 @@ import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.util.Locale;
-import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -81,13 +79,19 @@ import static io.opentelemetry.semconv.ServerAttributes.SERVER_PORT;
 /**
  * One CLIENT span per JDBC statement execution. Bind parameters are never exported.
  * <p>
- * Wrappers check {@link #inTrace()} first and run the statement directly when it is false, so nothing is allocated
- * for telemetry outside a trace.
+ * Wrappers call {@link #active()} first and run the statement directly when it returns {@code null}, so nothing
+ * is allocated for telemetry when there is no recording/sampled trace, OpenTelemetry is inactive, or JDBC
+ * telemetry is switched off.
  */
 public final class JdbcTelemetry {
+    private static final InstrumentationConfig.BooleanOption ENABLED =
+            InstrumentationConfig.booleanOption("jdbc", "enabled", true);
+    private static final InstrumentationConfig.BooleanOption QUERY_TEXT =
+            InstrumentationConfig.booleanOption("jdbc", "query-text", true);
+
     /**
-     * Statement spans are created unless this is false. Read through MicroProfile Config: the application's
-     * configuration in application mode, the server configuration in runtime mode.
+     * Statement spans are created unless this is false. Read once per SDK scope through
+     * {@link InstrumentationConfig}.
      */
     public static final String ENABLED_PROPERTY = "payara.telemetry.jdbc.enabled";
     /** {@code db.query.text} is exported for prepared and callable statements unless this is false. */
@@ -127,84 +131,87 @@ public final class JdbcTelemetry {
         }
     }
 
-    /** The catalog of a physical connection as last seen; {@code value} is null when there is none. */
-    public record Namespace(String value) {
-    }
-
-    /** A target and the failure, if any, of looking it up. */
-    record Lookup(Target target, SQLException failure) {
-    }
-
-    /** The tracer of the current context and the configuration its switches are read from (may be null). */
-    record Context(Tracer tracer, Config config) {
-
-        boolean isOn(String property) {
-            return config == null || config.getOptionalValue(property, Boolean.class).orElse(true);
-        }
-    }
-
-    /** The server services, with the service locator they came from: a new locator means new services. */
-    private record Services(Object habitat, OpenTelemetryService service, OpenTelemetryBootstrap bootstrap) {
+    /** The server service with the service locator it came from: a new locator means a new service. */
+    private record Services(Object habitat, OpenTelemetryService service) {
     }
 
     private static volatile Services services;
     private static final ThreadLocal<Boolean> RESOLVING = new ThreadLocal<>();
-    private static volatile Supplier<Context> contextSource = JdbcTelemetry::serverContext;
 
     private JdbcTelemetry() {
     }
 
-    /** Test seam: replaces the server lookup. Pass null to restore it. */
-    static void setContextForTests(Supplier<Context> source) {
-        contextSource = source != null ? source : JdbcTelemetry::serverContext;
-    }
-
-    /** True when there is a trace a statement span would join. Wrappers call this before anything else. */
-    public static boolean inTrace() {
-        return Span.current().getSpanContext().isValid();
+    /** Test seam: injects a mock {@link OpenTelemetryService}. Pass null to restore habitat lookup. */
+    static void setServiceForTests(OpenTelemetryService service) {
+        services = service == null ? null : new Services(null, service);
     }
 
     /**
-     * Runs the statement execution inside a span when there is a trace to join and telemetry is on for the current
-     * context, otherwise just runs it. {@code queryText} is exported as {@code db.query.text}; pass null for text
-     * that is never exported (plain Statement text, or SQL handed to an execute method). {@code batchSize} is the
-     * number of batched commands (0 if none).
+     * True when there is a recording or sampled parent span a statement span would join.
+     * Unsampled spans (neither recording nor sampled) return false so no telemetry work is done for dropped traces.
      */
-    public static <T> T execute(Connection connection, String queryText, long batchSize, Call<T> call)
-            throws SQLException {
+    public static boolean inTrace() {
+        Span current = Span.current();
+        return current.isRecording() || (current.getSpanContext().isValid() && current.getSpanContext().isSampled());
+    }
+
+    /**
+     * Returns the active {@link TelemetryContext} when a statement span should be created, or {@code null} when
+     * outside a recording/sampled trace, OpenTelemetry is inactive, or JDBC telemetry is disabled for this scope.
+     * Wrappers call this before allocating a statement lambda.
+     */
+    public static TelemetryContext active() {
         // Reading the switches can itself run JDBC statements (a JDBC-backed ConfigSource): those must not be traced,
         // or they would read the switches again and recurse without end.
         if (!inTrace() || RESOLVING.get() != null) {
-            return call.call();
+            return null;
         }
-        Context context = null;
-        boolean enabled = false;
-        boolean withQueryText = false;
         RESOLVING.set(Boolean.TRUE);
         try {
-            context = contextSource.get();
-            enabled = context != null && context.isOn(ENABLED_PROPERTY);
-            withQueryText = enabled && context.isOn(QUERY_TEXT_PROPERTY);
+            TelemetryContext context = serverContext();
+            if (context == null || !context.config().get(ENABLED)) {
+                return null;
+            }
+            return context;
         } finally {
             RESOLVING.remove();
         }
-        if (!enabled) {
-            return call.call();
-        }
-        String exportedText = withQueryText ? queryText : null;
-        // The span describes the statement: asking the connection about itself must never be what stops the
-        // statement from running. A failed lookup is recorded on the span (as an exception event) instead.
-        Lookup lookup = lookup(connection);
-        return trace(context.tracer(), lookup.target(), exportedText, batchSize, () -> {
-            if (lookup.failure() != null) {
-                recordFailure(Span.current(), lookup.failure());
+    }
+
+    /**
+     * Runs the statement execution inside a span using a {@link TelemetryContext} already obtained from
+     * {@link #active()}. {@code queryText} is exported as {@code db.query.text}; pass null for text that is never
+     * exported (plain Statement text, or SQL handed to an execute method). {@code batchSize} is the number of
+     * batched commands (0 if none).
+     */
+    public static <T> T execute(TelemetryContext context, Connection connection, String queryText, long batchSize,
+            Call<T> call) throws SQLException {
+        String exportedText = null;
+        if (queryText != null) {
+            RESOLVING.set(Boolean.TRUE);
+            try {
+                if (context.config().get(QUERY_TEXT)) {
+                    exportedText = queryText;
+                }
+            } finally {
+                RESOLVING.remove();
             }
-            return call.call();
-        });
+        }
+        ManagedConnectionImpl managed = managedConnection(connection);
+        Target cached = managed == null ? null : managed.getTelemetryTarget();
+        if (cached != null) {
+            return trace(context.tracer(), cached, exportedText, batchSize, null, call);
+        }
+        return resolveAndTrace(context.tracer(), managed, connection, exportedText, batchSize, call);
     }
 
     public static <T> T trace(Tracer tracer, Target target, String queryText, long batchSize, Call<T> call)
             throws SQLException {
+        return trace(tracer, target, queryText, batchSize, null, call);
+    }
+
+    private static <T> T trace(Tracer tracer, Target target, String queryText, long batchSize,
+            SQLException lookupFailure, Call<T> call) throws SQLException {
         String system = target.dbSystem() != null ? target.dbSystem() : "other_sql";
         String name = target.dbNamespace() != null ? target.dbNamespace() : system;
         SpanBuilder builder = tracer.spanBuilder(name)
@@ -229,6 +236,9 @@ public final class JdbcTelemetry {
             builder.setAttribute(DB_OPERATION_BATCH_SIZE, batchSize);
         }
         Span span = builder.startSpan();
+        if (lookupFailure != null) {
+            recordFailure(span, lookupFailure);
+        }
         try (Scope ignored = span.makeCurrent()) {
             return call.call();
         } catch (SQLException e) {
@@ -283,20 +293,22 @@ public final class JdbcTelemetry {
     }
 
     /**
-     * The statement's target. What belongs to the pool (system, server, pool name) is looked up once and cached on
-     * the managed connection factory; a failed lookup is not cached, so the next execution tries again. The catalog
-     * belongs to the physical connection: it is cached there (also when the driver cannot report one) and forgotten
-     * when the application calls {@code setCatalog}.
+     * Resolves pool and connection target facts, caching pool facts on the managed connection factory and the
+     * combined target (including catalog) on the physical managed connection. A metadata lookup failure is not
+     * cached so the next execution retries; an unsupported catalog ({@link SQLFeatureNotSupportedException}) is
+     * cached so the driver is asked once, while a transient catalog failure is not cached. Asking the connection
+     * about itself never stops the statement from running: any lookup failure is recorded on the span as an
+     * exception event instead.
      */
-    static Lookup lookup(Connection connection) {
-        ManagedConnectionImpl managed = managedConnection(connection);
+    private static <T> T resolveAndTrace(Tracer tracer, ManagedConnectionImpl managed, Connection connection,
+            String queryText, long batchSize, Call<T> call) throws SQLException {
         ManagedConnectionFactoryImpl factory = managed == null ? null : managed.getManagedConnectionFactory();
         // Ask the physical connection, not the handle: a cached statement keeps the handle of the borrower that
         // prepared it, which is closed by now, and a dissociated handle has nothing to ask at all.
         Connection source = connection;
         if (connection instanceof ConnectionHolder) {
             if (managed == null) {
-                return new Lookup(poolFacts(null, null, null), null);
+                return trace(tracer, poolFacts(null, null, null), queryText, batchSize, null, call);
             }
             source = managed.getTelemetryConnection();
         }
@@ -304,37 +316,41 @@ public final class JdbcTelemetry {
         if (pool == null) {
             if (source == null) {
                 // no open physical connection (pooled/XA between transactions): not cached, asked again later
-                pool = poolFacts(factory, null, null);
-            } else {
-                try {
-                    DatabaseMetaData metaData = source.getMetaData();
-                    pool = poolFacts(factory, dbSystem(metaData.getDatabaseProductName()), metaData.getURL());
-                } catch (SQLException e) {
-                    return new Lookup(poolFacts(factory, null, null), e);
-                }
-                if (factory != null) {
-                    factory.setTelemetryTarget(pool);
-                }
+                return trace(tracer, poolFacts(factory, null, null), queryText, batchSize, null, call);
             }
-        }
-        Namespace namespace = managed == null ? null : managed.getTelemetryNamespace();
-        SQLException failure = null;
-        if (namespace == null && source != null) {
             try {
-                namespace = new Namespace(blankToNull(source.getCatalog()));
-            } catch (SQLFeatureNotSupportedException e) {
-                // the driver has no catalogs: remember that, so it is asked only once
-                namespace = new Namespace(null);
-                failure = e;
+                DatabaseMetaData metaData = source.getMetaData();
+                pool = poolFacts(factory, dbSystem(metaData.getDatabaseProductName()), metaData.getURL());
             } catch (SQLException e) {
-                // possibly transient: not remembered, so the next execution asks again
-                failure = e;
+                return trace(tracer, poolFacts(factory, null, null), queryText, batchSize, e, call);
             }
-            if (namespace != null && managed != null) {
-                managed.setTelemetryNamespace(namespace);
+            if (factory != null) {
+                factory.setTelemetryTarget(pool);
             }
         }
-        return new Lookup(pool.withNamespace(namespace == null ? null : namespace.value()), failure);
+        if (source == null) {
+            return trace(tracer, pool, queryText, batchSize, null, call);
+        }
+        Target target = pool;
+        SQLException failure = null;
+        boolean cacheOnConnection = true;
+        try {
+            String catalog = blankToNull(source.getCatalog());
+            if (catalog != null) {
+                target = pool.withNamespace(catalog);
+            }
+        } catch (SQLFeatureNotSupportedException e) {
+            // the driver has no catalogs: remember that, so it is asked only once
+            failure = e;
+        } catch (SQLException e) {
+            // possibly transient: not remembered, so the next execution asks again
+            failure = e;
+            cacheOnConnection = false;
+        }
+        if (cacheOnConnection && managed != null) {
+            managed.setTelemetryTarget(target);
+        }
+        return trace(tracer, target, queryText, batchSize, failure, call);
     }
 
     /** The managed connection, or null when not pooled or not associated (lazy connection association). */
@@ -388,33 +404,22 @@ public final class JdbcTelemetry {
         return value == null || value.isBlank() ? null : value;
     }
 
-    /**
-     * The current context when OpenTelemetry is on for it. Switches follow the configuration the SDK was set up from:
-     * the application's MicroProfile Config in application mode (it also holds the server-level sources, in ordinal
-     * order), the server configuration in runtime mode, where application configuration is ignored.
-     */
-    static Context serverContext() {
+    static TelemetryContext serverContext() {
+        Services current = services;
+        if (current != null && current.habitat() == null) {
+            return current.service().getCurrentContext();
+        }
         var habitat = Globals.getDefaultHabitat();
         if (habitat == null) {
             return null;
         }
-        Services current = services;
         if (current == null || current.habitat() != habitat) {
             OpenTelemetryService service = habitat.getService(OpenTelemetryService.class);
-            OpenTelemetryBootstrap bootstrap = habitat.getService(OpenTelemetryBootstrap.class);
-            if (service == null || bootstrap == null) {
+            if (service == null) {
                 return null;
             }
-            services = current = new Services(habitat, service, bootstrap);
+            services = current = new Services(habitat, service);
         }
-        return context(current.service(), current.bootstrap());
-    }
-
-    static Context context(OpenTelemetryService service, OpenTelemetryBootstrap bootstrap) {
-        if (!service.isEnabled()) {
-            return null;
-        }
-        Config config = bootstrap.isRuntimeTelemetryDisabled() ? ConfigProvider.getConfig() : bootstrap.serverConfig();
-        return new Context(service.getCurrentTracer(), config);
+        return current.service().getCurrentContext();
     }
 }

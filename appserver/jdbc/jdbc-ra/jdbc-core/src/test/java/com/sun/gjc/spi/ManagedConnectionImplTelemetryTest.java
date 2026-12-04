@@ -23,7 +23,7 @@
  *
  *  Modifications:
  *  If applicable, add the following below the License Header, with the fields
- *  enclosed by brackets [] replaced with your own identifying information:
+ *  enclosed by brackets [] replaced by your own identifying information:
  *  "Portions Copyright [year] [name of copyright owner]"
  *
  *  Contributor(s):
@@ -42,7 +42,7 @@
 
 package com.sun.gjc.spi;
 
-import fish.payara.jdbc.JdbcTelemetry.Namespace;
+import fish.payara.jdbc.JdbcTelemetry.Target;
 import org.glassfish.api.admin.ProcessEnvironment;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.internal.api.Globals;
@@ -62,7 +62,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
-/** The catalog cached for telemetry belongs to one physical connection of a pooled or XA data source. */
+/** The target cached for telemetry belongs to one physical connection of a pooled or XA data source. */
 public class ManagedConnectionImplTelemetryTest {
 
     private MockedStatic<Globals> globals;
@@ -103,11 +103,11 @@ public class ManagedConnectionImplTelemetryTest {
     @Test
     public void theCatalogIsForgottenWhenTheTransactionEndsAndTheConnectionIsReleased() throws Exception {
         mc.getActualConnection();
-        mc.setTelemetryNamespace(new Namespace("borrower1-catalog"));
+        mc.setTelemetryTarget(new Target("pool1", "db", 5432, "postgresql", "borrower1-catalog"));
 
         mc.transactionCompleted();
 
-        assertNull("the next physical connection may have another catalog", mc.getTelemetryNamespace());
+        assertNull("the next physical connection may have another catalog", mc.getTelemetryTarget());
         assertNull(mc.getTelemetryConnection());
         assertSame("a new physical connection is opened on demand", second, mc.getActualConnection());
     }
@@ -115,34 +115,34 @@ public class ManagedConnectionImplTelemetryTest {
     @Test
     public void theCatalogIsForgottenWhenANewPhysicalConnectionIsObtained() throws Exception {
         mc.getActualConnection();
-        mc.setTelemetryNamespace(new Namespace("stale"));
+        mc.setTelemetryTarget(new Target("pool1", "db", 5432, "postgresql", "stale"));
         mc.actualConnection = null; // released without going through transactionCompleted
 
         assertSame(second, mc.getActualConnection());
 
-        assertNull(mc.getTelemetryNamespace());
+        assertNull(mc.getTelemetryTarget());
     }
 
     @Test
     public void theCatalogOfTheSamePhysicalConnectionIsKept() throws Exception {
         mc.getActualConnection();
-        Namespace namespace = new Namespace("kept");
-        mc.setTelemetryNamespace(namespace);
+        Target target = new Target("pool1", "db", 5432, "postgresql", "kept");
+        mc.setTelemetryTarget(target);
 
         mc.getActualConnection();
 
-        assertEquals(namespace, mc.getTelemetryNamespace());
+        assertEquals(target, mc.getTelemetryTarget());
         assertNotNull(mc.getTelemetryConnection());
     }
 
     @Test
     public void theCatalogIsForgottenWhenTheManagedConnectionIsDestroyed() throws Exception {
         mc.getActualConnection();
-        mc.setTelemetryNamespace(new Namespace("gone"));
+        mc.setTelemetryTarget(new Target("pool1", "db", 5432, "postgresql", "gone"));
 
         mc.destroy();
 
-        assertNull(mc.getTelemetryNamespace());
+        assertNull(mc.getTelemetryTarget());
         assertNull(mc.getTelemetryConnection());
     }
 }

@@ -44,6 +44,7 @@ package com.sun.gjc.spi.base;
 import com.sun.gjc.common.DataSourceObjectBuilder;
 import com.sun.gjc.util.ResultSetClosedEventListener;
 import fish.payara.jdbc.JdbcTelemetry;
+import fish.payara.opentracing.TelemetryContext;
 
 import java.io.InputStream;
 import java.io.Reader;
@@ -133,10 +134,11 @@ public abstract class PreparedStatementWrapper extends StatementWrapper implemen
      */
     @Override
     public int executeUpdate() throws SQLException {
-        if (!JdbcTelemetry.inTrace()) {
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        if (telemetry == null) {
             return preparedStatement.executeUpdate();
         }
-        return JdbcTelemetry.execute(connection, queryText(), 0, () -> preparedStatement.executeUpdate());
+        return JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> preparedStatement.executeUpdate());
     }
 
     /**
@@ -541,10 +543,11 @@ public abstract class PreparedStatementWrapper extends StatementWrapper implemen
      */
     @Override
     public boolean execute() throws SQLException {
-        if (!JdbcTelemetry.inTrace()) {
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        if (telemetry == null) {
             return preparedStatement.execute();
         }
-        return JdbcTelemetry.execute(connection, queryText(), 0, () -> preparedStatement.execute());
+        return JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> preparedStatement.execute());
     }
 
     /**
