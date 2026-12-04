@@ -454,7 +454,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             // Do pre-invoke logic for message bean with tx import = false
             // and a null resource handle.
             beforeMessageDelivery(method, MessageDeliveryType.Timer,
-                    false, null);
+                    false, null, timerState);
 
             prepareEjbTimeoutParams((EjbInvocation) invocationManager.getCurrentInvocation(),
                     timerState, timerService);
@@ -482,6 +482,10 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             if (!redeliver) {
                 boolean successfulPostEjbTimeout = postEjbTimeout(timerState, timerService);
                 redeliver = !successfulPostEjbTimeout;
+            }
+
+            if (redeliver) {
+                markTelemetryRedelivery((EjbInvocation) invocationManager.getCurrentInvocation());
             }
 
             // afterMessageDelivery takes care of postInvoke and postInvokeTx
@@ -1095,6 +1099,12 @@ public final class MessageBeanContainer extends BaseContainer implements Message
 
     public void beforeMessageDelivery(Method method, MessageDeliveryType deliveryType,
                                       boolean txImported, ResourceHandle resourceHandle) {
+        beforeMessageDelivery(method, deliveryType, txImported, resourceHandle, null);
+    }
+
+    private void beforeMessageDelivery(Method method, MessageDeliveryType deliveryType,
+                                       boolean txImported, ResourceHandle resourceHandle,
+                                       RuntimeTimerState timerState) {
 
         if (containerState != CONTAINER_STARTED) { // i.e. no invocation
             String errorMsg = localStrings
@@ -1115,6 +1125,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
 
             if( deliveryType == MessageDeliveryType.Timer ) {
                 invocation.isTimerCallback = true;
+                setTimerTelemetry(invocation, timerState);
             }
 
             // Set the context class loader here so that message producer will
@@ -1148,6 +1159,12 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             invocation.setContainerStartsTx(startTx);
 
             this.invocationManager.preInvoke(invocation);
+
+            // A timer callback always gets a span, even when it starts no transaction.
+            // An MDB message delivery does not (its CONSUMER span exists), see EjbTelemetry.traced.
+            if (invocation.isTimerCallback) {
+                startTelemetrySpan(invocation);
+            }
 
             if (startTx) {
                 // Register the session associated with the message-driven
@@ -1301,6 +1318,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
         boolean success = false;
 
         EjbInvocation invocation = null;
+        Throwable postFailure = null;
 
         invocation = (EjbInvocation) invocationManager.getCurrentInvocation();
         if (invocation == null) {
@@ -1330,11 +1348,14 @@ public final class MessageBeanContainer extends BaseContainer implements Message
                                         containerInfo.ejbName);
 
             } catch (Throwable ce) {
+                postFailure = ce;
                 _logger.log(Level.SEVERE,
                         "containers.mdb.postinvoke_exception", new Object[] {
                                 appEJBName_, ce.toString() });
                 _logger.log(Level.SEVERE, ce.getClass().getName(), ce);
             } finally {
+                // after postInvokeTx, so commit and rollback happen inside the span
+                endTelemetrySpan(invocation, invocation.exception != null ? invocation.exception : postFailure);
                 releaseContext(invocation);
             }
 
