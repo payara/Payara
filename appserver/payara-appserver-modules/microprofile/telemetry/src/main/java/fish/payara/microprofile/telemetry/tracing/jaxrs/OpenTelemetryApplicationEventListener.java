@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- *    Copyright (c) [2023-2024] Payara Foundation and/or its affiliates. All rights reserved.
+ *    Copyright (c) 2023-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  *     The contents of this file are subject to the terms of either the GNU
  *     General Public License Version 2 only ("GPL") or the Common Development
@@ -92,15 +92,15 @@ public class OpenTelemetryApplicationEventListener implements ApplicationEventLi
     @Override
     public RequestEventListener onRequest(final RequestEvent event) {
         LOG.finer(() -> "onRequest(event.type=" + event.getType() + ")");
-        if (!isRequestTracingInProgress()) {
-            LOG.finest("isRequestTracingInProgress() returned false, nothing to do.");
+        if (!isOpenTelemetryEnabled()) {
+            LOG.finest("isOpenTelemetryEnabled() returned false, nothing to do.");
             return null;
         }
         return new OpenTelemetryRequestEventListener(this.resourceInfo, this.openTelemetryService, this.restSpanHelper);
     }
 
 
-    private boolean isRequestTracingInProgress() {
+    private boolean isOpenTelemetryEnabled() {
         return this.openTelemetryService.isEnabled();
     }
 }

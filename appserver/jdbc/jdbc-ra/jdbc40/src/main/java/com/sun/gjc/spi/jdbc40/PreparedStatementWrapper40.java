@@ -37,11 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2017-2020] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2017-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.spi.jdbc40;
 
 import com.sun.gjc.spi.base.PreparedStatementWrapper;
+import fish.payara.jdbc.JdbcTelemetry;
+import fish.payara.opentracing.TelemetryContext;
 
 import java.io.InputStream;
 import java.io.Reader;
@@ -59,11 +61,12 @@ public class PreparedStatementWrapper40 extends PreparedStatementWrapper {
      * @param con       ConnectionWrapper<br>
      * @param statement PreparedStatement that is wrapped<br>
      * @param statementCaching boolean that enabled/disables caching
-     * @throws java.sql.SQLException Exception thrown from underlying statement 
+     * @param sql       The SQL string <br>
+     * @throws java.sql.SQLException Exception thrown from underlying statement
      */
-    public PreparedStatementWrapper40(Connection con, PreparedStatement statement, boolean statementCaching)
+    public PreparedStatementWrapper40(Connection con, PreparedStatement statement, boolean statementCaching, String sql)
             throws SQLException {
-        super(con, statement, statementCaching);
+        super(con, statement, statementCaching, sql);
     }
 
     /**
@@ -655,7 +658,10 @@ public class PreparedStatementWrapper40 extends PreparedStatementWrapper {
      */
     @Override
     public java.sql.ResultSet executeQuery() throws java.sql.SQLException {
-        ResultSet rs = preparedStatement.executeQuery();
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        ResultSet rs = telemetry != null
+                ? JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> preparedStatement.executeQuery())
+                : preparedStatement.executeQuery();
         incrementResultSetReferenceCount();
         return new ResultSetWrapper40(this, rs);
     }
@@ -676,7 +682,10 @@ public class PreparedStatementWrapper40 extends PreparedStatementWrapper {
     @Override
     public java.sql.ResultSet executeQuery(String sql) throws
             java.sql.SQLException {
-        ResultSet rs = preparedStatement.executeQuery(sql);
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        ResultSet rs = telemetry != null
+                ? JdbcTelemetry.execute(telemetry, connection, null, 0, () -> preparedStatement.executeQuery(sql))
+                : preparedStatement.executeQuery(sql);
         incrementResultSetReferenceCount();
         return new ResultSetWrapper40(this, rs);
     }
@@ -796,6 +805,10 @@ public class PreparedStatementWrapper40 extends PreparedStatementWrapper {
      */
     @Override
     public long executeLargeUpdate() throws SQLException {
-        return preparedStatement.executeLargeUpdate();
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        if (telemetry == null) {
+            return preparedStatement.executeLargeUpdate();
+        }
+        return JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> preparedStatement.executeLargeUpdate());
     }
 }

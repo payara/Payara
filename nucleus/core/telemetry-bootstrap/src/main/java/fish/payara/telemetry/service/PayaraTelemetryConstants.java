@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- *    Copyright (c) [2026] Payara Foundation and/or its affiliates. All rights reserved.
+ *    Copyright (c) 2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  *     The contents of this file are subject to the terms of either the GNU
  *     General Public License Version 2 only ("GPL") or the Common Development
@@ -39,12 +39,25 @@
  */
 package fish.payara.telemetry.service;
 
+import io.opentelemetry.api.common.AttributeKey;
+
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 public class PayaraTelemetryConstants {
+
+    // ---- Span attribute keys shared by the instrumented subsystems ----
+
+    /** Semantic conventions 1.44.0 (incubating): fully qualified {@code Class.method}. */
+    public static final AttributeKey<String> CODE_FUNCTION_NAME = AttributeKey.stringKey("code.function.name");
+
+    /** EJB timer callback: true for an automatic ({@code @Schedule}) timer. */
+    public static final AttributeKey<Boolean> EJB_TIMER_AUTOMATIC = AttributeKey.booleanKey("payara.ejb.timer.automatic");
+
+    /** EJB timer callback: the calendar expression, calendar timers only. */
+    public static final AttributeKey<String> EJB_TIMER_SCHEDULE = AttributeKey.stringKey("payara.ejb.timer.schedule");
 
     public static final String OTEL_PROPERTY_PREFIX = "otel.";
     public static final String OTEL_ENV_PREFIX = "OTEL_";

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.containers;
 
@@ -87,13 +87,7 @@ import com.sun.enterprise.transaction.api.JavaEETransactionManager;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.Utility;
 import fish.payara.cluster.DistributedLockType;
-import fish.payara.notification.requesttracing.RequestTraceSpanLog;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
 import fish.payara.opentracing.OpenTelemetryService;
-import io.opentelemetry.api.common.Attributes;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.Tracer;
-import io.opentelemetry.context.Scope;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.ejb.AccessLocalException;
@@ -267,7 +261,6 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
 
     protected ContainerType containerType;
 
-    private final RequestTracingService requestTracingService;
     private final OpenTelemetryService openTelemetryService;
 
     // constants for EJB(Local)Home/EJB(Local)Object methods,
@@ -593,7 +586,6 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                             final SecurityManager sm) throws Exception {
         this.containerType = type;
         this.securityManager = sm;
-        this.requestTracingService = Globals.getDefaultHabitat().getService(RequestTracingService.class);
         this.openTelemetryService = Globals.getDefaultHabitat().getService(OpenTelemetryService.class);
 
         try {
@@ -1971,6 +1963,11 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                 // endDeferredSpan() handles the missing spanHelper cleanly.
                 openTelemetryService.applyDeferredContext();
 
+                // A timer callback is an entry point: it gets its span even when no transaction starts.
+                if (inv.isTimerCallback) {
+                    startTelemetrySpan(inv);
+                }
+
                 // Do Tx machinery
                 preInvokeTx(inv);
 
@@ -2040,6 +2037,18 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
     }
 
     protected void postInvoke(EjbInvocation inv, boolean doTxProcessing) {
+        try {
+            postInvokeInternal(inv, doTxProcessing);
+        } catch (RuntimeException | Error t) {
+            // Early throw (container stopped mid-call, teardown failure): still close what preInvoke opened.
+            endTelemetrySpan(inv, t);
+            throw t;
+        } finally {
+            endTelemetrySpan(inv);
+        }
+    }
+
+    private void postInvokeInternal(EjbInvocation inv, boolean doTxProcessing) {
         if (containerState != CONTAINER_STARTED) {
             throw new EJBException(localStrings.getLocalString(
                     "ejb.container_not_started",
@@ -2076,6 +2085,8 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                     inv.exception = new EJBException(ex);
                 }
             }
+            // after postInvokeTx, so commit and rollback happen inside the span
+            endTelemetrySpan(inv);
             releaseContext(inv);
         }
 
@@ -3930,6 +3941,7 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
         EjbInvocation inv = createEjbInvocation();
 
         inv.isTimerCallback = true;
+        setTimerTelemetry(inv, timerState);
 
         // Let preInvoke do tx attribute lookup.
         inv.transactionAttribute = Container.TX_NOT_INITIALIZED;
@@ -3976,6 +3988,10 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
             if (!redeliver) {
                 boolean success = postEjbTimeout(timerState, timerService);
                 redeliver = !success;
+            }
+
+            if (redeliver) {
+                markTelemetryRedelivery(inv);
             }
 
             postInvoke(inv);
@@ -4089,8 +4105,6 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                 callFlowInfo.getModuleName(),
                 callFlowInfo.getComponentName(),
                 method_sig);
-
-        addEjbMethodTraceLog(callFlowInfo, true);
     }
 
     final void onEjbMethodEnd(String method_sig, Throwable th) {
@@ -4100,64 +4114,52 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                 callFlowInfo.getComponentName(),
                 th,
                 method_sig);
-        addEjbMethodTraceLog(callFlowInfo, false);
     }
 
-    private void addEjbMethodTraceLog(CallFlowInfo info, boolean callEnter) {
-        if (openTelemetryService.isEnabled()) {
-            Tracer tracer = openTelemetryService.getCurrentTracer();
-            if (tracer != null) {
-                String eventName = callEnter ? "enterEjbMethodEvent" : "exitEjbMethodEvent";
-                Span span = Span.current();
-                if (span.isRecording()) {
-                    span.addEvent(eventName, Attributes.builder()
-                            .put("ApplicationName", info.getApplicationName())
-                            .put("ComponentName", info.getComponentName())
-                            .put("ComponentType", info.getComponentType().toString())
-                            .put("ModuleName", info.getModuleName())
-                            .put("EJBClass", ejbClass.getCanonicalName())
-                            .put("EJBMethod", info.getMethod().getName())
-                            .put("CallerPrincipal", String.valueOf(info.getCallerPrincipal()))
-                            .put("TX-ID", String.valueOf(info.getTransactionId()))
-                            .build());
-                } else {
-                    span = tracer.spanBuilder(info.getMethod().getName()).startSpan();
-                    try (Scope scope = span.makeCurrent()) {
-                        span.addEvent(eventName, Attributes.builder()
-                                .put("ApplicationName", info.getApplicationName())
-                                .put("ComponentName", info.getComponentName())
-                                .put("ComponentType", info.getComponentType().toString())
-                                .put("ModuleName", info.getModuleName())
-                                .put("EJBClass", ejbClass.getCanonicalName())
-                                .put("EJBMethod", info.getMethod().getName())
-                                .put("CallerPrincipal", String.valueOf(info.getCallerPrincipal()))
-                                .put("TX-ID", String.valueOf(info.getTransactionId()))
-                                .build());
-                    } finally {
-                        span.end();
-                    }
-                }
-            }
-            RequestTraceSpanLog spanLog = constructEjbMethodSpanLog(info, callEnter);
-            requestTracingService.addSpanLog(spanLog);
+    /**
+     * Starts the span of this invocation if it qualifies (see {@link EjbTelemetry#traced}).
+     * Called once per trigger: before the container begins a transaction, and for a timer
+     * callback right after the invocation is pushed. The second trigger finds the span already started.
+     */
+    protected final void startTelemetrySpan(EjbInvocation inv) {
+        // inv.method is null for lifecycle invocations (e.g. singleton initialisation): no business method, no span
+        if (inv.method == null || inv.telemetrySpan != null || !EjbTelemetry.traced(inv)
+                || !openTelemetryService.isEnabled()) {
+            return;
+        }
+        EjbTelemetry.Started started = EjbTelemetry.start(openTelemetryService.getCurrentTracer(), ejbClass,
+                inv.method.getName(), inv.isTimerCallback, inv.timerAutomatic, inv.timerSchedule);
+        inv.telemetrySpan = started.span;
+        inv.telemetryScope = started.scope;
+    }
+
+    /** Timer attributes for the span of a timer callback; null state (no timer information) sets none. */
+    protected static void setTimerTelemetry(EjbInvocation inv, RuntimeTimerState timerState) {
+        EJBTimerSchedule schedule = timerState == null ? null : timerState.getTimerSchedule();
+        inv.timerAutomatic = timerState == null ? null : schedule != null && schedule.isAutomatic();
+        inv.timerSchedule = schedule == null ? null : EjbTelemetry.scheduleToString(schedule.getScheduleExpression());
+    }
+
+    protected static void endTelemetrySpan(EjbInvocation inv) {
+        endTelemetrySpan(inv, inv.exception);
+    }
+
+    /** Ends the span if one is open: scope closed and span ended once, on the thread that opened them. */
+    protected static void endTelemetrySpan(EjbInvocation inv, Throwable failure) {
+        if (inv.telemetrySpan != null) {
+            io.opentelemetry.api.trace.Span span = inv.telemetrySpan;
+            io.opentelemetry.context.Scope scope = inv.telemetryScope;
+            inv.telemetrySpan = null;
+            inv.telemetryScope = null;
+            EjbTelemetry.end(span, scope, failure);
         }
     }
 
-    private RequestTraceSpanLog constructEjbMethodSpanLog(CallFlowInfo info, boolean callEnter) {
-        String eventName = "enterEjbMethodEvent";
-        if (!callEnter) {
-            eventName = "exitEjbMethodEvent";
+    /** The timeout will be redelivered: mark the span of this callback as failed. */
+    protected static void markTelemetryRedelivery(EjbInvocation inv) {
+        if (inv != null) {
+            EjbTelemetry.markRedelivery(inv.telemetrySpan);
         }
-        RequestTraceSpanLog spanLog = new RequestTraceSpanLog(eventName);
-        spanLog.addLogEntry("ApplicationName", info.getApplicationName());
-        spanLog.addLogEntry("ComponentName", info.getComponentName());
-        spanLog.addLogEntry("ComponentType", info.getComponentType().toString());
-        spanLog.addLogEntry("ModuleName", info.getModuleName());
-        spanLog.addLogEntry("EJBClass", this.ejbClass.getCanonicalName());
-        spanLog.addLogEntry("EJBMethod", info.getMethod().getName());
-        spanLog.addLogEntry("CallerPrincipal", info.getCallerPrincipal());
-        spanLog.addLogEntry("TX-ID", info.getTransactionId());
-        return spanLog;
     }
 
     protected Object invokeTargetBeanMethod(Method beanClassMethod, EjbInvocation inv, Object target,
