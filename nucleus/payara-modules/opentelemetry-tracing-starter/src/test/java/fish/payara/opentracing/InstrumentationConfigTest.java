@@ -162,4 +162,36 @@ public class InstrumentationConfigTest {
         verify(mpConfig, times(1)).getOptionalValue("payara.telemetry.jdbc.enabled", Boolean.class);
         verify(mpConfig, times(1)).getOptionalValue("payara.telemetry.jdbc.mode", String.class);
     }
+
+    /** The bin of a key in a default-sized ConcurrentHashMap. */
+    private static int bin(String key) {
+        int h = key.hashCode();
+        return ((h ^ (h >>> 16)) & 0x7fffffff) & 15;
+    }
+
+    @Test
+    public void aConfigSourceReadingAnotherKeyDuringALookupDoesNotFail() {
+        // Two keys in one bin: a nested computeIfAbsent on the same ConcurrentHashMap throws "Recursive update".
+        // A JDBC-backed ConfigSource does exactly that, because its statements read the JDBC switches.
+        String first = "a0";
+        String second = null;
+        for (int i = 1; second == null && i < 100_000; i++) {
+            if (bin(InstrumentationConfig.PREFIX + "x" + i + ".enabled") == bin(InstrumentationConfig.PREFIX + first + ".enabled")) {
+                second = "x" + i;
+            }
+        }
+        assertTrue("found two keys in one bin", second != null);
+        String nested = second;
+
+        InstrumentationConfig[] config = new InstrumentationConfig[1];
+        Config mpConfig = mock(Config.class);
+        when(mpConfig.getOptionalValue(InstrumentationConfig.PREFIX + first + ".enabled", Boolean.class)).thenAnswer(i -> {
+            assertFalse("the nested key is read while the first is being read", config[0].getBoolean(nested, "enabled", false));
+            return Optional.of(true);
+        });
+        config[0] = InstrumentationConfig.fromConfig(mpConfig);
+
+        assertTrue(config[0].isEnabled(first));
+        assertFalse("and stays cached", config[0].getBoolean(nested, "enabled", true));
+    }
 }

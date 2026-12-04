@@ -63,8 +63,6 @@ import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static io.opentelemetry.semconv.DbAttributes.DB_NAMESPACE;
 import static io.opentelemetry.semconv.DbAttributes.DB_OPERATION_BATCH_SIZE;
@@ -103,19 +101,6 @@ public final class JdbcTelemetry {
      */
     static final AttributeKey<String> DB_CLIENT_CONNECTION_POOL_NAME =
             AttributeKey.stringKey("db.client.connection.pool.name");
-
-    /**
-     * {@code jdbc:<subprotocol>://host[:port]...}, the form most drivers use. Only applied to URLs without any
-     * {@code @}, so credentials written into the URL are never parsed, and the host must be a plain host name or IP.
-     */
-    private static final Pattern URL_HOST = Pattern.compile(
-            "^jdbc:[^/]*?//(\\[[0-9A-Fa-f:.%]+\\]|[A-Za-z0-9._-]+)(?::(\\d{1,5}))?(?=[/?;,]|$)");
-    /**
-     * Oracle thin without credentials: {@code jdbc:oracle:thin:@[//]host[:port]...}. URLs with a user or password
-     * before the {@code @}, and TNS descriptors, are not parsed.
-     */
-    private static final Pattern ORACLE_HOST = Pattern.compile(
-            "^jdbc:oracle:thin:@(?://)?(\\[[0-9A-Fa-f:.%]+\\]|[A-Za-z0-9._-]+)(?::(\\d{1,5}))?(?=[:/?]|$)");
 
     @FunctionalInterface
     public interface Call<T> {
@@ -172,6 +157,9 @@ public final class JdbcTelemetry {
             if (context == null || !context.config().get(ENABLED)) {
                 return null;
             }
+            // Read the query-text switch under the same guard, so execute() finds it cached and never reads a
+            // ConfigSource (possibly JDBC-backed) outside it.
+            context.config().get(QUERY_TEXT);
             return context;
         } finally {
             RESOLVING.remove();
@@ -186,17 +174,8 @@ public final class JdbcTelemetry {
      */
     public static <T> T execute(TelemetryContext context, Connection connection, String queryText, long batchSize,
             Call<T> call) throws SQLException {
-        String exportedText = null;
-        if (queryText != null) {
-            RESOLVING.set(Boolean.TRUE);
-            try {
-                if (context.config().get(QUERY_TEXT)) {
-                    exportedText = queryText;
-                }
-            } finally {
-                RESOLVING.remove();
-            }
-        }
+        // cached by active(), which the wrappers call first
+        String exportedText = queryText != null && context.config().get(QUERY_TEXT) ? queryText : null;
         ManagedConnectionImpl managed = managedConnection(connection);
         Target cached = managed == null ? null : managed.getTelemetryTarget();
         if (cached != null) {
@@ -242,7 +221,8 @@ public final class JdbcTelemetry {
         try (Scope ignored = span.makeCurrent()) {
             return call.call();
         } catch (SQLException e) {
-            String state = e.getSQLState();
+            // some drivers return an empty string when no SQLSTATE applies
+            String state = blankToNull(e.getSQLState());
             recordFailure(span, e);
             span.setAttribute(ERROR_TYPE, state != null ? state : e.getClass().getName());
             if (state != null) {
@@ -288,6 +268,8 @@ public final class JdbcTelemetry {
             return "ibm.informix";
         } else if (p.contains("hana")) {
             return "sap.hana";
+        } else if (p.contains("derby")) {
+            return "derby";
         }
         return "other_sql";
     }
@@ -308,7 +290,7 @@ public final class JdbcTelemetry {
         Connection source = connection;
         if (connection instanceof ConnectionHolder) {
             if (managed == null) {
-                return trace(tracer, poolFacts(null, null, null), queryText, batchSize, null, call);
+                return trace(tracer, poolFacts(null, null), queryText, batchSize, null, call);
             }
             source = managed.getTelemetryConnection();
         }
@@ -316,13 +298,13 @@ public final class JdbcTelemetry {
         if (pool == null) {
             if (source == null) {
                 // no open physical connection (pooled/XA between transactions): not cached, asked again later
-                return trace(tracer, poolFacts(factory, null, null), queryText, batchSize, null, call);
+                return trace(tracer, poolFacts(factory, null), queryText, batchSize, null, call);
             }
             try {
                 DatabaseMetaData metaData = source.getMetaData();
-                pool = poolFacts(factory, dbSystem(metaData.getDatabaseProductName()), metaData.getURL());
+                pool = poolFacts(factory, dbSystem(metaData.getDatabaseProductName()));
             } catch (SQLException e) {
-                return trace(tracer, poolFacts(factory, null, null), queryText, batchSize, e, call);
+                return trace(tracer, poolFacts(factory, null), queryText, batchSize, e, call);
             }
             if (factory != null) {
                 factory.setTelemetryTarget(pool);
@@ -358,25 +340,11 @@ public final class JdbcTelemetry {
         return connection instanceof ConnectionHolder holder ? holder.getManagedConnection() : null;
     }
 
-    /** Server address and port come from the pool's properties when set, otherwise from the JDBC URL. */
-    private static Target poolFacts(ManagedConnectionFactoryImpl factory, String system, String url) {
+    /** Pool name, server address and port come from the pool's own configuration; unset values are left out. */
+    private static Target poolFacts(ManagedConnectionFactoryImpl factory, String system) {
         String pool = factory == null ? null : factory.getPoolName();
         String address = factory == null ? null : blankToNull(factory.getServerName());
         Integer port = factory == null ? null : port(factory.getPortNumber());
-        if ((address == null || port == null) && url != null) {
-            Matcher m = url.indexOf('@') < 0 ? URL_HOST.matcher(url) : ORACLE_HOST.matcher(url);
-            // the only @ allowed is Oracle's own "thin:@"; any other means credentials may be in the URL
-            if (m.lookingAt() && url.indexOf('@') == url.lastIndexOf('@')) {
-                String host = stripBrackets(m.group(1));
-                if (address == null) {
-                    address = host;
-                }
-                // a port from the URL only describes the host from the URL
-                if (port == null && address.equals(host)) {
-                    port = port(m.group(2));
-                }
-            }
-        }
         return new Target(pool, address, port, system, null);
     }
 
@@ -394,10 +362,6 @@ public final class JdbcTelemetry {
         }
         int port = Integer.parseInt(text);
         return port >= 1 && port <= 65535 ? port : null;
-    }
-
-    private static String stripBrackets(String host) {
-        return host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
     }
 
     private static String blankToNull(String value) {

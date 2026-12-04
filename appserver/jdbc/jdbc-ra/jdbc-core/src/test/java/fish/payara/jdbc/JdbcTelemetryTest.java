@@ -304,7 +304,7 @@ public class JdbcTelemetryTest {
         String[][] table = {{"H2", "h2database"}, {"PostgreSQL", "postgresql"}, {"MySQL", "mysql"},
             {"MariaDB", "mariadb"}, {"Oracle", "oracle.db"}, {"Microsoft SQL Server", "microsoft.sql_server"},
             {"DB2/LINUXX8664", "ibm.db2"}, {"HSQL Database Engine", "hsqldb"}, {"SQLite", "sqlite"},
-            {"Apache Derby", "other_sql"}, {null, "other_sql"}};
+            {"Apache Derby", "derby"}, {"Sybase", "other_sql"}, {null, "other_sql"}};
         for (String[] row : table) {
             assertEquals(row[0], row[1], JdbcTelemetry.dbSystem(row[0]));
         }
@@ -630,30 +630,6 @@ public class JdbcTelemetryTest {
     }
 
     @Test
-    public void portsOutsideTheValidRangeAreIgnoredAndOracleAcceptsBracketedIpv6() throws Exception {
-        String[][] table = {
-            {"jdbc:postgresql://db:0/app", "db", null},
-            {"jdbc:postgresql://db:1/app", "db", "1"},
-            {"jdbc:postgresql://db:65535/app", "db", "65535"},
-            {"jdbc:postgresql://db:65536/app", "db", null},
-            {"jdbc:postgresql://db:99999/app", "db", null},
-            {"jdbc:oracle:thin:@[::1]:1521:ORCL", "::1", "1521"},
-            {"jdbc:oracle:thin:@//[fe80::1]:1521/svc", "fe80::1", "1521"},
-            {"jdbc:oracle:thin:@ora.example:70000:ORCL", "ora.example", null},
-        };
-        TelemetryContext ctx = telemetryContext(Map.of());
-        for (String[] row : table) {
-            exporter.reset();
-            ConnectionHolder con = pooledConnection(factory(null, null), "PostgreSQL", null, row[0]);
-            inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
-            SpanData s = only();
-            assertEquals(row[0], row[1], str(s, "server.address"));
-            assertEquals(row[0], row[2] == null ? null : Long.valueOf(row[2]),
-                    s.getAttributes().get(AttributeKey.longKey("server.port")));
-        }
-    }
-
-    @Test
     public void aCatalogTheDriverCannotReportIsAskedForOnlyOnce() throws Exception {
         TelemetryContext ctx = telemetryContext(Map.of());
         ConnectionHolder con = pooledConnection("PostgreSQL", "unused");
@@ -699,41 +675,6 @@ public class JdbcTelemetryTest {
     }
 
     @Test
-    public void serverAddressAndPortComeFromTheUrlWhenThePoolHasNoServerProperties() throws Exception {
-        String[][] table = {
-            {"jdbc:postgresql://db.prod:5432/app", "db.prod", "5432"},
-            {"jdbc:postgresql://db.prod/app", "db.prod", null},
-            {"jdbc:postgresql://h1:5433,h2:5434/app", "h1", "5433"},
-            {"jdbc:mysql://scott:tiger@mysql.example:3306/shop", null, null},
-            {"jdbc:mysql://scott:p@ss@mysql.example:3306/shop", null, null},
-            {"jdbc:postgresql://scott@db.prod:5432/app", null, null},
-            {"jdbc:postgresql://db.prod:5432/app?user=scott&password=tiger", "db.prod", "5432"},
-            {"jdbc:sqlserver://mssql.example:1433;user=scott;password=tiger", "mssql.example", "1433"},
-            {"jdbc:sqlserver://mssql.example:1433;databaseName=x", "mssql.example", "1433"},
-            {"jdbc:h2:tcp://localhost:9092/~/test", "localhost", "9092"},
-            {"jdbc:db2://db2.example:50000/SAMPLE", "db2.example", "50000"},
-            {"jdbc:postgresql://[::1]:5432/app", "::1", "5432"},
-            {"jdbc:oracle:thin:@ora.example:1521:ORCL", "ora.example", "1521"},
-            {"jdbc:oracle:thin:@//ora.example:1521/svc", "ora.example", "1521"},
-            {"jdbc:oracle:thin:scott/tiger@ora.example:1521:ORCL", null, null},
-            {"jdbc:oracle:thin:scott/ti@ger@ora.example:1521:ORCL", null, null},
-            {"jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(HOST=x)(PORT=1)))", null, null},
-            {"jdbc:h2:mem:test", null, null},
-            {"jdbc:example://db%2Fprod!x:5432/app", null, null},
-        };
-        TelemetryContext ctx = telemetryContext(Map.of());
-        for (String[] row : table) {
-            exporter.reset();
-            ConnectionHolder con = pooledConnection(factory(null, null), "PostgreSQL", null, row[0]);
-            inTrace(() -> JdbcTelemetry.execute(ctx, con, null, 0, () -> 1));
-            SpanData s = only();
-            assertEquals(row[0], row[1], str(s, "server.address"));
-            assertEquals(row[0], row[2] == null ? null : Long.valueOf(row[2]),
-                    s.getAttributes().get(AttributeKey.longKey("server.port")));
-        }
-    }
-
-    @Test
     public void aDriverMessageQuotingDataIsNeverExported() throws Exception {
         String secret = "alice@example.com";
         SQLException duplicate = new SQLException("Duplicate entry '" + secret + "' for key 'email'", "23000");
@@ -753,23 +694,40 @@ public class JdbcTelemetryTest {
     }
 
     @Test
-    public void poolPropertiesWinAndAUrlPortIsNotMixedWithAnotherHost() throws Exception {
-        TelemetryContext ctx = telemetryContext(Map.of());
-        ConnectionHolder configuredCon = pooledConnection(factory("db.host", "6000"), "PostgreSQL", null,
-                "jdbc:postgresql://other:5432/app");
-        inTrace(() -> JdbcTelemetry.execute(ctx, configuredCon, null, 0, () -> 1));
-        SpanData configured = only();
+    public void serverAddressAndPortComeFromThePoolConfigurationAndNeverFromTheUrl() throws Exception {
+        String url = "jdbc:postgresql://other:5432/app";
+        SpanData configured = spanOf(pooledConnection(factory("db.host", "6000"), "PostgreSQL", null, url));
         assertEquals("db.host", str(configured, "server.address"));
         assertEquals(Long.valueOf(6000), configured.getAttributes().get(AttributeKey.longKey("server.port")));
 
+        SpanData unset = spanOf(pooledConnection(factory(null, null), "PostgreSQL", null, url));
+        assertFalse("the JDBC URL is not parsed", has(unset, "server.address"));
+        assertFalse(has(unset, "server.port"));
+
+        for (String[] row : new String[][]{{"0", null}, {"1", "1"}, {"65535", "65535"}, {"65536", null}, {"99999", null},
+                {"abc", null}, {" ", null}}) {
+            SpanData s = spanOf(pooledConnection(factory("db.host", row[0]), "PostgreSQL", null, url));
+            assertEquals("port " + row[0], row[1] == null ? null : Long.valueOf(row[1]),
+                    s.getAttributes().get(AttributeKey.longKey("server.port")));
+        }
+    }
+
+    private SpanData spanOf(ConnectionHolder con) throws Exception {
         exporter.reset();
-        ConnectionHolder otherHostCon = pooledConnection(factory("db.host", null), "PostgreSQL", null,
-                "jdbc:postgresql://other:5432/app");
-        inTrace(() -> JdbcTelemetry.execute(ctx, otherHostCon, null, 0, () -> 1));
-        SpanData otherHost = only();
-        assertEquals("db.host", str(otherHost, "server.address"));
-        assertNull("5432 belongs to 'other', not to db.host",
-                otherHost.getAttributes().get(AttributeKey.longKey("server.port")));
+        inTrace(() -> JdbcTelemetry.execute(telemetryContext(Map.of()), con, null, 0, () -> 1));
+        return only();
+    }
+
+    @Test
+    public void anEmptySqlStateFallsBackToTheExceptionClass() throws Exception {
+        try {
+            JdbcTelemetry.trace(tracer, FULL, "q", 0, () -> { throw new SQLException("no state", ""); });
+            fail("expected the statement's exception");
+        } catch (SQLException expected) {
+        }
+        SpanData s = only();
+        assertEquals(SQLException.class.getName(), str(s, "error.type"));
+        assertFalse("no empty status code", has(s, "db.response.status_code"));
     }
 
     private TelemetryContext telemetryContext(Map<String, String> properties) {

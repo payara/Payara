@@ -210,7 +210,11 @@ public final class InstrumentationConfig {
         if (cached != null) {
             return cached;
         }
-        return booleans.computeIfAbsent(key, k -> source.readBoolean(k, defaultValue));
+        // Read outside the map: a ConfigSource can run JDBC statements, which read other keys of this same map, and a
+        // nested computeIfAbsent on one ConcurrentHashMap fails with "Recursive update".
+        boolean value = source.readBoolean(key, defaultValue);
+        Boolean existing = booleans.putIfAbsent(key, value);
+        return existing != null ? existing : value;
     }
 
     private String getStringByKey(String key, String defaultValue) {
@@ -218,7 +222,9 @@ public final class InstrumentationConfig {
         if (cached != null) {
             return cached;
         }
-        return strings.computeIfAbsent(key, k -> source.readString(k, defaultValue));
+        String value = source.readString(key, defaultValue);
+        String existing = strings.putIfAbsent(key, value);
+        return existing != null ? existing : value;
     }
 
     private static String propertyName(String instrumentation, String property) {

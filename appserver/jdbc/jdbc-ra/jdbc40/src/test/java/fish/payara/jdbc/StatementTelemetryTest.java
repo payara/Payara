@@ -392,6 +392,59 @@ public class StatementTelemetryTest {
     }
 
     @Test
+    public void preparedStatementGivenItsOwnSqlToExecuteQueryDoesNotExportThePreparedText() throws Exception {
+        try (PreparedStatementWrapper40 ps = prepared(SELECT)) {
+            try {
+                ps.executeQuery("select 1");
+                fail("H2 does not allow this on a prepared statement");
+            } catch (SQLException expected) {
+                // the span is still created and carries the error
+            }
+        }
+        SpanData s = only();
+        assertEquals(StatusCode.ERROR, s.getStatus().getStatusCode());
+        assertNull("the prepared text does not describe what ran", str(s, "db.query.text"));
+    }
+
+    @FunctionalInterface
+    private interface Run {
+        void run() throws Exception;
+    }
+
+    @Test
+    public void everyExecuteOverloadOfAPlainStatementIsASpanWithoutQueryText() throws Exception {
+        StatementWrapper40 st = plain();
+        String insert = "insert into t values (%d, 'x')";
+        Run[] runs = {
+            () -> st.execute(String.format(insert, 101), Statement.RETURN_GENERATED_KEYS),
+            () -> st.execute(String.format(insert, 102), new int[]{1}),
+            () -> st.execute(String.format(insert, 103), new String[]{"ID"}),
+            () -> st.executeUpdate(String.format(insert, 104), Statement.RETURN_GENERATED_KEYS),
+            () -> st.executeUpdate(String.format(insert, 105), new int[]{1}),
+            () -> st.executeUpdate(String.format(insert, 106), new String[]{"ID"}),
+            () -> st.executeLargeUpdate(String.format(insert, 107)),
+            () -> st.executeLargeUpdate(String.format(insert, 108), Statement.RETURN_GENERATED_KEYS),
+            () -> st.executeLargeUpdate(String.format(insert, 109), new int[]{1}),
+            () -> st.executeLargeUpdate(String.format(insert, 110), new String[]{"ID"}),
+        };
+        for (int i = 0; i < runs.length; i++) {
+            exporter.reset();
+            runs[i].run();
+            SpanData s = only();
+            assertNull("overload " + i + " exports no query text", str(s, "db.query.text"));
+            assertEquals(SpanKind.CLIENT, s.getKind());
+        }
+
+        exporter.reset();
+        st.addBatch(String.format(insert, 111));
+        st.addBatch(String.format(insert, 112));
+        st.executeLargeBatch();
+        SpanData batch = only();
+        assertNull(str(batch, "db.query.text"));
+        assertEquals(Long.valueOf(2), batch.getAttributes().get(AttributeKey.longKey("db.operation.batch.size")));
+    }
+
+    @Test
     public void outsideATraceStatementsRunDirectlyWithoutSpans() throws Exception {
         parent.close();
         try (PreparedStatementWrapper40 ps = prepared(SELECT)) {

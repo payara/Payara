@@ -314,7 +314,7 @@ public class StatementWrapper40 extends StatementWrapper {
             if (telemetry == null) {
                 return jdbcStatement.executeLargeBatch();
             }
-            return JdbcTelemetry.execute(telemetry, connection, queryText(), size, () -> jdbcStatement.executeLargeBatch());
+            return JdbcTelemetry.execute(telemetry, connection, null, size, () -> jdbcStatement.executeLargeBatch());
         } finally {
             batchSize = 0;
         }
