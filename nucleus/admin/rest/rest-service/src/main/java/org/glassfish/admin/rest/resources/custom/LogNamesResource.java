@@ -44,6 +44,7 @@ package org.glassfish.admin.rest.resources.custom;
 import com.sun.enterprise.server.logging.logviewer.backend.LogFilter;
 
 import com.sun.enterprise.server.logging.logviewer.backend.LogViewingNotSupportedException;
+import com.sun.enterprise.server.logging.logviewer.backend.UnknownInstanceException;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.internal.api.Globals;
 import org.glassfish.internal.api.LogManager;
@@ -79,6 +80,8 @@ public class LogNamesResource {
             return Response.ok(returnedNames).build();
         } catch (LogViewingNotSupportedException logViewingNotSupportedException) {
             return LogViewerErrors.notSupported(logViewingNotSupportedException);
+        } catch (UnknownInstanceException unknownInstanceException) {
+            return LogViewerErrors.unknownInstance(unknownInstanceException);
         }
     }
 

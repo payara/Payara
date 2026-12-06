@@ -55,6 +55,7 @@ import java.io.Writer;
 import java.nio.charset.Charset;
 
 import com.sun.enterprise.server.logging.logviewer.backend.LogViewingNotSupportedException;
+import com.sun.enterprise.server.logging.logviewer.backend.UnknownInstanceException;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Produces;
@@ -98,8 +99,6 @@ public class NotificationLogViewer extends LogViewerResource {
     private static final Logger logger = Logger.getLogger("NotificationLogViewer");
     List<String> fileBody = new ArrayList<>();
 
-    private Source source;
-
     @GET
     @Produces("text/plain;charset=UTF-8")
     @Override
@@ -122,16 +121,20 @@ public class NotificationLogViewer extends LogViewerResource {
             // getting log file location on DAS for server/local instance/remote instance
             logLocation = logFilter.getLogFileForGivenTarget(instanceName);
         } catch (LogViewingNotSupportedException logViewingNotSupportedException) {
-            return Response.status(Response.Status.NOT_IMPLEMENTED)
-                    .type("text/plain;charset=UTF-8").entity(logViewingNotSupportedException.getMessage()).build();
+            return LogViewerErrors.text(Response.Status.NOT_IMPLEMENTED, logViewingNotSupportedException.getMessage());
+        } catch (UnknownInstanceException unknownInstanceException) {
+            return LogViewerErrors.text(Response.Status.NOT_FOUND, unknownInstanceException.getMessage());
         }
 
-        readServerLogFile(logLocation);
         String logFolderLocation = logLocation.replace("server.log", "");
         String notificationFolderLocation = logFolderLocation + File.separator + "notificationLogs";
-        createNotificationLogFolder(notificationFolderLocation);
         String notificationLogLocation = notificationFolderLocation + File.separator + "notification.log";
-        writeToNotificationLogFile(notificationLogLocation);
+        // the log file of an instance that has never been started does not exist yet
+        if (new File(logLocation).exists()) {
+            readServerLogFile(logLocation);
+            createNotificationLogFolder(notificationFolderLocation);
+            writeToNotificationLogFile(notificationLogLocation);
+        }
         initLargeText(new File(notificationLogLocation), false);
 
         if (!source.exists()) {
@@ -198,7 +201,7 @@ public class NotificationLogViewer extends LogViewerResource {
     public void createNotificationLogFolder(String FolderName) {
         File notificationFolder = new File(FolderName);
         if (!notificationFolder.exists()) {
-            if (notificationFolder.mkdir()) {
+            if (notificationFolder.mkdirs()) {
                 logger.log(Level.INFO, "Notification Folder was created on " + FolderName);
             } else {
                 logger.log(Level.SEVERE, "Failed to create Notification Folder");

@@ -43,6 +43,7 @@ package org.glassfish.admin.rest.resources.custom;
 
 import com.sun.enterprise.server.logging.logviewer.backend.LogFilter;
 import com.sun.enterprise.server.logging.logviewer.backend.LogViewingNotSupportedException;
+import com.sun.enterprise.server.logging.logviewer.backend.UnknownInstanceException;
 
 import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.internal.api.Globals;
@@ -112,6 +113,9 @@ public class StructuredLogViewerResource {
         } catch (LogViewingNotSupportedException logViewingNotSupportedException) {
             throw new WebApplicationException(logViewingNotSupportedException,
                     LogViewerErrors.notSupported(logViewingNotSupportedException));
+        } catch (UnknownInstanceException unknownInstanceException) {
+            throw new WebApplicationException(unknownInstanceException,
+                    LogViewerErrors.unknownInstance(unknownInstanceException));
         }
     }
 

@@ -247,6 +247,9 @@ public class LogFilter {
 
     public List<String> getInstanceLogFileNames(String instanceName) {
         Server targetServer = domain.getServerNamed(instanceName);
+        if (targetServer == null) {
+            throw new UnknownInstanceException(instanceName);
+        }
         List<String> allInstanceFileNames = new ArrayList<>();
 
         if (targetServer.isDas()) {
@@ -313,6 +316,9 @@ public class LogFilter {
     */
     public String getLogFileForGivenTarget(String targetServerName) throws IOException {
         Server targetServer = domain.getServerNamed(targetServerName);
+        if (targetServer == null) {
+            throw new UnknownInstanceException(targetServerName);
+        }
         String serverNode = targetServer.getNodeRef();
 
         if (targetServer.isDas()) {
@@ -370,6 +376,9 @@ public class LogFilter {
             Properties nameValueMap, String anySearch, String instanceName) {
 
         Server targetServer = domain.getServerNamed(instanceName);
+        if (targetServer == null) {
+            throw new UnknownInstanceException(instanceName);
+        }
 
         File instanceLogFile = null;
 
