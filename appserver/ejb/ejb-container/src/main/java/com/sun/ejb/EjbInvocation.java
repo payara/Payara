@@ -143,8 +143,11 @@ public class EjbInvocation //
     /** Timer callbacks only: true for an automatic (@Schedule) timer, null otherwise. */
     public Boolean timerAutomatic;
 
-    /** Timer callbacks only: the calendar expression, null for non-calendar timers. */
-    public String timerSchedule;
+    /** Timer callbacks only: the schedule, null for non-calendar timers. Its text is built when a span starts. */
+    public com.sun.ejb.containers.EJBTimerSchedule timerSchedule;
+
+    /** true once the span of this invocation ended: later work on it (e.g. a @Remove's @PreDestroy) gets no span. */
+    public boolean telemetryFinished = false;
 
     /** The container span of this invocation, see EjbTelemetry. Null when none was started. */
     public io.opentelemetry.api.trace.Span telemetrySpan;
@@ -359,6 +362,7 @@ public class EjbInvocation //
         newInv.telemetrySpan = null;
         newInv.telemetryScope = null;
         newInv.startedContainerTx = false;
+        newInv.telemetryFinished = false;
         newInv.timerAutomatic = null;
         newInv.timerSchedule = null;
         newInv.preInvokeTxStatus = null;

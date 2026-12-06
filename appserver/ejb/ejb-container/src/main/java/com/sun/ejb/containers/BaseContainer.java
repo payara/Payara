@@ -88,6 +88,7 @@ import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.Utility;
 import fish.payara.cluster.DistributedLockType;
 import fish.payara.opentracing.OpenTelemetryService;
+import fish.payara.opentracing.TelemetryContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.ejb.AccessLocalException;
@@ -2087,6 +2088,7 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
             }
             // after postInvokeTx, so commit and rollback happen inside the span
             endTelemetrySpan(inv);
+            inv.telemetryFinished = true;
             releaseContext(inv);
         }
 
@@ -4122,13 +4124,19 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
      * callback right after the invocation is pushed. The second trigger finds the span already started.
      */
     protected final void startTelemetrySpan(EjbInvocation inv) {
-        // inv.method is null for lifecycle invocations (e.g. singleton initialisation): no business method, no span
-        if (inv.method == null || inv.telemetrySpan != null || !EjbTelemetry.traced(inv)
-                || !openTelemetryService.isEnabled()) {
+        // inv.method is null for lifecycle invocations (e.g. singleton initialisation): no business method, no span.
+        // telemetryFinished: the invocation's span has ended, so work done on it afterwards (a @Remove method's
+        // @PreDestroy callback reuses the same invocation) is not a transaction of its own.
+        if (inv.method == null || inv.telemetryFinished || inv.telemetrySpan != null || !EjbTelemetry.traced(inv)) {
             return;
         }
-        EjbTelemetry.Started started = EjbTelemetry.start(openTelemetryService.getCurrentTracer(), ejbClass,
-                inv.method.getName(), inv.isTimerCallback, inv.timerAutomatic, inv.timerSchedule);
+        TelemetryContext telemetry = openTelemetryService.getCurrentContext();
+        if (telemetry == null) {
+            return;
+        }
+        EjbTelemetry.Started started = EjbTelemetry.start(telemetry.tracer(), ejbClass,
+                inv.method.getName(), inv.isTimerCallback, inv.timerAutomatic,
+                inv.timerSchedule == null ? null : inv.timerSchedule.expressionText());
         inv.telemetrySpan = started.span;
         inv.telemetryScope = started.scope;
     }
@@ -4137,11 +4145,25 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
     protected static void setTimerTelemetry(EjbInvocation inv, RuntimeTimerState timerState) {
         EJBTimerSchedule schedule = timerState == null ? null : timerState.getTimerSchedule();
         inv.timerAutomatic = timerState == null ? null : schedule != null && schedule.isAutomatic();
-        inv.timerSchedule = schedule == null ? null : EjbTelemetry.scheduleToString(schedule.getScheduleExpression());
+        inv.timerSchedule = schedule;
     }
 
     protected static void endTelemetrySpan(EjbInvocation inv) {
-        endTelemetrySpan(inv, inv.exception);
+        endTelemetrySpan(inv, telemetryFailure(inv));
+    }
+
+    /**
+     * The failure to record: the exception the bean threw, not the EJBException the container wrapped around it
+     * after the transaction rolled back. Exceptions thrown by the user as EJBException, and commit or rollback
+     * failures, are recorded as they are.
+     */
+    private static Throwable telemetryFailure(EjbInvocation inv) {
+        Throwable failure = inv.exception;
+        if (failure instanceof EJBException && inv.exceptionFromBeanMethod != null
+                && failure.getCause() == inv.exceptionFromBeanMethod) {
+            return inv.exceptionFromBeanMethod;
+        }
+        return failure;
     }
 
     /** Ends the span if one is open: scope closed and span ended once, on the thread that opened them. */

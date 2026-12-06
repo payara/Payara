@@ -49,6 +49,7 @@ import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
+import jakarta.interceptor.Interceptors;
 import jakarta.transaction.Synchronization;
 import jakarta.transaction.TransactionSynchronizationRegistry;
 
@@ -103,6 +104,12 @@ public class TxBean {
     @TransactionAttribute(TransactionAttributeType.REQUIRED)
     public Future<String> asyncFail() {
         throw new IllegalStateException("async boom");
+    }
+
+    /** An interceptor around the call: still one span, not one per pass through the interceptor chain. */
+    @Interceptors(SampleInterceptor.class)
+    @TransactionAttribute(TransactionAttributeType.REQUIRED)
+    public void intercepted() {
     }
 
     @TransactionAttribute(TransactionAttributeType.REQUIRED)

@@ -42,7 +42,7 @@
 package com.sun.ejb.containers;
 
 import com.sun.ejb.EjbInvocation;
-import fish.payara.telemetry.service.PayaraTelemetryConstants;
+import fish.payara.opentracing.InstrumentationAttributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanBuilder;
 import io.opentelemetry.api.trace.SpanKind;
@@ -66,8 +66,9 @@ final class EjbTelemetry {
      * transaction does, and never an MDB delivery (it has its own CONSUMER span).
      */
     static boolean traced(EjbInvocation inv) {
-        // Home create/find calls stay untraced by design; a JAX-WS endpoint already owns a SERVER span
-        // that @WithSpan enriches through Span.current(), so no second span may become current there.
+        // Home create/find calls stay untraced by design. Every JAX-WS EJB endpoint, with or without @WithSpan, is
+        // skipped: it already owns a SERVER span that @WithSpan enriches through Span.current(), so no second span may
+        // become current there. (A @Stateless JAX-RS resource still gets its JAX-RS span plus this transaction span.)
         return inv.isTimerCallback
                 || (inv.startedContainerTx && !inv.isMessageDriven && !inv.isHome && !inv.isWebService);
     }
@@ -83,12 +84,12 @@ final class EjbTelemetry {
             Boolean automatic, String schedule) {
         SpanBuilder builder = tracer.spanBuilder(beanClass.getSimpleName() + "." + method)
                 .setSpanKind(SpanKind.INTERNAL)
-                .setAttribute(PayaraTelemetryConstants.CODE_FUNCTION_NAME, beanClass.getName() + "." + method);
+                .setAttribute(InstrumentationAttributes.CODE_FUNCTION_NAME, beanClass.getName() + "." + method);
         if (automatic != null) {
-            builder.setAttribute(PayaraTelemetryConstants.EJB_TIMER_AUTOMATIC, automatic);
+            builder.setAttribute(InstrumentationAttributes.EJB_TIMER_AUTOMATIC, automatic);
         }
         if (schedule != null) {
-            builder.setAttribute(PayaraTelemetryConstants.EJB_TIMER_SCHEDULE, schedule);
+            builder.setAttribute(InstrumentationAttributes.EJB_TIMER_SCHEDULE, schedule);
         }
         if (entryPoint) {
             builder.setNoParent();

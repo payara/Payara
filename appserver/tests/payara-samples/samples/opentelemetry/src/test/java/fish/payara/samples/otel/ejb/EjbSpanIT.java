@@ -43,8 +43,11 @@ package fish.payara.samples.otel.ejb;
 
 import fish.payara.samples.otel.spanname.AbstractSpanNameTest;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import jakarta.inject.Inject;
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -80,6 +83,12 @@ public class EjbSpanIT extends AbstractSpanNameTest {
     TxBean tx;
 
     @Inject
+    RemoveBean removeBean;
+
+    @Inject
+    Tracer tracer;
+
+    @Inject
     TimerNoTxBean timerNoTx;
 
     @Inject
@@ -88,7 +97,7 @@ public class EjbSpanIT extends AbstractSpanNameTest {
     @Deployment
     public static WebArchive deployment() {
         return configSource(base(), EjbConfig.class)
-                .addClasses(TxBean.class, TimerNoTxBean.class, TimerTxBean.class);
+                .addClasses(TxBean.class, TimerNoTxBean.class, TimerTxBean.class, SampleInterceptor.class, RemoveBean.class);
     }
 
     @Before
@@ -154,7 +163,13 @@ public class EjbSpanIT extends AbstractSpanNameTest {
         assertThatThrownBy(() -> tx.fail()).isInstanceOf(RuntimeException.class);
         SpanData span = only(exporter.getSpans(), "TxBean.fail");
         assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
-        assertThat(span.getEvents()).anySatisfy(e -> assertThat(e.getName()).isEqualTo("exception"));
+        // the exception the bean threw, not the EJBException the container wraps around it
+        assertThat(span.getEvents()).anySatisfy(e -> {
+            assertThat(e.getName()).isEqualTo("exception");
+            assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.type")))
+                    .isEqualTo(IllegalStateException.class.getName());
+            assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.message"))).isEqualTo("boom");
+        });
     }
 
     /**
@@ -193,7 +208,41 @@ public class EjbSpanIT extends AbstractSpanNameTest {
         assertThat(spans).hasSize(1);
         SpanData span = only(spans, "TxBean.asyncFail");
         assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
-        assertThat(span.getEvents()).anySatisfy(e -> assertThat(e.getName()).isEqualTo("exception"));
+        assertThat(span.getEvents()).anySatisfy(e -> {
+            assertThat(e.getName()).isEqualTo("exception");
+            assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.type")))
+                    .isEqualTo(IllegalStateException.class.getName());
+            assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.message"))).isEqualTo("async boom");
+        });
+    }
+
+    @Test
+    public void asynchronousCallIsAChildOfTheCallersSpan() throws Exception {
+        Span caller = tracer.spanBuilder("caller").startSpan();
+        try (Scope ignored = caller.makeCurrent()) {
+            tx.async().get(30, TimeUnit.SECONDS);
+        } finally {
+            caller.end();
+        }
+        SpanData async = only(awaitSpans("TxBean.async"), "TxBean.async");
+        assertThat(async.getTraceId()).isEqualTo(caller.getSpanContext().getTraceId());
+        assertThat(async.getParentSpanContext().getSpanId()).isEqualTo(caller.getSpanContext().getSpanId());
+    }
+
+    @Test
+    public void interceptedCallGetsExactlyOneSpan() {
+        tx.intercepted();
+        List<SpanData> spans = exporter.getSpans();
+        assertThat(spans).hasSize(1);
+        only(spans, "TxBean.intercepted");
+    }
+
+    @Test
+    public void removeMethodWhosePreDestroyStartsATransactionGetsOneSpan() {
+        removeBean.done();
+        List<SpanData> spans = exporter.getSpans();
+        assertThat(spans).describedAs("the @PreDestroy transaction is not a call of its own").hasSize(1);
+        only(spans, "RemoveBean.done");
     }
 
     @Test

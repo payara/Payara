@@ -42,7 +42,7 @@
 package com.sun.ejb.containers;
 
 import com.sun.ejb.EjbInvocation;
-import fish.payara.telemetry.service.PayaraTelemetryConstants;
+import fish.payara.opentracing.InstrumentationAttributes;
 import jakarta.ejb.ScheduleExpression;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
@@ -51,6 +51,7 @@ import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import org.junit.After;
@@ -97,9 +98,9 @@ public class EjbTelemetryTest {
         SpanData d = only();
         assertEquals("String.length", d.getName());
         assertEquals(SpanKind.INTERNAL, d.getKind());
-        assertEquals("java.lang.String.length", d.getAttributes().get(PayaraTelemetryConstants.CODE_FUNCTION_NAME));
-        assertNull(d.getAttributes().get(PayaraTelemetryConstants.EJB_TIMER_AUTOMATIC));
-        assertNull(d.getAttributes().get(PayaraTelemetryConstants.EJB_TIMER_SCHEDULE));
+        assertEquals("java.lang.String.length", d.getAttributes().get(InstrumentationAttributes.CODE_FUNCTION_NAME));
+        assertNull(d.getAttributes().get(InstrumentationAttributes.EJB_TIMER_AUTOMATIC));
+        assertNull(d.getAttributes().get(InstrumentationAttributes.EJB_TIMER_SCHEDULE));
         assertEquals(1, d.getAttributes().size());
         assertEquals(StatusCode.UNSET, d.getStatus().getStatusCode());
     }
@@ -109,8 +110,8 @@ public class EjbTelemetryTest {
         EjbTelemetry.Started s = EjbTelemetry.start(tracer, String.class, "tick", true, true, "0 0 * * * * *");
         EjbTelemetry.end(s.span, s.scope, null);
         SpanData d = only();
-        assertEquals(Boolean.TRUE, d.getAttributes().get(PayaraTelemetryConstants.EJB_TIMER_AUTOMATIC));
-        assertEquals("0 0 * * * * *", d.getAttributes().get(PayaraTelemetryConstants.EJB_TIMER_SCHEDULE));
+        assertEquals(Boolean.TRUE, d.getAttributes().get(InstrumentationAttributes.EJB_TIMER_AUTOMATIC));
+        assertEquals("0 0 * * * * *", d.getAttributes().get(InstrumentationAttributes.EJB_TIMER_SCHEDULE));
     }
 
     @Test
@@ -165,7 +166,10 @@ public class EjbTelemetryTest {
     public void errorIsRecorded() {
         EjbTelemetry.Started s = EjbTelemetry.start(tracer, String.class, "length", false, null, null);
         EjbTelemetry.end(s.span, s.scope, new StackOverflowError());
-        assertEquals(StatusCode.ERROR, only().getStatus().getStatusCode());
+        SpanData d = only();
+        assertEquals(StatusCode.ERROR, d.getStatus().getStatusCode());
+        assertEquals("the Error is recorded as an exception event", StackOverflowError.class.getName(),
+                d.getEvents().get(0).getAttributes().get(AttributeKey.stringKey("exception.type")));
     }
 
     @Test

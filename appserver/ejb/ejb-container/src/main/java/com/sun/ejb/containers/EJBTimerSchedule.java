@@ -152,6 +152,17 @@ public class EJBTimerSchedule extends TimerSchedule {
         return s.toString();
     }
 
+    private volatile String expressionText;
+
+    /** The calendar expression as text, for telemetry. Built once: the schedule does not change. */
+    String expressionText() {
+        String text = expressionText;
+        if (text == null) {
+            expressionText = text = EjbTelemetry.scheduleToString(getScheduleExpression());
+        }
+        return text;
+    }
+
     public ScheduleExpression getScheduleExpression() {
         return new ScheduleExpression().
                 second(getSecond()).

@@ -43,6 +43,8 @@ package com.sun.ejb.containers;
 
 import com.sun.ejb.EjbInvocation;
 import com.sun.enterprise.util.Utility;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
@@ -65,6 +67,8 @@ public class EjbAsyncTask<V>
 
     private SecurityContext callerSecurityContext;
 
+    private Context callerContext;
+
     public void initialize(EjbInvocation inv) {
         this.inv = inv;
         this.ejbFutureTask = inv.getEjbFutureTask();
@@ -72,6 +76,9 @@ public class EjbAsyncTask<V>
         // Capture calling thread's security context and set
         // it on dispatch thread.
         callerSecurityContext = SecurityContext.getCurrent();
+
+        // Same for the OpenTelemetry context, so the span of the call is a child of the caller's span.
+        callerContext = Context.current();
     }
 
     public long getInvId() {
@@ -91,6 +98,7 @@ public class EjbAsyncTask<V>
         V returnValue = null;
         BaseContainer container = (BaseContainer) inv.getContainer();
         ClassLoader prevCL = Thread.currentThread().getContextClassLoader();
+        Scope callerScope = callerContext.makeCurrent();
         try {
             Utility.setContextClassLoader(container.getClassLoader());
 
@@ -134,6 +142,7 @@ public class EjbAsyncTask<V>
                 ejbFutureTask.setResultException(ee);
                 throw ee;
             } finally {
+                callerScope.close();
                 SecurityContext.setCurrent(null);
                 Utility.setContextClassLoader(prevCL);
             }
