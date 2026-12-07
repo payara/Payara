@@ -54,6 +54,12 @@ public final class InstrumentationAttributes {
     /** Fully qualified {@code Class.method} of the code that runs inside the span. */
     public static final AttributeKey<String> CODE_FUNCTION_NAME = CodeAttributes.CODE_FUNCTION_NAME;
 
+    /** Event on the current span when a transaction was rolled back (by the application, a timeout or a failed commit). */
+    public static final String TRANSACTION_ROLLBACK_EVENT = "payara.transaction.rollback";
+
+    /** Transaction rollback event: true when the transaction timed out. */
+    public static final AttributeKey<Boolean> TRANSACTION_TIMED_OUT = AttributeKey.booleanKey("payara.transaction.timed_out");
+
     /** EJB timer callback: true for an automatic ({@code @Schedule}) timer. */
     public static final AttributeKey<Boolean> EJB_TIMER_AUTOMATIC = AttributeKey.booleanKey("payara.ejb.timer.automatic");
 
