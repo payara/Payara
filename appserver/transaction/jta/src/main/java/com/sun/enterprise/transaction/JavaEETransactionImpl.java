@@ -115,7 +115,7 @@ public final class JavaEETransactionImpl implements Runnable, JavaEETransaction 
     // END 4662745
 
     // START: local transaction timeout
-    private boolean timedOut = false;
+    private volatile boolean timedOut = false;
     private boolean isTimerTask = false;
     private int timeout = 0;
     // END: local transaction timeout
