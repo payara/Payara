@@ -95,7 +95,7 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
         }
     }
 
-    // Keyed by span id so an unended span is not pinned in memory. ponytail: a root that never ends still leaves its
+    // Keyed by span id so an unended span is not pinned in memory. A root that never ends still leaves its
     // small entry here until shutdown(); add expiry if that ever shows up in practice.
     private final ConcurrentMap<String, RootState> rootInProgressSpans = new ConcurrentHashMap<>();
 
@@ -198,7 +198,7 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
         }
         var data = span.toSpanData();
         RequestTraceSpan copy = fill(data, createSpan(span, root.span.getEventType()));
-        // ponytail: startTrace samples again, so with sampleRate < 1 a root ending on another thread is sampled twice;
+        // startTrace samples again, so with sampleRate < 1 a root ending on another thread is sampled twice;
         // add an unconditional start in RequestTracingService if that matters.
         if (requestTracingService.startTrace(copy) != null) {
             requestTracingService.traceSpan(copy, endMillis(data));
