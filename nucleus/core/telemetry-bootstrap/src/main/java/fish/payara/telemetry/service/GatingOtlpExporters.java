@@ -58,7 +58,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_EXPORTER_OTLP_ENDPOINT;
-import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_EXPORTER_OTLP_PROTOCOL;
 
 /**
  * Wraps implicit OTLP exporters with an {@link OtlpEndpointGate} when no common or per-signal OTLP endpoint is
@@ -70,12 +69,10 @@ import static fish.payara.telemetry.service.PayaraTelemetryConstants.OTEL_EXPORT
  */
 final class GatingOtlpExporters {
 
-    static final String GRPC_PROTOCOL = "grpc";
-    static final String HTTP_PROTOBUF_PROTOCOL = "http/protobuf";
-    static final String HTTP_JSON_PROTOCOL = "http/json";
     static final int DEFAULT_GRPC_PORT = 4317;
     static final int DEFAULT_HTTP_PORT = 4318;
     static final String OTLP_EXPORTER_PACKAGE_PREFIX = "io.opentelemetry.exporter.otlp.";
+    static final String OTLP_HTTP_EXPORTER_PACKAGE_PREFIX = OTLP_EXPORTER_PACKAGE_PREFIX + "http.";
 
     private Map<Integer, OtlpEndpointGate> gates = new ConcurrentHashMap<>();
 
@@ -103,7 +100,7 @@ final class GatingOtlpExporters {
         if (!isOtlpExporter(exporter) || hasExplicitEndpoint("metrics", config)) {
             return exporter;
         }
-        return new GatingMetricExporter(exporter, gateFor("metrics", config));
+        return new GatingMetricExporter(exporter, gateFor(exporter));
     }
 
     /**
@@ -118,7 +115,7 @@ final class GatingOtlpExporters {
         if (!isOtlpExporter(exporter) || hasExplicitEndpoint("traces", config)) {
             return exporter;
         }
-        return new GatingSpanExporter(exporter, gateFor("traces", config));
+        return new GatingSpanExporter(exporter, gateFor(exporter));
     }
 
     /**
@@ -133,7 +130,7 @@ final class GatingOtlpExporters {
         if (!isOtlpExporter(exporter) || hasExplicitEndpoint("logs", config)) {
             return exporter;
         }
-        return new GatingLogRecordExporter(exporter, gateFor("logs", config));
+        return new GatingLogRecordExporter(exporter, gateFor(exporter));
     }
 
     Map<Integer, OtlpEndpointGate> getGates() {
@@ -145,15 +142,8 @@ final class GatingOtlpExporters {
                 || isConfigured(config.getString(OTEL_EXPORTER_OTLP_ENDPOINT));
     }
 
-    static int resolveDefaultPort(String signal, ConfigProperties config) {
-        String protocol = config.getString("otel.exporter.otlp." + signal + ".protocol");
-        if (!isConfigured(protocol)) {
-            protocol = config.getString(OTEL_EXPORTER_OTLP_PROTOCOL);
-        }
-        if (!isConfigured(protocol)) {
-            protocol = GRPC_PROTOCOL;
-        }
-        return HTTP_PROTOBUF_PROTOCOL.equals(protocol) || HTTP_JSON_PROTOCOL.equals(protocol)
+    static int defaultPort(Object exporter) {
+        return exporter.getClass().getName().startsWith(OTLP_HTTP_EXPORTER_PACKAGE_PREFIX)
                 ? DEFAULT_HTTP_PORT
                 : DEFAULT_GRPC_PORT;
     }
@@ -162,8 +152,8 @@ final class GatingOtlpExporters {
         return exporter != null && exporter.getClass().getName().startsWith(OTLP_EXPORTER_PACKAGE_PREFIX);
     }
 
-    private OtlpEndpointGate gateFor(String signal, ConfigProperties config) {
-        return gates.computeIfAbsent(resolveDefaultPort(signal, config), OtlpEndpointGate::new);
+    private OtlpEndpointGate gateFor(Object exporter) {
+        return gates.computeIfAbsent(defaultPort(exporter), OtlpEndpointGate::new);
     }
 
     private static boolean isConfigured(String value) {

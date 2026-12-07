@@ -67,6 +67,8 @@ import static org.junit.Assert.assertTrue;
 
 public class OtlpEndpointGateTest {
 
+    private static final String PREFER_IPV4_STACK = "java.net.preferIPv4Stack";
+
     private Logger logger;
     private CapturingHandler handler;
     private Instant now = Instant.EPOCH;
@@ -273,6 +275,87 @@ public class OtlpEndpointGateTest {
         OtlpEndpointGate gate = new OtlpEndpointGate(port);
         assertFalse(gate.tryAcquire());
         assertEquals(OPEN, gate.getState());
+    }
+
+    @Test
+    public void loopbackAddressesIncludeAlternateFamilyWhenIPv4StackNotPreferred() throws Exception {
+        String previous = System.setProperty(PREFER_IPV4_STACK, "false");
+        try {
+            List<InetAddress> addresses = OtlpEndpointGate.loopbackAddresses();
+
+            assertEquals(2, addresses.size());
+            assertEquals(InetAddress.getLoopbackAddress(), addresses.get(0));
+            assertTrue(addresses.get(1).getAddress().length != addresses.get(0).getAddress().length);
+            assertTrue(addresses.get(1).isLoopbackAddress());
+        } finally {
+            restoreProperty(previous);
+        }
+    }
+
+    @Test
+    public void loopbackAddressesSkipIPv6WhenIPv4StackPreferred() throws Exception {
+        String previous = System.setProperty(PREFER_IPV4_STACK, "true");
+        try {
+            List<InetAddress> addresses = OtlpEndpointGate.loopbackAddresses();
+
+            assertEquals(1, addresses.size());
+            assertEquals(4, addresses.get(0).getAddress().length);
+        } finally {
+            restoreProperty(previous);
+        }
+    }
+
+    @Test
+    public void probeAddressesStopsOnFirstSuccess() throws Exception {
+        List<InetAddress> addresses = twoLoopbackLiterals();
+        List<InetAddress> tried = new ArrayList<>();
+
+        assertTrue(OtlpEndpointGate.probeAddresses(addresses, address -> {
+            tried.add(address);
+            return true;
+        }));
+
+        assertEquals(List.of(addresses.get(0)), tried);
+    }
+
+    @Test
+    public void probeAddressesFallsBackToSecondAddress() throws Exception {
+        List<InetAddress> addresses = twoLoopbackLiterals();
+        List<InetAddress> tried = new ArrayList<>();
+
+        assertTrue(OtlpEndpointGate.probeAddresses(addresses, address -> {
+            tried.add(address);
+            return address.equals(addresses.get(1));
+        }));
+
+        assertEquals(addresses, tried);
+    }
+
+    @Test
+    public void probeAddressesReturnsFalseWhenAllFail() throws Exception {
+        List<InetAddress> addresses = twoLoopbackLiterals();
+        List<InetAddress> tried = new ArrayList<>();
+
+        assertFalse(OtlpEndpointGate.probeAddresses(addresses, address -> {
+            tried.add(address);
+            return false;
+        }));
+
+        assertEquals(addresses, tried);
+    }
+
+    private static List<InetAddress> twoLoopbackLiterals() throws UnknownHostException {
+        return List.of(
+                InetAddress.getByAddress(new byte[]{127, 0, 0, 1}),
+                InetAddress.getByAddress(new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}));
+    }
+
+    private static void restoreProperty(String previous) {
+        if (previous == null) {
+            System.clearProperty(PREFER_IPV4_STACK);
+        } else {
+            System.setProperty(PREFER_IPV4_STACK, previous);
+        }
     }
 
     private void assertConnectivityFailureOpensGate(Throwable failure) {

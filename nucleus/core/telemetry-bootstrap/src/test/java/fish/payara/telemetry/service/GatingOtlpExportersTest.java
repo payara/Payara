@@ -39,6 +39,9 @@
  */
 package fish.payara.telemetry.service;
 
+import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporter;
+import io.opentelemetry.exporter.otlp.http.metrics.OtlpHttpMetricExporter;
+import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter;
 import io.opentelemetry.exporter.otlp.logs.OtlpGrpcLogRecordExporter;
 import io.opentelemetry.exporter.otlp.metrics.OtlpGrpcMetricExporter;
 import io.opentelemetry.exporter.otlp.trace.OtlpGrpcSpanExporter;
@@ -80,7 +83,6 @@ import static org.junit.Assert.assertTrue;
 public class GatingOtlpExportersTest {
 
     private static final String OTLP_ENDPOINT = "otel.exporter.otlp.endpoint";
-    private static final String OTLP_PROTOCOL = "otel.exporter.otlp.protocol";
 
     private List<Runnable> cleanups;
 
@@ -119,31 +121,17 @@ public class GatingOtlpExportersTest {
     }
 
     @Test
-    public void resolveDefaultPortUsesGrpcPortWhenUnset() {
-        assertEquals(4317, GatingOtlpExporters.resolveDefaultPort("traces", config()));
+    public void defaultPortIs4317ForGrpcExporters() {
+        assertEquals(4317, GatingOtlpExporters.defaultPort(otlpSpanExporter()));
+        assertEquals(4317, GatingOtlpExporters.defaultPort(otlpMetricExporter()));
+        assertEquals(4317, GatingOtlpExporters.defaultPort(otlpLogRecordExporter()));
     }
 
     @Test
-    public void resolveDefaultPortForGrpcProtocol() {
-        assertEquals(4317, GatingOtlpExporters.resolveDefaultPort("traces", config(OTLP_PROTOCOL, "grpc")));
-    }
-
-    @Test
-    public void resolveDefaultPortForHttpProtobufProtocol() {
-        assertEquals(4318, GatingOtlpExporters.resolveDefaultPort("traces", config(OTLP_PROTOCOL, "http/protobuf")));
-    }
-
-    @Test
-    public void resolveDefaultPortForHttpJsonProtocol() {
-        assertEquals(4318, GatingOtlpExporters.resolveDefaultPort("traces", config(OTLP_PROTOCOL, "http/json")));
-    }
-
-    @Test
-    public void resolveDefaultPortPerSignalProtocolOverridesCommon() {
-        ConfigProperties config = config(OTLP_PROTOCOL, "http/protobuf", "otel.exporter.otlp.metrics.protocol", "grpc");
-
-        assertEquals(4317, GatingOtlpExporters.resolveDefaultPort("metrics", config));
-        assertEquals(4318, GatingOtlpExporters.resolveDefaultPort("traces", config));
+    public void defaultPortIs4318ForHttpExporters() {
+        assertEquals(4318, GatingOtlpExporters.defaultPort(httpSpanExporter()));
+        assertEquals(4318, GatingOtlpExporters.defaultPort(httpMetricExporter()));
+        assertEquals(4318, GatingOtlpExporters.defaultPort(httpLogRecordExporter()));
     }
 
     @Test
@@ -207,19 +195,19 @@ public class GatingOtlpExportersTest {
     @Test
     public void mixedProtocolsUseSeparateGatesPerPort() {
         GatingOtlpExporters gating = new GatingOtlpExporters();
-        ConfigProperties config = config(OTLP_PROTOCOL, "grpc", "otel.exporter.otlp.metrics.protocol", "http/protobuf");
+        ConfigProperties config = config();
 
-        MetricExporter metric = gating.wrapMetricExporter(otlpMetricExporter(), config);
         SpanExporter span = gating.wrapSpanExporter(otlpSpanExporter(), config);
+        MetricExporter metric = gating.wrapMetricExporter(httpMetricExporter(), config);
 
         assertEquals(2, gating.getGates().size());
-        OtlpEndpointGate httpGate = gating.getGates().get(4318);
         OtlpEndpointGate grpcGate = gating.getGates().get(4317);
-        assertNotNull(httpGate);
+        OtlpEndpointGate httpGate = gating.getGates().get(4318);
         assertNotNull(grpcGate);
-        assertNotSame(httpGate, grpcGate);
-        assertSame(httpGate, ((GatingOtlpExporters.GatingMetricExporter) metric).gate());
+        assertNotNull(httpGate);
+        assertNotSame(grpcGate, httpGate);
         assertSame(grpcGate, ((GatingOtlpExporters.GatingSpanExporter) span).gate());
+        assertSame(httpGate, ((GatingOtlpExporters.GatingMetricExporter) metric).gate());
     }
 
     @Test
@@ -351,6 +339,24 @@ public class GatingOtlpExportersTest {
 
     private LogRecordExporter otlpLogRecordExporter() {
         OtlpGrpcLogRecordExporter exporter = OtlpGrpcLogRecordExporter.getDefault();
+        cleanups.add(exporter::shutdown);
+        return exporter;
+    }
+
+    private MetricExporter httpMetricExporter() {
+        OtlpHttpMetricExporter exporter = OtlpHttpMetricExporter.getDefault();
+        cleanups.add(exporter::shutdown);
+        return exporter;
+    }
+
+    private SpanExporter httpSpanExporter() {
+        OtlpHttpSpanExporter exporter = OtlpHttpSpanExporter.getDefault();
+        cleanups.add(exporter::shutdown);
+        return exporter;
+    }
+
+    private LogRecordExporter httpLogRecordExporter() {
+        OtlpHttpLogRecordExporter exporter = OtlpHttpLogRecordExporter.getDefault();
         cleanups.add(exporter::shutdown);
         return exporter;
     }

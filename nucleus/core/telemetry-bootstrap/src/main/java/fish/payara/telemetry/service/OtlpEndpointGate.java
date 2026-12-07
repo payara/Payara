@@ -52,7 +52,9 @@ import java.net.UnknownHostException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -70,7 +72,7 @@ final class OtlpEndpointGate {
     private static final Logger LOGGER = Logger.getLogger(OtlpEndpointGate.class.getName());
     private static final Duration INITIAL_BACKOFF = Duration.ofSeconds(30);
     private static final Duration MAX_BACKOFF = Duration.ofMinutes(5);
-    private static final Duration PROBE_TIMEOUT = Duration.ofMillis(200);
+    private static final Duration PROBE_CONNECT_TIMEOUT = Duration.ofMillis(100);
     private static final int MAX_CAUSE_DEPTH = 10;
 
     private int port;
@@ -173,13 +175,45 @@ final class OtlpEndpointGate {
         return false;
     }
 
+    static List<InetAddress> loopbackAddresses() {
+        InetAddress primary = InetAddress.getLoopbackAddress();
+        if (Boolean.getBoolean("java.net.preferIPv4Stack")) {
+            return List.of(primary);
+        }
+        InetAddress alternate = primary.getAddress().length == 4
+                ? literal(new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1})
+                : literal(new byte[]{127, 0, 0, 1});
+        return List.of(primary, alternate);
+    }
+
+    static boolean probeAddresses(List<InetAddress> addresses, Predicate<InetAddress> connector) {
+        for (InetAddress address : addresses) {
+            if (connector.test(address)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean probeLoopbackPort(int port) {
+        return probeAddresses(loopbackAddresses(), address -> tryConnect(address, port));
+    }
+
+    private static boolean tryConnect(InetAddress address, int port) {
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port),
-                    Math.toIntExact(PROBE_TIMEOUT.toMillis()));
+            socket.connect(new InetSocketAddress(address, port),
+                    Math.toIntExact(PROBE_CONNECT_TIMEOUT.toMillis()));
             return true;
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    private static InetAddress literal(byte[] address) {
+        try {
+            return InetAddress.getByAddress("localhost", address);
+        } catch (UnknownHostException e) {
+            throw new IllegalStateException(e);
         }
     }
 
