@@ -122,9 +122,12 @@ public class JavaEETransactionManagerSimplified
 
     protected Logger _logger = LogDomains.getLogger(JavaEETransactionManagerSimplified.class, LogDomains.JTA_LOGGER);
 
-    /** The attributes of the rollback event: two fixed sets, so emitting the event allocates nothing. */
-    private static final Attributes TIMED_OUT = Attributes.of(InstrumentationAttributes.TRANSACTION_TIMED_OUT, true);
-    private static final Attributes NOT_TIMED_OUT = Attributes.of(InstrumentationAttributes.TRANSACTION_TIMED_OUT, false);
+    /**
+     * Telemetry is optional: the transaction manager also runs where there is no OpenTelemetry API (unit tests of other
+     * modules, the application client container), and it must work there. All OpenTelemetry types are used only by
+     * {@link RollbackEvent}, which is loaded only when this is true.
+     */
+    private static final boolean TELEMETRY_AVAILABLE = isTelemetryAvailable();
 
     @Inject private ServiceLocator habitat;
 
@@ -1731,13 +1734,38 @@ public class JavaEETransactionManagerSimplified
      *                   The call is needed because a completed XA transaction usually reports NO_TRANSACTION.
      */
     void recordRollback(JavaEETransaction tx, boolean rolledBack) {
-        Span span = Span.current();
-        if (tx == null || !span.isRecording()) {
+        if (tx == null || !TELEMETRY_AVAILABLE || !RollbackEvent.isRecording()) {
             return;
         }
         if (rolledBack || isRolledBack(tx)) {
-            span.addEvent(InstrumentationAttributes.TRANSACTION_ROLLBACK_EVENT,
-                    tx.isTimedOut() ? TIMED_OUT : NOT_TIMED_OUT);
+            RollbackEvent.add(tx.isTimedOut());
+        }
+    }
+
+    private static boolean isTelemetryAvailable() {
+        try {
+            ClassLoader loader = JavaEETransactionManagerSimplified.class.getClassLoader();
+            Class.forName("io.opentelemetry.api.trace.Span", false, loader);
+            Class.forName("fish.payara.opentracing.InstrumentationAttributes", false, loader);
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /** The only user of the OpenTelemetry types: loaded when a transaction ends, and only if they are available. */
+    private static final class RollbackEvent {
+        /** The attributes of the rollback event: two fixed sets, so emitting the event allocates nothing. */
+        private static final Attributes TIMED_OUT = Attributes.of(InstrumentationAttributes.TRANSACTION_TIMED_OUT, true);
+        private static final Attributes NOT_TIMED_OUT = Attributes.of(InstrumentationAttributes.TRANSACTION_TIMED_OUT, false);
+
+        static boolean isRecording() {
+            return Span.current().isRecording();
+        }
+
+        static void add(boolean timedOut) {
+            Span.current().addEvent(InstrumentationAttributes.TRANSACTION_ROLLBACK_EVENT,
+                    timedOut ? TIMED_OUT : NOT_TIMED_OUT);
         }
     }
 
