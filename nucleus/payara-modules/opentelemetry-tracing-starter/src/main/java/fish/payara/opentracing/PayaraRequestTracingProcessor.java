@@ -136,9 +136,8 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
     }
 
     /** Whether the trace open on this thread is the one this root started. */
-    private boolean ownsOpenTrace(RootState root) {
-        return requestTracingService.isTraceInProgress()
-                && root.span.getId().equals(requestTracingService.getStartingTraceID());
+    private boolean ownsOpenTrace(RootState root, boolean traceOpen) {
+        return traceOpen && root.span.getId().equals(requestTracingService.getStartingTraceID());
     }
 
     // Linear scan over in-flight roots per sampled span start; index by trace id if that ever shows up in profiles.
@@ -185,7 +184,7 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
             // Declined at start; deciding again here would sample the same request twice.
             return;
         }
-        if (ownsOpenTrace(root)) {
+        if (ownsOpenTrace(root, traceOpen)) {
             var data = span.toSpanData();
             requestTracingService.traceSpan(fill(data, root.span), endMillis(data));
             return;
@@ -193,7 +192,9 @@ class PayaraRequestTracingProcessor implements SpanProcessor {
         if (traceOpen) {
             // Another request's trace is open on this thread (e.g. async completion inside it); the thread-bound store
             // cannot hold two traces, and reporting this root would replace that one.
-            LOG.log(Level.FINE, "Dropping root span {0}: another trace is open on this thread", span.getName());
+            if (LOG.isLoggable(Level.FINE)) { // the name is read under the span's lock
+                LOG.log(Level.FINE, "Dropping root span {0}: another trace is open on this thread", span.getName());
+            }
             return;
         }
         var data = span.toSpanData();
