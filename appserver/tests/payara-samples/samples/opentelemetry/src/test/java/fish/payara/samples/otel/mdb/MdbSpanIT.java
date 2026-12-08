@@ -47,7 +47,6 @@ import jakarta.annotation.Resource;
 import jakarta.jms.ConnectionFactory;
 import jakarta.jms.JMSContext;
 import jakarta.jms.Queue;
-import jakarta.jms.JMSException;
 import org.jboss.arquillian.container.test.api.Deployment;
 import org.jboss.arquillian.junit.Arquillian;
 import org.jboss.shrinkwrap.api.spec.WebArchive;
@@ -92,9 +91,12 @@ public class MdbSpanIT extends AbstractSpanNameTest {
     @Resource(lookup = "java:app/jms/otelMdbRollbackOnlyQueue")
     Queue rollbackOnlyQueue;
 
+    @Resource(lookup = "java:app/jms/otelMdbThrowingQueue")
+    Queue throwingQueue;
+
     @Deployment
     public static WebArchive deployment() {
-        return configSource(base(), MdbConfig.class).addClasses(OtelMdb.class, RollbackMdb.class, RollbackOnlyMdb.class);
+        return configSource(base(), MdbConfig.class).addClasses(OtelMdb.class, RollbackMdb.class, RollbackOnlyMdb.class, ThrowingMdb.class);
     }
 
     @Before
@@ -208,5 +210,24 @@ public class MdbSpanIT extends AbstractSpanNameTest {
         assertThat(deliveries).describedAs("deliveries of the message").isNotEmpty();
         assertThat(deliveries).filteredOn(SpanData::getKind, SpanKind.CONSUMER).hasSameSizeAs(deliveries);
         assertThat(deliveries).filteredOn(MdbSpanIT::hasRollbackEvent).hasSize(1);
+    }
+
+    @Test
+    public void aSystemExceptionOfTheBeanIsRecordedAsTheExceptionItThrew() throws Exception {
+        String correlationId = send(throwingQueue, null);
+        List<SpanData> spans = await(s -> correlationId.equals(s.getAttributes().get(CONVERSATION))
+                && s.getStatus().getStatusCode() == io.opentelemetry.api.trace.StatusCode.ERROR);
+
+        SpanData failed = spans.stream()
+                .filter(s -> correlationId.equals(s.getAttributes().get(CONVERSATION)))
+                .filter(s -> s.getStatus().getStatusCode() == io.opentelemetry.api.trace.StatusCode.ERROR)
+                .findFirst().orElseThrow(() -> new AssertionError("no failed delivery in " + spans));
+        // the exception of the bean, not the EJBException the container wraps it in for the resource adapter
+        assertThat(failed.getEvents()).anySatisfy(e -> {
+            assertThat(e.getName()).isEqualTo("exception");
+            assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.type")))
+                    .isEqualTo(IllegalStateException.class.getName());
+            assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.message"))).isEqualTo("mdb boom");
+        });
     }
 }

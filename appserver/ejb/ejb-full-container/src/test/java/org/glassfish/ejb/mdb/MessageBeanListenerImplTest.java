@@ -184,8 +184,68 @@ public class MessageBeanListenerImplTest {
         } catch (IllegalStateException expected) {
         }
 
-        assertTrue(exporter.getFinishedSpanItems().get(0).hasEnded());
+        SpanData span = exporter.getFinishedSpanItems().get(0);
+        assertTrue(span.hasEnded());
         assertFalse(Span.current().getSpanContext().isValid());
+        assertEquals("a failure of the commit is recorded on the span", StatusCode.ERROR,
+                span.getStatus().getStatusCode());
+        assertEquals(IllegalStateException.class.getName(), exceptionType(span));
+    }
+
+    private static String exceptionType(SpanData span) {
+        return span.getEvents().get(0).getAttributes()
+                .get(io.opentelemetry.api.common.AttributeKey.stringKey("exception.type"));
+    }
+
+    @Test
+    public void aSpanLeftOpenByOneListenerIsEndedByTheNextDeliveryOfAnother() throws Throwable {
+        Object[] params = {mock(Message.class)};
+
+        new MessageBeanListenerImpl(container, null).deliverMessage(params);
+        MessageBeanListenerImpl other = new MessageBeanListenerImpl(container, null);
+        other.deliverMessage(params);
+        assertEquals("the first span is ended, the second is open", 1, exporter.getFinishedSpanItems().size());
+        other.afterMessageDelivery();
+
+        assertEquals(2, exporter.getFinishedSpanItems().size());
+        assertFalse(Span.current().getSpanContext().isValid());
+    }
+
+    @Test
+    public void aSystemExceptionOfTheBeanIsRecordedAsTheExceptionTheBeanThrew() throws Throwable {
+        Object[] params = {mock(Message.class)};
+        IllegalStateException thrownByTheBean = new IllegalStateException("the bean failed");
+        MessageBeanContainer.BeanSystemException wrapper =
+                new MessageBeanContainer.BeanSystemException("message-driven bean method onMessage system exception");
+        wrapper.initCause(thrownByTheBean);
+        when(container.deliverMessage(params)).thenThrow(wrapper);
+        MessageBeanListenerImpl listener = new MessageBeanListenerImpl(container, null);
+
+        try {
+            listener.deliverMessage(params);
+            fail("the failure must propagate");
+        } catch (MessageBeanContainer.BeanSystemException e) {
+            assertSame("the resource adapter still gets the wrapper", wrapper, e);
+        } finally {
+            listener.afterMessageDelivery();
+        }
+
+        assertEquals(IllegalStateException.class.getName(), exceptionType(exporter.getFinishedSpanItems().get(0)));
+    }
+
+    @Test
+    public void onlyTheContainersOwnWrapperIsUnwrapped() {
+        Exception cause = new Exception("cause");
+        MessageBeanContainer.BeanSystemException wrapper = new MessageBeanContainer.BeanSystemException("w");
+        wrapper.initCause(cause);
+        jakarta.ejb.EJBException thrownByTheUser = new jakarta.ejb.EJBException("the bean's own", cause);
+
+        assertSame(cause, MessageBeanContainer.beanFailure(wrapper));
+        assertSame("an EJBException the bean threw is what it is", thrownByTheUser,
+                MessageBeanContainer.beanFailure(thrownByTheUser));
+        assertSame(cause, MessageBeanContainer.beanFailure(cause));
+        assertSame("a wrapper without a cause stays", new MessageBeanContainer.BeanSystemException("x").getClass(),
+                MessageBeanContainer.beanFailure(new MessageBeanContainer.BeanSystemException("x")).getClass());
     }
 
     @Test

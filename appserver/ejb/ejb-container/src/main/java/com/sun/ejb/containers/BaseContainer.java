@@ -4158,7 +4158,7 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
      * after the transaction rolled back. Exceptions thrown by the user as EJBException, and commit or rollback
      * failures, are recorded as they are.
      */
-    private static Throwable telemetryFailure(EjbInvocation inv) {
+    protected static Throwable telemetryFailure(EjbInvocation inv) {
         Throwable failure = inv.exception;
         if (failure instanceof EJBException && inv.exceptionFromBeanMethod != null
                 && failure.getCause() == inv.exceptionFromBeanMethod) {

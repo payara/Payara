@@ -68,8 +68,9 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
      * The span of the delivery in progress on this thread. beforeMessageDelivery, deliverMessage and
      * afterMessageDelivery run on one thread, one after the other; the container commits or rolls back the
      * transaction of the delivery in afterMessageDelivery, so the span stays open until that call is done.
+     * Static, so that the next delivery on the thread ends a span that was left open, whichever listener it is for.
      */
-    private final ThreadLocal<MdbTelemetry.Open> delivery = new ThreadLocal<>();
+    private static final ThreadLocal<MdbTelemetry.Open> DELIVERY = new ThreadLocal<>();
 
     MessageBeanListenerImpl(MessageBeanContainer container, 
                             ResourceHandle handle) {
@@ -116,13 +117,13 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
                     span = MdbTelemetry.open(telemetry.tracer(),
                             telemetry.sdk().getPropagators().getTextMapPropagator(), (jakarta.jms.Message) params[0],
                             container_.getEjbDescriptor().getEjbClassName());
-                    delivery.set(span);
+                    DELIVERY.set(span);
                 }
             }
             return container_.deliverMessage(params);
         } catch (Throwable t) {
             if (span != null) {
-                span.recordFailure(t);
+                span.recordFailure(MessageBeanContainer.beanFailure(t));
             }
             throw t;
         } finally {
@@ -136,6 +137,12 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
     public void afterMessageDelivery() {
         try {
             container_.afterMessageDelivery(resourceHandle_);
+        } catch (RuntimeException | Error t) {
+            MdbTelemetry.Open span = DELIVERY.get();
+            if (span != null) {
+                span.recordFailure(t);
+            }
+            throw t;
         } finally {
             container_.onLeavingContainer();    //Notify Callflow Agent
             endDeliverySpan();
@@ -143,9 +150,9 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
     }
 
     private void endDeliverySpan() {
-        MdbTelemetry.Open span = delivery.get();
+        MdbTelemetry.Open span = DELIVERY.get();
         if (span != null) {
-            delivery.remove();
+            DELIVERY.remove();
             span.end();
         }
     }

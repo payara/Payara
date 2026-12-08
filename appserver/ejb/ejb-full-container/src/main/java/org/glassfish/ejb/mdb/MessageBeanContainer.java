@@ -1255,9 +1255,11 @@ public final class MessageBeanContainer extends BaseContainer implements Message
                 // set cause on invocation , rather than the propagated
                 // EJBException
                 invocation.exception = cause;
+                // what the bean threw, for telemetry: postInvokeTx may replace invocation.exception
+                invocation.exceptionFromBeanMethod = cause;
 
                 if (isSystemUncheckedException(cause)) {
-                    EJBException ejbEx = new EJBException(
+                    EJBException ejbEx = new BeanSystemException(
                             "message-driven bean method " + invocation.method
                                     + " system exception");
                     ejbEx.initCause(cause);
@@ -1349,7 +1351,8 @@ public final class MessageBeanContainer extends BaseContainer implements Message
                 _logger.log(Level.SEVERE, ce.getClass().getName(), ce);
             } finally {
                 // after postInvokeTx, so commit and rollback happen inside the span
-                endTelemetrySpan(invocation, invocation.exception != null ? invocation.exception : postFailure);
+                Throwable failure = telemetryFailure(invocation);
+                endTelemetrySpan(invocation, failure != null ? failure : postFailure);
                 releaseContext(invocation);
             }
 
@@ -1385,5 +1388,17 @@ public final class MessageBeanContainer extends BaseContainer implements Message
     }
 
     public enum MessageDeliveryType { Message, Timer }
+
+    /** The EJBException that wraps a system exception of the bean when it is propagated to the resource adapter. */
+    static final class BeanSystemException extends EJBException {
+        BeanSystemException(String message) {
+            super(message);
+        }
+    }
+
+    /** The exception the bean threw: the container's own wrapper is not what telemetry should record. */
+    static Throwable beanFailure(Throwable thrown) {
+        return thrown instanceof BeanSystemException && thrown.getCause() != null ? thrown.getCause() : thrown;
+    }
 
 }
