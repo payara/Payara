@@ -152,7 +152,8 @@ public class EJBTimerSchedule extends TimerSchedule {
         return s.toString();
     }
 
-    private volatile String expressionText;
+    // a cache for telemetry: not part of the schedule that is serialized (the Hazelcast timer store does)
+    private transient volatile String expressionText;
 
     /** The calendar expression as text, for telemetry. Built once: the schedule does not change. */
     String expressionText() {

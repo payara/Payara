@@ -3978,6 +3978,7 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
             // exception will be destroyed, as per the EJB spec.
             redeliver = true;
             inv.exception = ite.getCause();
+            inv.exceptionFromBeanMethod = inv.exception;
             _logger.log(Level.FINE, "ejbTimeout threw Runtime exception",
                     inv.exception);
         } catch (Throwable c) {

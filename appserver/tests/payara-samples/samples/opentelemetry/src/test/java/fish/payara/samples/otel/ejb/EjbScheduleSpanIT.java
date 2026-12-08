@@ -74,9 +74,12 @@ public class EjbScheduleSpanIT extends AbstractSpanNameTest {
     @Inject
     RedeliveredBean redelivered;
 
+    @Inject
+    ThrowingTimerBean throwing;
+
     @Deployment
     public static WebArchive deployment() {
-        return configSource(base(), ScheduleConfig.class).addClasses(ScheduledBean.class, RedeliveredBean.class);
+        return configSource(base(), ScheduleConfig.class).addClasses(ScheduledBean.class, RedeliveredBean.class, ThrowingTimerBean.class);
     }
 
     @Test
@@ -109,5 +112,26 @@ public class EjbScheduleSpanIT extends AbstractSpanNameTest {
         // rolled back without an exception: the status comes from the redelivery alone
         assertThat(first.getEvents()).noneSatisfy(e -> assertThat(e.getName()).isEqualTo("exception"));
         assertThat(spans.stream().filter(s -> s.getStatus().getStatusCode() != StatusCode.ERROR)).isNotEmpty();
+    }
+
+    @Test
+    public void failingTimeoutRecordsTheExceptionTheBeanThrew() throws Exception {
+        exporter.reset();
+        throwing.schedule();
+        assertThat(throwing.awaitRedelivered()).isTrue();
+        List<SpanData> spans = new ArrayList<>();
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (spans.size() < 2 && System.currentTimeMillis() < deadline) {
+            exporter.getSpans().stream().filter(s -> s.getName().equals("ThrowingTimerBean.timeout")).forEach(spans::add);
+        }
+        SpanData failed = spans.stream().filter(s -> s.getStatus().getStatusCode() == StatusCode.ERROR)
+                .findFirst().orElseThrow(() -> new AssertionError("no ERROR span in " + spans));
+        // the exception of the bean, not the EJBException the container wraps it in
+        assertThat(failed.getEvents()).anySatisfy(e -> {
+            assertThat(e.getName()).isEqualTo("exception");
+            assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.type")))
+                    .isEqualTo(IllegalStateException.class.getName());
+            assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.message"))).isEqualTo("timer boom");
+        });
     }
 }
