@@ -33,7 +33,7 @@
  *  Version 2] license."  If you don't indicate a single choice of license, a
  *  recipient has the option to distribute your version of this file under
  *  either the CDDL, the GPL Version 2 or to extend the choice of license to
- *  its licensees are provided above.  However, if you add GPL Version 2 code
+ *  its licensees as provided above.  However, if you add GPL Version 2 code
  *  and therefore, elected the GPL Version 2 license, then the option applies
  *  only if the new code is made subject to such option by the copyright
  *  holder.
@@ -55,6 +55,9 @@ import io.opentelemetry.sdk.trace.data.EventData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import com.sun.enterprise.transaction.api.JavaEETransaction;
+import com.sun.enterprise.transaction.spi.TransactionInternal;
+import jakarta.transaction.HeuristicMixedException;
+import jakarta.transaction.HeuristicRollbackException;
 import jakarta.transaction.RollbackException;
 import jakarta.transaction.Status;
 import jakarta.transaction.SystemException;
@@ -208,7 +211,8 @@ public class TransactionRollbackEventTest {
     @Test
     public void committedAndUnknownStatusesAreNotRollbacks() throws Exception {
         for (int status : new int[]{Status.STATUS_COMMITTED, Status.STATUS_COMMITTING, Status.STATUS_NO_TRANSACTION,
-                Status.STATUS_UNKNOWN, Status.STATUS_ACTIVE, Status.STATUS_PREPARED}) {
+                Status.STATUS_UNKNOWN, Status.STATUS_ACTIVE, Status.STATUS_PREPARED, Status.STATUS_PREPARING,
+                Status.STATUS_MARKED_ROLLBACK}) {
             tearDown(); // a fresh provider, span and scope per status
             setUp();
             assertTrue("status " + status, eventsFor(status, false).isEmpty());
@@ -241,5 +245,95 @@ public class TransactionRollbackEventTest {
 
         verify(tx, never()).getStatus();
         assertTrue(events().isEmpty());
+    }
+
+    // ---- global (XA) transactions: a finished one reports NO_TRANSACTION, so the outcome of the call decides ----
+
+    @FunctionalInterface
+    private interface DistributedCommit {
+        void run() throws RollbackException, HeuristicMixedException, HeuristicRollbackException, SystemException;
+    }
+
+    /** Makes the current transaction a global one that ends the way the arguments say. */
+    private void globalTransaction(DistributedCommit commit) throws Exception {
+        TransactionInternal jtsTx = mock(TransactionInternal.class);
+        when(jtsTx.getStatus()).thenReturn(Status.STATUS_NO_TRANSACTION);
+        JavaEETransactionManagerSimplifiedDelegate delegate = new JavaEETransactionManagerSimplifiedDelegate() {
+            @Override
+            public int getOrder() {
+                return Integer.MAX_VALUE; // the manager only takes a delegate of a higher order than the one it has
+            }
+
+            @Override
+            public void commitDistributedTransaction() throws RollbackException, HeuristicMixedException,
+                    HeuristicRollbackException, SystemException {
+                commit.run();
+            }
+
+            @Override
+            public void rollbackDistributedTransaction() {
+            }
+        };
+        tm.setDelegate(delegate);
+        delegate.setTransactionManager(tm);
+        ((JavaEETransactionManagerSimplified) tm).setCurrentTransaction(new JavaEETransactionImpl(jtsTx, tm));
+    }
+
+    @Test
+    public void globalCommitThatFailsWithRollbackExceptionAddsOneEvent() throws Exception {
+        globalTransaction(() -> {
+            throw new RollbackException("rolled back");
+        });
+        assertThrows(RollbackException.class, () -> tm.commit());
+
+        assertEquals(1, events().size());
+    }
+
+    @Test
+    public void globalCommitThatFailsWithHeuristicRollbackExceptionAddsOneEvent() throws Exception {
+        globalTransaction(() -> {
+            throw new HeuristicRollbackException("heuristically rolled back");
+        });
+        assertThrows(HeuristicRollbackException.class, () -> tm.commit());
+
+        assertEquals(1, events().size());
+    }
+
+    @Test
+    public void globalCommitThatFailsWithHeuristicMixedExceptionAddsNoEvent() throws Exception {
+        // partly committed: not a rollback (the monitoring code also counts it as a commit)
+        globalTransaction(() -> {
+            throw new HeuristicMixedException("mixed");
+        });
+        assertThrows(HeuristicMixedException.class, () -> tm.commit());
+
+        assertTrue(events().isEmpty());
+    }
+
+    @Test
+    public void globalCommitThatSucceedsAddsNoEvent() throws Exception {
+        globalTransaction(() -> {
+        });
+        tm.commit();
+
+        assertTrue(events().isEmpty());
+    }
+
+    @Test
+    public void globalRollbackAddsOneEvent() throws Exception {
+        globalTransaction(() -> {
+        });
+        tm.rollback();
+
+        assertEquals(1, events().size());
+    }
+
+    @Test
+    public void theTransactionIsClearedFromTheThreadAfterAGlobalRollback() throws Exception {
+        globalTransaction(() -> {
+        });
+        tm.rollback();
+
+        assertEquals(Status.STATUS_NO_TRANSACTION, tm.getStatus());
     }
 }

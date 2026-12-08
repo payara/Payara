@@ -962,16 +962,18 @@ public class JavaEETransactionManagerSimplified
 
             committed = true;
         } catch (RollbackException | HeuristicRollbackException e) {
+            // HeuristicMixedException is not here on purpose: that transaction was partly committed, not rolled back
             rolledBack = true;
             throw e;
         } finally {
-            if (!committed) {
-                recordRollback(tx, rolledBack);
-            }
             setCurrentTransaction(null); // clear current thread's tx
             delegates.set(null);
             if(acquiredlock){
                 getDelegate().getReadLock().unlock(); // XXX releaseReadLock();
+            }
+            // last, so that the cleanup above is done whatever the telemetry does
+            if (!committed) {
+                recordRollback(tx, rolledBack);
             }
         }
         // END IASRI 4662745
@@ -1004,12 +1006,13 @@ public class JavaEETransactionManagerSimplified
 
             rolledBack = true;
         } finally {
-            recordRollback(tx, rolledBack);
             setCurrentTransaction(null); // clear current thread's tx
             delegates.set(null);
             if(acquiredlock){
                 getDelegate().getReadLock().unlock(); // XXX releaseReadLock();
             }
+            // last, so that the cleanup above is done whatever the telemetry does
+            recordRollback(tx, rolledBack);
         }
     }
 
@@ -1734,19 +1737,19 @@ public class JavaEETransactionManagerSimplified
      *                   The call is needed because a completed XA transaction usually reports NO_TRANSACTION.
      */
     void recordRollback(JavaEETransaction tx, boolean rolledBack) {
-        if (tx == null || !TELEMETRY_AVAILABLE || !RollbackEvent.isRecording()) {
-            return;
-        }
-        if (rolledBack || isRolledBack(tx)) {
-            RollbackEvent.add(tx.isTimedOut());
+        if (tx != null && TELEMETRY_AVAILABLE) {
+            RollbackEvent.record(tx, rolledBack, _logger);
         }
     }
 
     private static boolean isTelemetryAvailable() {
         try {
             ClassLoader loader = JavaEETransactionManagerSimplified.class.getClassLoader();
-            Class.forName("io.opentelemetry.api.trace.Span", false, loader);
-            Class.forName("fish.payara.opentracing.InstrumentationAttributes", false, loader);
+            // initialized, not just found: a missing dependency of their static initializers shows here, as a
+            // LinkageError, and not in the middle of a commit
+            Class.forName("io.opentelemetry.api.trace.Span", true, loader);
+            Class.forName("io.opentelemetry.api.common.Attributes", true, loader);
+            Class.forName("fish.payara.opentracing.InstrumentationAttributes", true, loader);
             return true;
         } catch (ClassNotFoundException | LinkageError e) {
             return false;
@@ -1759,25 +1762,32 @@ public class JavaEETransactionManagerSimplified
         private static final Attributes TIMED_OUT = Attributes.of(InstrumentationAttributes.TRANSACTION_TIMED_OUT, true);
         private static final Attributes NOT_TIMED_OUT = Attributes.of(InstrumentationAttributes.TRANSACTION_TIMED_OUT, false);
 
-        static boolean isRecording() {
-            return Span.current().isRecording();
+        /**
+         * Adds the event to the current span if it is recording and the transaction ended rolled back. The
+         * outcome of the call comes first; the final status, mapped to rolled back or not (the raw status is never
+         * exported), is the fallback.
+         * <p>
+         * Known limit: the timed out flag is the one of {@link JavaEETransactionImpl#isTimedOut()}, set by the local
+         * timeout. When a transaction became a global one, the local timeout is cancelled and the JTS timeout manager
+         * takes over without setting it, so such a timeout is reported with {@code timed_out=false}.
+         */
+        static void record(JavaEETransaction tx, boolean rolledBack, Logger logger) {
+            Span span = Span.current();
+            if (span.isRecording() && (rolledBack || isRolledBack(tx, logger))) {
+                span.addEvent(InstrumentationAttributes.TRANSACTION_ROLLBACK_EVENT,
+                        tx.isTimedOut() ? TIMED_OUT : NOT_TIMED_OUT);
+            }
         }
 
-        static void add(boolean timedOut) {
-            Span.current().addEvent(InstrumentationAttributes.TRANSACTION_ROLLBACK_EVENT,
-                    timedOut ? TIMED_OUT : NOT_TIMED_OUT);
-        }
-    }
-
-    /** The final status of the transaction mapped to rolled back or not: the raw status is never exported. */
-    private boolean isRolledBack(JavaEETransaction tx) {
-        try {
-            int status = tx.getStatus();
-            return status == Status.STATUS_ROLLEDBACK || status == Status.STATUS_ROLLING_BACK;
-        } catch (SystemException e) {
-            // an unreadable status says nothing about the outcome, and a telemetry lookup must not change it
-            _logger.log(Level.FINE, "The transaction status could not be read for telemetry", e);
-            return false;
+        private static boolean isRolledBack(JavaEETransaction tx, Logger logger) {
+            try {
+                int status = tx.getStatus();
+                return status == Status.STATUS_ROLLEDBACK || status == Status.STATUS_ROLLING_BACK;
+            } catch (SystemException e) {
+                // an unreadable status says nothing about the outcome, and a telemetry lookup must not change it
+                logger.log(Level.FINE, "The transaction status could not be read for telemetry", e);
+                return false;
+            }
         }
     }
 
