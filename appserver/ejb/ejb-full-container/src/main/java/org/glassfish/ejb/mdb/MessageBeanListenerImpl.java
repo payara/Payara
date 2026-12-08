@@ -37,22 +37,16 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  *
- * Portions Copyright [2017-2021] Payara Foundation and/or affiliates
+ * Portions Copyright 2017-2026 Payara Foundation and/or its affiliates
  */
 
 package org.glassfish.ejb.mdb;
 
 import com.sun.appserv.connectors.internal.api.ResourceHandle;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
-import fish.payara.notification.requesttracing.RequestTraceSpan;
 import fish.payara.nucleus.healthcheck.stuck.StuckThreadsStore;
-import fish.payara.notification.requesttracing.EventType;
+import fish.payara.opentracing.OpenTelemetryService;
+import fish.payara.opentracing.TelemetryContext;
 import java.lang.reflect.Method;
-import java.util.UUID;
-import jakarta.jms.Destination;
-import jakarta.jms.JMSException;
-import jakarta.jms.Queue;
-import jakarta.jms.Topic;
 import org.glassfish.ejb.api.MessageBeanListener;
 import org.glassfish.ejb.mdb.MessageBeanContainer.MessageDeliveryType;
 import org.glassfish.internal.api.Globals;
@@ -67,8 +61,15 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
 
     private final MessageBeanContainer container_;
     private ResourceHandle resourceHandle_;
-    private final RequestTracingService requestTracing;
+    private final OpenTelemetryService openTelemetryService;
     private final StuckThreadsStore stuckThreadsStore;
+
+    /**
+     * The span of the delivery in progress on this thread. beforeMessageDelivery, deliverMessage and
+     * afterMessageDelivery run on one thread, one after the other; the container commits or rolls back the
+     * transaction of the delivery in afterMessageDelivery, so the span stays open until that call is done.
+     */
+    private final ThreadLocal<MdbTelemetry.Open> delivery = new ThreadLocal<>();
 
     MessageBeanListenerImpl(MessageBeanContainer container, 
                             ResourceHandle handle) {
@@ -77,8 +78,7 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
         // can be null
         resourceHandle_ = handle;
         
-        // get the request tracing service
-        requestTracing = Globals.getDefaultHabitat().getService(RequestTracingService.class);
+        openTelemetryService = Globals.getDefaultHabitat().getService(OpenTelemetryService.class);
         stuckThreadsStore = Globals.getDefaultHabitat().getService(StuckThreadsStore.class);
     }
 
@@ -103,36 +103,29 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
         if (stuckThreadsStore != null){
             stuckThreadsStore.registerThread(Thread.currentThread().getId());
         }
-        
-        RequestTraceSpan span = null;
-        if (requestTracing!= null && requestTracing.isRequestTracingEnabled()) {            
-            span = new RequestTraceSpan(EventType.TRACE_START, "deliverMdb");
-            span.addSpanTag("MDB Class", container_.getEjbDescriptor().getEjbClassName());
-            span.addSpanTag("Message Count", Long.toString(container_.getMessageCount()));
-            span.addSpanTag("JNDI", container_.getEjbDescriptor().getJndiName());
-            try {
-                jakarta.jms.Message msg = (jakarta.jms.Message) params[0];
-                 span.addSpanTag("JMS Type",msg.getJMSType());               
-                 span.addSpanTag("JMS CorrelationID",msg.getJMSCorrelationID());               
-                 span.addSpanTag("JMS MessageID",msg.getJMSMessageID());               
-                 span.addSpanTag("JMS Destination",getDestinationName(msg.getJMSDestination()));
-                 span.addSpanTag("JMS ReplyTo", getDestinationName(msg.getJMSReplyTo()));
-                 // check RT conversation ID
-                 UUID conversationID = (UUID) msg.getObjectProperty("#BAF-CID");
-                 if (conversationID !=  null) {
-                     // reset the conversation ID to match the received ID to 
-                     // propagate the conversation across the message send
-                     requestTracing.setTraceId(conversationID);
-                 }
-            } catch (ClassCastException cce){}
-            requestTracing.startTrace(span);
-        }
+        MdbTelemetry.Open span = null;
         try {
-            return container_.deliverMessage(params);
-        }finally {
-            if (requestTracing != null && requestTracing.isRequestTracingEnabled()) {
-                requestTracing.endTrace();
+            // A span whose afterMessageDelivery never came must not stay current for this message.
+            endDeliverySpan();
+            // beforeMessageDelivery pushed the application's invocation, so its OpenTelemetry SDK is the current one.
+            // The listener type is arbitrary: anything that is not a JMS message is delivered without a span.
+            if (openTelemetryService != null && params != null && params.length > 0
+                    && params[0] instanceof jakarta.jms.Message) {
+                TelemetryContext telemetry = openTelemetryService.getCurrentContext();
+                if (telemetry != null) {
+                    span = MdbTelemetry.open(telemetry.tracer(),
+                            telemetry.sdk().getPropagators().getTextMapPropagator(), (jakarta.jms.Message) params[0],
+                            container_.getEjbDescriptor().getEjbClassName());
+                    delivery.set(span);
+                }
             }
+            return container_.deliverMessage(params);
+        } catch (Throwable t) {
+            if (span != null) {
+                span.recordFailure(t);
+            }
+            throw t;
+        } finally {
             if (stuckThreadsStore != null){
                 stuckThreadsStore.deregisterThread(Thread.currentThread().getId());
             }
@@ -145,19 +138,16 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
             container_.afterMessageDelivery(resourceHandle_);
         } finally {
             container_.onLeavingContainer();    //Notify Callflow Agent
+            endDeliverySpan();
         }
     }
 
-    private String getDestinationName(Destination jmsDestination) {
-        String result = null;
-        try {
-        if (jmsDestination instanceof Queue) {
-            result = ((Queue) jmsDestination).getQueueName();
-        } else if (jmsDestination instanceof Topic) {
-            result = ((Topic) jmsDestination).getTopicName();
+    private void endDeliverySpan() {
+        MdbTelemetry.Open span = delivery.get();
+        if (span != null) {
+            delivery.remove();
+            span.end();
         }
-        }catch (JMSException jmse){}
-        return result;
     }
 
 }
