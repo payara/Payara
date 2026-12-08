@@ -54,6 +54,32 @@ public final class InstrumentationAttributes {
     /** Fully qualified {@code Class.method} of the code that runs inside the span. */
     public static final AttributeKey<String> CODE_FUNCTION_NAME = CodeAttributes.CODE_FUNCTION_NAME;
 
+    // Messaging attributes: semantic conventions 1.45.0 (in development). The incubating artifact is not a declared
+    // dependency, so the keys are defined here.
+
+    /** The messaging system: {@code jms}. */
+    public static final AttributeKey<String> MESSAGING_SYSTEM = AttributeKey.stringKey("messaging.system");
+
+    /** The kind of operation, for example {@code process} for a delivery to a consumer. */
+    public static final AttributeKey<String> MESSAGING_OPERATION_TYPE = AttributeKey.stringKey("messaging.operation.type");
+
+    /** The system-specific name of the operation. */
+    public static final AttributeKey<String> MESSAGING_OPERATION_NAME = AttributeKey.stringKey("messaging.operation.name");
+
+    /** The name of the queue or topic. Not set for temporary and anonymous destinations. */
+    public static final AttributeKey<String> MESSAGING_DESTINATION_NAME = AttributeKey.stringKey("messaging.destination.name");
+
+    /** True for a temporary queue or topic. */
+    public static final AttributeKey<Boolean> MESSAGING_DESTINATION_TEMPORARY =
+            AttributeKey.booleanKey("messaging.destination.temporary");
+
+    /** The id the provider gave the message. */
+    public static final AttributeKey<String> MESSAGING_MESSAGE_ID = AttributeKey.stringKey("messaging.message.id");
+
+    /** The correlation id of the message. */
+    public static final AttributeKey<String> MESSAGING_MESSAGE_CONVERSATION_ID =
+            AttributeKey.stringKey("messaging.message.conversation_id");
+
     /** Event on the current span when a transaction was rolled back (by the application, a timeout or a failed commit). */
     public static final String TRANSACTION_ROLLBACK_EVENT = "payara.transaction.rollback";
 

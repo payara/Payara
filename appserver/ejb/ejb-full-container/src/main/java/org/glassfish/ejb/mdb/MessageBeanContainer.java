@@ -491,7 +491,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             // afterMessageDelivery takes care of postInvoke and postInvokeTx
             // processing. If any portion of that work fails, mark
             // timer for redelivery.
-            boolean successfulAfterMessageDelivery = afterMessageDeliveryInternal(null);
+            boolean successfulAfterMessageDelivery = afterMessageDeliveryInternal(null).success();
             if (!redeliver && !successfulAfterMessageDelivery) {
                 redeliver = true;
             }
@@ -700,6 +700,8 @@ public final class MessageBeanContainer extends BaseContainer implements Message
         synchronized (this) {
             numMessageBeanListeners_--;
         }
+        // an endpoint that was released after a delivery that never got its afterDelivery
+        MessageBeanListenerImpl.endOpenDeliverySpan();
     }
 
     /**
@@ -1261,6 +1263,8 @@ public final class MessageBeanContainer extends BaseContainer implements Message
                 // set cause on invocation , rather than the propagated
                 // EJBException
                 invocation.exception = cause;
+                // what the bean threw, for telemetry: postInvokeTx may replace invocation.exception
+                invocation.exceptionFromBeanMethod = cause;
 
                 if (isSystemUncheckedException(cause)) {
                     EJBException ejbEx = new EJBException(
@@ -1313,12 +1317,28 @@ public final class MessageBeanContainer extends BaseContainer implements Message
         afterMessageDeliveryInternal(resourceHandle);
     }
 
-    private boolean afterMessageDeliveryInternal(ResourceHandle resourceHandle) {
+    /**
+     * Completes the delivery like {@link #afterMessageDelivery}: pops the invocation and commits or rolls back its
+     * transaction.
+     *
+     * @return what went wrong with the delivery (the exception of the bean, or of the commit or the post-invoke work),
+     *         or null. The container logs these and does not throw them, so telemetry has no other way to see them.
+     */
+    Throwable completeMessageDelivery(ResourceHandle resourceHandle) {
+        return afterMessageDeliveryInternal(resourceHandle).failure();
+    }
+
+    /** The outcome of the work after a delivery. */
+    private record AfterDelivery(boolean success, Throwable failure) {
+    }
+
+    private AfterDelivery afterMessageDeliveryInternal(ResourceHandle resourceHandle) {
         // return value. assume failure until proven otherwise.
         boolean success = false;
 
         EjbInvocation invocation = null;
         Throwable postFailure = null;
+        Throwable failure = null;
 
         invocation = (EjbInvocation) invocationManager.getCurrentInvocation();
         if (invocation == null) {
@@ -1355,7 +1375,11 @@ public final class MessageBeanContainer extends BaseContainer implements Message
                 _logger.log(Level.SEVERE, ce.getClass().getName(), ce);
             } finally {
                 // after postInvokeTx, so commit and rollback happen inside the span
-                endTelemetrySpan(invocation, invocation.exception != null ? invocation.exception : postFailure);
+                failure = telemetryFailure(invocation);
+                if (failure == null) {
+                    failure = postFailure;
+                }
+                endTelemetrySpan(invocation, failure);
                 releaseContext(invocation);
             }
 
@@ -1382,7 +1406,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             }
         }
 
-        return success;
+        return new AfterDelivery(success, failure);
     }
 
         // TODO : remove
