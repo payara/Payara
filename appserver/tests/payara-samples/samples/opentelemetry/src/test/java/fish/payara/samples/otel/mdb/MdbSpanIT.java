@@ -94,9 +94,13 @@ public class MdbSpanIT extends AbstractSpanNameTest {
     @Resource(lookup = "java:app/jms/otelMdbThrowingQueue")
     Queue throwingQueue;
 
+    @Resource(lookup = "java:app/jms/otelMdbCommitFailsQueue")
+    Queue commitFailsQueue;
+
     @Deployment
     public static WebArchive deployment() {
-        return configSource(base(), MdbConfig.class).addClasses(OtelMdb.class, RollbackMdb.class, RollbackOnlyMdb.class, ThrowingMdb.class);
+        return configSource(base(), MdbConfig.class).addClasses(OtelMdb.class, RollbackMdb.class, RollbackOnlyMdb.class, ThrowingMdb.class,
+                CommitFailsMdb.class);
     }
 
     @Before
@@ -131,6 +135,22 @@ public class MdbSpanIT extends AbstractSpanNameTest {
         return all;
     }
 
+    /**
+     * Waits until the message was delivered twice, the failed delivery and its redelivery. Returning after the first
+     * only would let the span of the redelivery arrive in the next test.
+     */
+    private List<SpanData> awaitTwoDeliveries(String correlationId) throws InterruptedException {
+        List<SpanData> all = new ArrayList<>();
+        for (int i = 0; i < 300; i++) {
+            all.addAll(exporter.getSpans());
+            if (all.stream().filter(s -> correlationId.equals(s.getAttributes().get(CONVERSATION))).count() >= 2) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        return all;
+    }
+
     private static SpanData consumerOf(List<SpanData> spans, String correlationId) {
         List<SpanData> found = spans.stream()
                 .filter(s -> correlationId.equals(s.getAttributes().get(CONVERSATION))).toList();
@@ -153,6 +173,7 @@ public class MdbSpanIT extends AbstractSpanNameTest {
         assertThat(consumer.getLinks().get(0).getSpanContext().getSpanId()).isEqualTo(PRODUCER_SPAN);
         assertThat(consumer.getAttributes().get(AttributeKey.stringKey("messaging.system"))).isEqualTo("jms");
         assertThat(consumer.getAttributes().get(AttributeKey.stringKey("messaging.operation.type"))).isEqualTo("process");
+        assertThat(consumer.getAttributes().get(AttributeKey.stringKey("messaging.operation.name"))).isEqualTo("process");
         assertThat(consumer.getAttributes().get(DESTINATION)).isEqualTo("otelMdbQueue");
         assertThat(consumer.getAttributes().get(AttributeKey.stringKey("messaging.message.id"))).isNotBlank();
         assertThat(consumer.getAttributes().get(AttributeKey.stringKey("code.function.name")))
@@ -202,12 +223,11 @@ public class MdbSpanIT extends AbstractSpanNameTest {
         // The container rolls the transaction back after onMessage returns, still inside the delivery. The message is
         // then delivered again (without a rollback), so there are two deliveries; only the first has the event.
         String correlationId = send(rollbackOnlyQueue, null);
-        List<SpanData> spans = await(s -> correlationId.equals(s.getAttributes().get(CONVERSATION))
-                && hasRollbackEvent(s));
+        List<SpanData> spans = awaitTwoDeliveries(correlationId);
 
         List<SpanData> deliveries = spans.stream()
                 .filter(s -> correlationId.equals(s.getAttributes().get(CONVERSATION))).toList();
-        assertThat(deliveries).describedAs("deliveries of the message").isNotEmpty();
+        assertThat(deliveries).describedAs("the delivery and its redelivery").hasSize(2);
         assertThat(deliveries).filteredOn(SpanData::getKind, SpanKind.CONSUMER).hasSameSizeAs(deliveries);
         assertThat(deliveries).filteredOn(MdbSpanIT::hasRollbackEvent).hasSize(1);
     }
@@ -215,8 +235,7 @@ public class MdbSpanIT extends AbstractSpanNameTest {
     @Test
     public void aSystemExceptionOfTheBeanIsRecordedAsTheExceptionItThrew() throws Exception {
         String correlationId = send(throwingQueue, null);
-        List<SpanData> spans = await(s -> correlationId.equals(s.getAttributes().get(CONVERSATION))
-                && s.getStatus().getStatusCode() == io.opentelemetry.api.trace.StatusCode.ERROR);
+        List<SpanData> spans = awaitTwoDeliveries(correlationId);
 
         SpanData failed = spans.stream()
                 .filter(s -> correlationId.equals(s.getAttributes().get(CONVERSATION)))
@@ -229,5 +248,23 @@ public class MdbSpanIT extends AbstractSpanNameTest {
                     .isEqualTo(IllegalStateException.class.getName());
             assertThat(e.getAttributes().get(AttributeKey.stringKey("exception.message"))).isEqualTo("mdb boom");
         });
+    }
+
+    @Test
+    public void aFailedCommitIsRecordedOnTheConsumerSpan() throws Exception {
+        // The container logs a failed commit instead of throwing it; the span still gets the failure and the rollback.
+        String correlationId = send(commitFailsQueue, null);
+        List<SpanData> spans = awaitTwoDeliveries(correlationId);
+
+        List<SpanData> deliveries = spans.stream()
+                .filter(s -> correlationId.equals(s.getAttributes().get(CONVERSATION))).toList();
+        assertThat(deliveries).describedAs("the delivery and its redelivery").hasSize(2);
+        SpanData failed = deliveries.stream()
+                .filter(s -> s.getStatus().getStatusCode() == io.opentelemetry.api.trace.StatusCode.ERROR)
+                .findFirst().orElseThrow(() -> new AssertionError("no failed delivery in " + deliveries));
+        assertThat(failed.getEvents()).anySatisfy(e -> assertThat(e.getName()).isEqualTo("exception"));
+        assertThat(failed.getEvents()).anySatisfy(e -> assertThat(e.getName()).isEqualTo("payara.transaction.rollback"));
+        assertThat(deliveries).filteredOn(s -> s.getStatus().getStatusCode() != io.opentelemetry.api.trace.StatusCode.ERROR)
+                .describedAs("the redelivery succeeds").hasSize(1);
     }
 }

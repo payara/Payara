@@ -40,6 +40,8 @@
 package org.glassfish.ejb.mdb;
 
 import fish.payara.opentracing.InstrumentationAttributes;
+import io.opentelemetry.api.baggage.Baggage;
+import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
@@ -134,8 +136,27 @@ public class MdbTelemetryTest {
         return "00-" + PRODUCER_TRACE + "-" + PRODUCER_SPAN + "-01";
     }
 
+    @FunctionalInterface
+    private interface Delivery {
+        Object deliver() throws Throwable;
+    }
+
+    /** What the listener does in several calls, in one: open the span, run the delivery, end the span. */
+    private static Object deliver(Tracer tracer, TextMapPropagator propagator, Message message, String mdbClass,
+            Delivery body) throws Throwable {
+        MdbTelemetry.Open open = MdbTelemetry.open(tracer, propagator, message, mdbClass);
+        try {
+            return body.deliver();
+        } catch (Throwable t) {
+            open.recordFailure(t);
+            throw t;
+        } finally {
+            open.end();
+        }
+    }
+
     private SpanData deliver(Message message) throws Throwable {
-        MdbTelemetry.deliver(tracer, w3c, message, MDB, () -> "delivered");
+        deliver(tracer, w3c, message, MDB, () -> "delivered");
         return only();
     }
 
@@ -158,7 +179,12 @@ public class MdbTelemetryTest {
 
     @Test
     public void temporaryDestinationsAreMarkedAndNeverNamed() throws Throwable {
-        for (Object temporary : new Object[]{mock(TemporaryQueue.class), mock(TemporaryTopic.class)}) {
+        // a real provider gives a temporary destination a generated name: it must not end up in the span
+        TemporaryQueue temporaryQueue = mock(TemporaryQueue.class);
+        when(temporaryQueue.getQueueName()).thenReturn("tmp-queue-1");
+        TemporaryTopic temporaryTopic = mock(TemporaryTopic.class);
+        when(temporaryTopic.getTopicName()).thenReturn("tmp-topic-1");
+        for (Object temporary : new Object[]{temporaryQueue, temporaryTopic}) {
             exporter.reset();
             SpanData span = deliver(message(temporary, null));
             assertEquals("process", span.getName());
@@ -181,7 +207,7 @@ public class MdbTelemetryTest {
         assertEquals(SpanKind.CONSUMER, span.getKind());
         assertEquals("jms", str(span, InstrumentationAttributes.MESSAGING_SYSTEM));
         assertEquals("process", str(span, InstrumentationAttributes.MESSAGING_OPERATION_TYPE));
-        assertEquals("onMessage", str(span, InstrumentationAttributes.MESSAGING_OPERATION_NAME));
+        assertEquals("process", str(span, InstrumentationAttributes.MESSAGING_OPERATION_NAME));
         assertEquals("orders", str(span, InstrumentationAttributes.MESSAGING_DESTINATION_NAME));
         assertEquals("ID:42", str(span, InstrumentationAttributes.MESSAGING_MESSAGE_ID));
         assertEquals("corr-1", str(span, InstrumentationAttributes.MESSAGING_MESSAGE_CONVERSATION_ID));
@@ -192,7 +218,7 @@ public class MdbTelemetryTest {
 
     @Test
     public void deliveryReturnsWhatTheBeanReturned() throws Throwable {
-        assertEquals("result", MdbTelemetry.deliver(tracer, w3c, message(null, null), MDB, () -> "result"));
+        assertEquals("result", deliver(tracer, w3c, message(null, null), MDB, () -> "result"));
     }
 
     // ---- the parent and link rule ----
@@ -272,7 +298,7 @@ public class MdbTelemetryTest {
         when(message.getPropertyNames()).thenReturn(Collections.enumeration(List.of("x__dash__trace__dash__id", "plain")));
         DashPropagator propagator = new DashPropagator();
 
-        MdbTelemetry.deliver(tracer, propagator, message, MDB, () -> null);
+        deliver(tracer, propagator, message, MDB, () -> null);
 
         assertEquals(PRODUCER_TRACE, only().getTraceId());
         assertEquals("the names are given back with their dashes", List.of("x-trace-id", "plain"), propagator.seenKeys);
@@ -324,7 +350,7 @@ public class MdbTelemetryTest {
         logger.addHandler(records);
         try {
             boolean[] ran = {false};
-            MdbTelemetry.deliver(tracer, w3c, message, MDB, () -> ran[0] = true);
+            deliver(tracer, w3c, message, MDB, () -> ran[0] = true);
 
             assertTrue("the message was still delivered", ran[0]);
             SpanData span = only();
@@ -345,7 +371,7 @@ public class MdbTelemetryTest {
     public void aFailureIsRecordedAndRethrownUnchanged() throws Throwable {
         Exception failure = new Exception("the bean failed");
         try {
-            MdbTelemetry.deliver(tracer, w3c, message(queue("orders"), null), MDB, () -> {
+            deliver(tracer, w3c, message(queue("orders"), null), MDB, () -> {
                 throw failure;
             });
             fail("the failure must propagate");
@@ -362,7 +388,7 @@ public class MdbTelemetryTest {
     public void anErrorIsRecordedAndRethrownToo() throws Throwable {
         StackOverflowError failure = new StackOverflowError();
         try {
-            MdbTelemetry.deliver(tracer, w3c, message(queue("orders"), null), MDB, () -> {
+            deliver(tracer, w3c, message(queue("orders"), null), MDB, () -> {
                 throw failure;
             });
             fail("the error must propagate");
@@ -375,7 +401,7 @@ public class MdbTelemetryTest {
     @Test
     public void theSpanIsCurrentWhileTheBeanRunsAndEndedAfterwards() throws Throwable {
         SpanContext[] inside = new SpanContext[1];
-        MdbTelemetry.deliver(tracer, w3c, message(queue("orders"), null), MDB, () -> {
+        deliver(tracer, w3c, message(queue("orders"), null), MDB, () -> {
             inside[0] = Span.current().getSpanContext();
             return null;
         });
@@ -388,7 +414,7 @@ public class MdbTelemetryTest {
     @Test
     public void theScopeIsClosedAndTheSpanEndedAfterAFailureToo() throws Throwable {
         try {
-            MdbTelemetry.deliver(tracer, w3c, message(queue("orders"), null), MDB, () -> {
+            deliver(tracer, w3c, message(queue("orders"), null), MDB, () -> {
                 throw new IllegalStateException("x");
             });
         } catch (IllegalStateException expected) {
@@ -402,7 +428,7 @@ public class MdbTelemetryTest {
         Records records = new Records();
         logger.addHandler(records);
         try {
-            MdbTelemetry.deliver(tracer, propagator, message, MDB, () -> null);
+            deliver(tracer, propagator, message, MDB, () -> null);
         } finally {
             logger.removeHandler(records);
         }
@@ -454,5 +480,61 @@ public class MdbTelemetryTest {
 
         assertFalse(Span.current().getSpanContext().isValid());
         assertTrue(only().hasEnded());
+    }
+
+    // ---- baggage: what the producer propagated is still there inside the bean ----
+
+    private final TextMapPropagator traceAndBaggage = TextMapPropagator.composite(
+            W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance());
+
+    private static Message withBaggage(Message message) throws JMSException {
+        when(message.getObjectProperty("baggage")).thenReturn("tenant=acme");
+        return message;
+    }
+
+    @Test
+    public void baggageOfTheProducerIsVisibleInsideTheBean() throws Throwable {
+        String[] seen = new String[1];
+        deliver(tracer, traceAndBaggage, withBaggage(message(queue("orders"), producerTraceparent())), MDB, () -> {
+            seen[0] = Baggage.current().getEntryValue("tenant");
+            return null;
+        });
+
+        assertEquals("acme", seen[0]);
+        assertEquals("the span is still a child of the producer", PRODUCER_SPAN, only().getParentSpanId());
+    }
+
+    @Test
+    public void baggageWithoutAProducerSpanIsKeptAndTheSpanIsARoot() throws Throwable {
+        String[] seen = new String[1];
+        deliver(tracer, traceAndBaggage, withBaggage(message(queue("orders"), null)), MDB, () -> {
+            seen[0] = Baggage.current().getEntryValue("tenant");
+            return null;
+        });
+
+        assertEquals("acme", seen[0]);
+        SpanData span = only();
+        assertFalse(span.getParentSpanContext().isValid());
+        assertTrue(span.getLinks().isEmpty());
+    }
+
+    @Test
+    public void withAnAmbientSpanTheAmbientContextIsKept() throws Throwable {
+        SpanContext ambient = SpanContext.create("11111111111111111111111111111111", "2222222222222222",
+                TraceFlags.getSampled(), TraceState.getDefault());
+        Context withOwnBaggage = Context.current().with(Span.wrap(ambient))
+                .with(Baggage.builder().put("own", "value").build());
+        String[] seen = new String[2];
+        try (Scope ignored = withOwnBaggage.makeCurrent()) {
+            deliver(tracer, traceAndBaggage, withBaggage(message(queue("orders"), producerTraceparent())), MDB, () -> {
+                seen[0] = Baggage.current().getEntryValue("own");
+                seen[1] = Baggage.current().getEntryValue("tenant");
+                return null;
+            });
+        }
+
+        assertEquals("the baggage of the open span's context stays", "value", seen[0]);
+        assertNull("the producer's baggage does not replace it", seen[1]);
+        assertEquals(ambient.getSpanId(), only().getParentSpanId());
     }
 }

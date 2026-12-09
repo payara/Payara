@@ -71,7 +71,9 @@ import java.util.logging.Logger;
  * <p>
  * The span is opened when the message is delivered and ends when the delivery is complete. For a container-managed
  * transaction that includes the commit or rollback, which the container does after the bean returned (see
- * {@link #open}), so a rollback is reported on this span.
+ * {@link #open}), so a rollback is reported on this span. The resource adapter that drives a delivery is not part of
+ * this code base and calls before, deliver and after as three separate calls, so there is no single call to wrap:
+ * the span is handed from the first to the last on the thread.
  */
 final class MdbTelemetry {
 
@@ -79,12 +81,6 @@ final class MdbTelemetry {
 
     /** JMS property names cannot contain a dash, so the propagation keys are stored with this instead. */
     private static final String DASH = "__dash__";
-
-    /** The code that delivers the message; it may throw anything. */
-    @FunctionalInterface
-    interface Delivery {
-        Object deliver() throws Throwable;
-    }
 
     /** Reads the propagation keys from the message properties. Only String values are propagation data. */
     private static final TextMapGetter<Message> GETTER = new TextMapGetter<>() {
@@ -149,24 +145,6 @@ final class MdbTelemetry {
     }
 
     /**
-     * Runs the delivery in a span that ends when it is done. A failure is recorded and rethrown unchanged.
-     *
-     * @param mdbClass the name of the bean class
-     */
-    static Object deliver(Tracer tracer, TextMapPropagator propagator, Message message, String mdbClass,
-            Delivery body) throws Throwable {
-        Open open = open(tracer, propagator, message, mdbClass);
-        try {
-            return body.deliver();
-        } catch (Throwable t) {
-            open.recordFailure(t);
-            throw t;
-        } finally {
-            open.end();
-        }
-    }
-
-    /**
      * Starts the delivery span and makes it current; the caller ends it. The listener uses this form because the
      * container commits or rolls back the transaction of the delivery after the bean returned, in a later call on the
      * same thread: ending the span at the end of the bean would leave a rollback outside of it.
@@ -184,7 +162,7 @@ final class MdbTelemetry {
                 .setSpanKind(SpanKind.CONSUMER)
                 .setAttribute(InstrumentationAttributes.MESSAGING_SYSTEM, "jms")
                 .setAttribute(InstrumentationAttributes.MESSAGING_OPERATION_TYPE, "process")
-                .setAttribute(InstrumentationAttributes.MESSAGING_OPERATION_NAME, "onMessage")
+                .setAttribute(InstrumentationAttributes.MESSAGING_OPERATION_NAME, "process")
                 .setAttribute(InstrumentationAttributes.CODE_FUNCTION_NAME, mdbClass + ".onMessage");
         if (destinationName != null) {
             builder.setAttribute(InstrumentationAttributes.MESSAGING_DESTINATION_NAME, destinationName);
@@ -205,15 +183,17 @@ final class MdbTelemetry {
         // also a child of the producer; with a span already open, that span stays the parent.
         if (producerSpan.isValid()) {
             builder.addLink(producerSpan);
-            if (!ambient) {
-                builder.setParent(producer);
-            }
-        } else if (!ambient) {
-            builder.setNoParent();
+        }
+        if (!ambient) {
+            // Also when the message carries no span: the new span is then a root, and the baggage that was extracted
+            // stays with it.
+            builder.setParent(producer);
         }
 
         Span span = builder.startSpan();
-        return new Open(span, span.makeCurrent());
+        // The context the span is activated in keeps what was extracted (baggage), not only the span.
+        Context active = (ambient ? Context.current() : producer).with(span);
+        return new Open(span, active.makeCurrent());
     }
 
     private interface Read {

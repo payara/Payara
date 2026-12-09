@@ -104,7 +104,6 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
         if (stuckThreadsStore != null){
             stuckThreadsStore.registerThread(Thread.currentThread().getId());
         }
-        MdbTelemetry.Open span = null;
         try {
             // A span whose afterMessageDelivery never came must not stay current for this message.
             endDeliverySpan();
@@ -114,18 +113,13 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
                     && params[0] instanceof jakarta.jms.Message) {
                 TelemetryContext telemetry = openTelemetryService.getCurrentContext();
                 if (telemetry != null) {
-                    span = MdbTelemetry.open(telemetry.tracer(),
+                    MdbTelemetry.Open span = MdbTelemetry.open(telemetry.tracer(),
                             telemetry.sdk().getPropagators().getTextMapPropagator(), (jakarta.jms.Message) params[0],
                             container_.getEjbDescriptor().getEjbClassName());
                     DELIVERY.set(span);
                 }
             }
             return container_.deliverMessage(params);
-        } catch (Throwable t) {
-            if (span != null) {
-                span.recordFailure(MessageBeanContainer.beanFailure(t));
-            }
-            throw t;
         } finally {
             if (stuckThreadsStore != null){
                 stuckThreadsStore.deregisterThread(Thread.currentThread().getId());
@@ -136,7 +130,12 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
     @Override
     public void afterMessageDelivery() {
         try {
-            container_.afterMessageDelivery(resourceHandle_);
+            // The container logs a failure of the bean or of the commit instead of throwing it: it is handed back here.
+            Throwable failure = container_.completeMessageDelivery(resourceHandle_);
+            MdbTelemetry.Open span = DELIVERY.get();
+            if (failure != null && span != null) {
+                span.recordFailure(failure);
+            }
         } catch (RuntimeException | Error t) {
             MdbTelemetry.Open span = DELIVERY.get();
             if (span != null) {
@@ -150,6 +149,11 @@ public class MessageBeanListenerImpl implements MessageBeanListener {
     }
 
     private void endDeliverySpan() {
+        endOpenDeliverySpan();
+    }
+
+    /** Ends the span of the delivery on this thread, if there is one. */
+    static void endOpenDeliverySpan() {
         MdbTelemetry.Open span = DELIVERY.get();
         if (span != null) {
             DELIVERY.remove();

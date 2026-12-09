@@ -158,7 +158,7 @@ public class MessageBeanListenerImplTest {
         doAnswer(i -> {
             duringCommit[0] = Span.current().getSpanContext();
             return null;
-        }).when(container).afterMessageDelivery(any());
+        }).when(container).completeMessageDelivery(any());
         MessageBeanListenerImpl listener = new MessageBeanListenerImpl(container, null);
 
         listener.deliverMessage(params);
@@ -174,7 +174,7 @@ public class MessageBeanListenerImplTest {
     @Test
     public void theSpanEndsEvenWhenTheContainerFailsAfterTheDelivery() throws Throwable {
         Object[] params = {mock(Message.class)};
-        doThrow(new IllegalStateException("commit failed")).when(container).afterMessageDelivery(any());
+        doThrow(new IllegalStateException("commit failed")).when(container).completeMessageDelivery(any());
         MessageBeanListenerImpl listener = new MessageBeanListenerImpl(container, null);
 
         listener.deliverMessage(params);
@@ -212,40 +212,44 @@ public class MessageBeanListenerImplTest {
     }
 
     @Test
-    public void aSystemExceptionOfTheBeanIsRecordedAsTheExceptionTheBeanThrew() throws Throwable {
+    public void aFailureTheContainerReportsAfterTheDeliveryIsRecordedOnTheSpan() throws Throwable {
+        // the container logs the failure of the bean or of the commit instead of throwing it, and hands it back
         Object[] params = {mock(Message.class)};
-        IllegalStateException thrownByTheBean = new IllegalStateException("the bean failed");
-        MessageBeanContainer.BeanSystemException wrapper =
-                new MessageBeanContainer.BeanSystemException("message-driven bean method onMessage system exception");
-        wrapper.initCause(thrownByTheBean);
-        when(container.deliverMessage(params)).thenThrow(wrapper);
+        IllegalStateException failure = new IllegalStateException("the bean failed");
+        when(container.completeMessageDelivery(any())).thenReturn(failure);
         MessageBeanListenerImpl listener = new MessageBeanListenerImpl(container, null);
 
-        try {
-            listener.deliverMessage(params);
-            fail("the failure must propagate");
-        } catch (MessageBeanContainer.BeanSystemException e) {
-            assertSame("the resource adapter still gets the wrapper", wrapper, e);
-        } finally {
-            listener.afterMessageDelivery();
-        }
+        listener.deliverMessage(params);
+        listener.afterMessageDelivery();
 
-        assertEquals(IllegalStateException.class.getName(), exceptionType(exporter.getFinishedSpanItems().get(0)));
+        SpanData span = exporter.getFinishedSpanItems().get(0);
+        assertEquals(StatusCode.ERROR, span.getStatus().getStatusCode());
+        assertEquals("recorded once", 1, span.getEvents().size());
+        assertEquals(IllegalStateException.class.getName(), exceptionType(span));
     }
 
     @Test
-    public void onlyTheContainersOwnWrapperIsUnwrapped() {
-        Exception cause = new Exception("cause");
-        MessageBeanContainer.BeanSystemException wrapper = new MessageBeanContainer.BeanSystemException("w");
-        wrapper.initCause(cause);
-        jakarta.ejb.EJBException thrownByTheUser = new jakarta.ejb.EJBException("the bean's own", cause);
+    public void noFailureReportedByTheContainerLeavesTheSpanWithoutAnError() throws Throwable {
+        MessageBeanListenerImpl listener = new MessageBeanListenerImpl(container, null);
 
-        assertSame(cause, MessageBeanContainer.beanFailure(wrapper));
-        assertSame("an EJBException the bean threw is what it is", thrownByTheUser,
-                MessageBeanContainer.beanFailure(thrownByTheUser));
-        assertSame(cause, MessageBeanContainer.beanFailure(cause));
-        assertSame("a wrapper without a cause stays", new MessageBeanContainer.BeanSystemException("x").getClass(),
-                MessageBeanContainer.beanFailure(new MessageBeanContainer.BeanSystemException("x")).getClass());
+        listener.deliverMessage(new Object[]{mock(Message.class)});
+        listener.afterMessageDelivery();
+
+        SpanData span = exporter.getFinishedSpanItems().get(0);
+        assertEquals(StatusCode.UNSET, span.getStatus().getStatusCode());
+        assertTrue(span.getEvents().isEmpty());
+    }
+
+    @Test
+    public void releasingTheEndpointEndsASpanLeftOpenOnThisThread() throws Throwable {
+        new MessageBeanListenerImpl(container, null).deliverMessage(new Object[]{mock(Message.class)});
+        assertTrue("still open", exporter.getFinishedSpanItems().isEmpty());
+
+        MessageBeanListenerImpl.endOpenDeliverySpan(); // what destroyMessageBeanListener does
+
+        assertEquals(1, exporter.getFinishedSpanItems().size());
+        assertFalse(Span.current().getSpanContext().isValid());
+        MessageBeanListenerImpl.endOpenDeliverySpan(); // nothing left: harmless
     }
 
     @Test
@@ -266,7 +270,7 @@ public class MessageBeanListenerImplTest {
     public void afterMessageDeliveryWithoutASpanIsHarmless() {
         new MessageBeanListenerImpl(container, null).afterMessageDelivery();
 
-        verify(container).afterMessageDelivery(null);
+        verify(container).completeMessageDelivery(null);
         assertTrue(exporter.getFinishedSpanItems().isEmpty());
     }
 
@@ -302,7 +306,7 @@ public class MessageBeanListenerImplTest {
     }
 
     @Test
-    public void aFailureOfTheBeanPropagatesUnchangedAndIsRecordedOnTheSpan() throws Throwable {
+    public void aFailureOfTheBeanPropagatesUnchanged() throws Throwable {
         Object[] params = {mock(Message.class)};
         Exception failure = new Exception("bean failed");
         when(container.deliverMessage(params)).thenThrow(failure);
@@ -317,8 +321,6 @@ public class MessageBeanListenerImplTest {
             listener.afterMessageDelivery();
         }
 
-        SpanData span = exporter.getFinishedSpanItems().get(0);
-        assertEquals(StatusCode.ERROR, span.getStatus().getStatusCode());
-        assertEquals(1, span.getEvents().size());
+        assertEquals("the span is ended", 1, exporter.getFinishedSpanItems().size());
     }
 }
