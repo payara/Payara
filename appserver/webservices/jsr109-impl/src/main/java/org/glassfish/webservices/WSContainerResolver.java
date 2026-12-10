@@ -41,15 +41,8 @@
 
 package org.glassfish.webservices;
 
-import com.sun.xml.ws.api.client.ServiceInterceptor;
 import com.sun.xml.ws.api.server.Container;
 import com.sun.xml.ws.api.server.ContainerResolver;
-import com.sun.xml.ws.developer.WSBindingProvider;
-import jakarta.xml.ws.Binding;
-import org.glassfish.internal.api.Globals;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import com.sun.enterprise.deployment.ServiceReferenceDescriptor;
 
@@ -89,33 +82,6 @@ public class WSContainerResolver extends ContainerResolver {
         if (svcRef != null) {
             return new WSClientContainer(svcRef);
         }
-        if (Globals.getDefaultHabitat() != null) {
-            return otelContainer();
-        }
         return Container.NONE;
-    }
-
-    private static Container otelContainer() {
-        return new Container() {
-            @Override
-            public <T> T getSPI(Class<T> spiType) {
-                if (spiType == ServiceInterceptor.class) {
-                    return spiType.cast(otelInterceptor());
-                }
-                return null;
-            }
-        };
-    }
-
-    static ServiceInterceptor otelInterceptor() {
-        return new ServiceInterceptor() {
-            @Override
-            public void postCreateProxy(WSBindingProvider bp, Class<?> serviceEndpointInterface) {
-                Binding binding = bp.getBinding();
-                List<jakarta.xml.ws.handler.Handler> handlers = new ArrayList<>(binding.getHandlerChain());
-                handlers.add(new JaxWsClientTelemetryHandler());
-                binding.setHandlerChain(handlers);
-            }
-        };
     }
 }
