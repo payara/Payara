@@ -198,20 +198,6 @@ public class ProbeRulesTest {
     }
 
     @Test
-    public void handWrittenDispatch() throws IOException {
-        Map<String, String> sources = new LinkedHashMap<>();
-        sources.put("p.I", provider("@Probe void a();"));
-        sources.put("p.I_Dispatch", """
-                package p;
-                final class I_Dispatch { }
-                """);
-        CompileHarness.Result result = CompileHarness.compile(sources);
-        assertFalse(result.success);
-        assertTrue(result.errors.toString(), result.hasError("p.I_Dispatch exists as source; delete it"));
-        assertTrue(result.generated.isEmpty());
-    }
-
-    @Test
     public void listenerOfImplementedProvider() throws IOException {
         Map<String, String> sources = new LinkedHashMap<>();
         sources.put("p.I", provider("@Probe void a();\n@Probe void b();"));

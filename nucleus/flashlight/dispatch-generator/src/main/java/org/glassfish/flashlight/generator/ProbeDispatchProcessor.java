@@ -102,22 +102,8 @@ public final class ProbeDispatchProcessor extends AbstractProcessor {
         if (model == null) {
             return;
         }
-        String dispatchName = model.qualifiedName + "_Dispatch";
-        String bridgeName = model.qualifiedName + "_ClientBridge";
-        boolean clash = false;
-        for (String name : new String[] {dispatchName, bridgeName}) {
-            TypeElement existing = processingEnv.getElementUtils().getTypeElement(name);
-            if (inspector.isSource(existing)) {
-                ProviderModel.error(processingEnv, iface,
-                        model.qualifiedName + name.substring(model.qualifiedName.length()) + " exists as source; delete it");
-                clash = true;
-            }
-        }
-        if (clash) {
-            return;
-        }
-        write(dispatchName, iface, DispatchWriter.write(model));
-        write(bridgeName, iface, BridgeWriter.write(model));
+        write(model.qualifiedName + "_Dispatch", iface, DispatchWriter.write(model));
+        write(model.qualifiedName + "_ClientBridge", iface, BridgeWriter.write(model));
     }
 
     private void write(String className, TypeElement origin, String text) {

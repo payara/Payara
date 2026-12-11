@@ -43,7 +43,6 @@ package org.glassfish.flashlight.generator;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.util.Trees;
 import javax.annotation.processing.ProcessingEnvironment;
-import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.tools.Diagnostic;
 
@@ -75,10 +74,5 @@ final class SourceInspector {
             return true;
         }
         return tree.getBody() == null || tree.getBody().getStatements().isEmpty();
-    }
-
-    /** @return whether the element is declared by a source file of this compilation */
-    boolean isSource(Element element) {
-        return trees == null ? element != null : element != null && trees.getPath(element) != null;
     }
 }
