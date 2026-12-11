@@ -57,6 +57,8 @@ final class DispatchWriter {
         out.append("  ").append(type).append("_Dispatch() { }\n");
         out.append("  @Override protected ").append(type).append(" pair(").append(type).append(" a, ").append(type)
                 .append(" b) { return new Pair(a, b); }\n");
+        out.append("  @Override protected ").append(type).append(" many(Object[] a) { return new Many(java.util.Arrays.copyOf(a, a.length, ")
+                .append(type).append("[].class)); }\n");
         for (ProbeModel probe : model.probes) {
             String call = probe.methodName() + "(" + probe.arguments() + ")";
             out.append("  @Override public void ").append(probe.methodName()).append('(')
@@ -75,6 +77,17 @@ final class DispatchWriter {
                     .append(probe.signatureParameters()).append(") { ")
                     .append("try { first.").append(call).append("; } catch (Throwable e) { listenerFailed(first, e); } ")
                     .append("try { rest.").append(call).append("; } catch (Throwable e) { listenerFailed(rest, e); } }\n");
+        }
+        out.append("  }\n");
+        out.append("  private static final class Many implements ").append(type).append(" {\n");
+        out.append("    private final ").append(type).append("[] listeners;\n");
+        out.append("    Many(").append(type).append("[] listeners) { this.listeners = listeners; }\n");
+        for (ProbeModel probe : model.probes) {
+            String call = probe.methodName() + "(" + probe.arguments() + ")";
+            out.append("    @Override public void ").append(probe.methodName()).append('(')
+                    .append(probe.signatureParameters()).append(") { ")
+                    .append("for (").append(type).append(" t : listeners) { ")
+                    .append("try { t.").append(call).append("; } catch (Throwable e) { listenerFailed(t, e); } } }\n");
         }
         out.append("  }\n");
         out.append("}\n");

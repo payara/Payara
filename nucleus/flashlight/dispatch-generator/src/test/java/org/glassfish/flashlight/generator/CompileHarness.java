@@ -74,6 +74,7 @@ final class CompileHarness {
               protected AbstractProbeDispatch() { }
               protected final T target() { return null; }
               protected abstract T pair(T first, T rest);
+              protected T many(Object[] listeners) { return null; }
               protected static void listenerFailed(Object listener, Throwable failure) { }
             }
             """;

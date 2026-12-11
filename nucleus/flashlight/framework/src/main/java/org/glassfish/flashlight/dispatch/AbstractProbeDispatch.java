@@ -75,7 +75,10 @@ public abstract class AbstractProbeDispatch<T> {
     protected AbstractProbeDispatch() {
     }
 
-    /** @return {@code null}, the only listener, or the first {@link #pair} of the chain */
+    /**
+     * @return {@code null}, the only listener, a {@link #pair} of two, or {@link #many} for more,
+     * so the call depth stays constant whatever the number of listeners
+     */
     protected final T target() {
         return target;
     }
@@ -85,6 +88,21 @@ public abstract class AbstractProbeDispatch<T> {
      * try/catch that calls {@link #listenerFailed}
      */
     protected abstract T pair(T first, T rest);
+
+    /**
+     * @param listeners three or more listeners, in calling order
+     * @return an object that calls each of {@code listeners} in order, each in its own try/catch
+     * that calls {@link #listenerFailed}. The generated subclass loops over an array; this default,
+     * for hand-written subclasses, chains {@link #pair}s and so grows the call depth per listener.
+     */
+    @SuppressWarnings("unchecked")
+    protected T many(Object[] listeners) {
+        T chain = (T) listeners[listeners.length - 1];
+        for (int i = listeners.length - 2; i >= 0; i--) {
+            chain = pair((T) listeners[i], chain);
+        }
+        return chain;
+    }
 
     /**
      * Called by the generated code from {@code catch (Throwable)} around one listener call:
@@ -165,19 +183,32 @@ public abstract class AbstractProbeDispatch<T> {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private void publish(List<Object> next) {
-        T chain = null;
-        for (int i = next.size() - 1; i >= 0; i--) {
-            T listener = (T) next.get(i);
-            chain = chain == null ? listener : pair(listener, chain);
-        }
+        Object[] all = new Object[(parent == null ? 0 : 1) + next.size()];
+        int i = 0;
         if (parent != null) {
-            T first = (T) parent;
-            chain = chain == null ? first : pair(first, chain);
+            all[i++] = parent;
         }
+        for (Object listener : next) {
+            all[i++] = listener;
+        }
+        T published = shape(all);
         listeners = Collections.unmodifiableList(next);
-        target = chain;
+        target = published;
+    }
+
+    @SuppressWarnings("unchecked")
+    private T shape(Object[] all) {
+        switch (all.length) {
+            case 0:
+                return null;
+            case 1:
+                return (T) all[0];
+            case 2:
+                return pair((T) all[0], (T) all[1]);
+            default:
+                return many(all);
+        }
     }
 
     private static Object identityOf(Object listener) {

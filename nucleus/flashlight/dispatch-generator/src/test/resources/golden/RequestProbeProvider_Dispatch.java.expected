@@ -6,6 +6,7 @@ import org.glassfish.flashlight.dispatch.AbstractProbeDispatch;
 final class RequestProbeProvider_Dispatch extends AbstractProbeDispatch<RequestProbeProvider> implements RequestProbeProvider {
   RequestProbeProvider_Dispatch() { }
   @Override protected RequestProbeProvider pair(RequestProbeProvider a, RequestProbeProvider b) { return new Pair(a, b); }
+  @Override protected RequestProbeProvider many(Object[] a) { return new Many(java.util.Arrays.copyOf(a, a.length, RequestProbeProvider[].class)); }
   @Override public void dataReceivedEvent(int p0, String p1) { RequestProbeProvider t = target(); if (t != null) { try { t.dataReceivedEvent(p0, p1); } catch (Throwable e) { listenerFailed(t, e); } } }
   @Override public void dataSentEvent(long p0, String p1) { RequestProbeProvider t = target(); if (t != null) { try { t.dataSentEvent(p0, p1); } catch (Throwable e) { listenerFailed(t, e); } } }
   @Override public void requestEndEvent(String p0, String p1, String p2, int p3, String p4, String p5, int p6, String p7, String p8) { RequestProbeProvider t = target(); if (t != null) { try { t.requestEndEvent(p0, p1, p2, p3, p4, p5, p6, p7, p8); } catch (Throwable e) { listenerFailed(t, e); } } }
@@ -18,5 +19,13 @@ final class RequestProbeProvider_Dispatch extends AbstractProbeDispatch<RequestP
     @Override public void dataSentEvent(long p0, String p1) { try { first.dataSentEvent(p0, p1); } catch (Throwable e) { listenerFailed(first, e); } try { rest.dataSentEvent(p0, p1); } catch (Throwable e) { listenerFailed(rest, e); } }
     @Override public void requestEndEvent(String p0, String p1, String p2, int p3, String p4, String p5, int p6, String p7, String p8) { try { first.requestEndEvent(p0, p1, p2, p3, p4, p5, p6, p7, p8); } catch (Throwable e) { listenerFailed(first, e); } try { rest.requestEndEvent(p0, p1, p2, p3, p4, p5, p6, p7, p8); } catch (Throwable e) { listenerFailed(rest, e); } }
     @Override public void requestStartEvent(String p0, String p1, String p2, int p3, String p4, String p5) { try { first.requestStartEvent(p0, p1, p2, p3, p4, p5); } catch (Throwable e) { listenerFailed(first, e); } try { rest.requestStartEvent(p0, p1, p2, p3, p4, p5); } catch (Throwable e) { listenerFailed(rest, e); } }
+  }
+  private static final class Many implements RequestProbeProvider {
+    private final RequestProbeProvider[] listeners;
+    Many(RequestProbeProvider[] listeners) { this.listeners = listeners; }
+    @Override public void dataReceivedEvent(int p0, String p1) { for (RequestProbeProvider t : listeners) { try { t.dataReceivedEvent(p0, p1); } catch (Throwable e) { listenerFailed(t, e); } } }
+    @Override public void dataSentEvent(long p0, String p1) { for (RequestProbeProvider t : listeners) { try { t.dataSentEvent(p0, p1); } catch (Throwable e) { listenerFailed(t, e); } } }
+    @Override public void requestEndEvent(String p0, String p1, String p2, int p3, String p4, String p5, int p6, String p7, String p8) { for (RequestProbeProvider t : listeners) { try { t.requestEndEvent(p0, p1, p2, p3, p4, p5, p6, p7, p8); } catch (Throwable e) { listenerFailed(t, e); } } }
+    @Override public void requestStartEvent(String p0, String p1, String p2, int p3, String p4, String p5) { for (RequestProbeProvider t : listeners) { try { t.requestStartEvent(p0, p1, p2, p3, p4, p5); } catch (Throwable e) { listenerFailed(t, e); } } }
   }
 }

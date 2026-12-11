@@ -114,6 +114,17 @@ public class GeneratedDispatchTest {
     }
 
     @Test
+    public void callDepthDoesNotGrowWithTheNumberOfListeners() {
+        List<Integer> depths = new ArrayList<>();
+        for (int i = 0; i < 200; i++) {
+            listen(new DepthRecorder(depths));
+        }
+        ProbeDispatchers.get(Tick.class).tick(1);
+        assertEquals(200, depths.size());
+        assertEquals(depths.get(0), depths.get(199));
+    }
+
+    @Test
     public void throwingFirstListenerDoesNotStopTheSecond() {
         listen(new FirstThrows());
         listen(new Recorder("b", log));
@@ -342,6 +353,20 @@ public class GeneratedDispatchTest {
         @Override
         public void allTypes(int count, long amount, String text, boolean flag) {
             throw new IllegalStateException("dispatch-test-logged");
+        }
+    }
+
+    public static class DepthRecorder implements Tick {
+
+        private final List<Integer> depths;
+
+        DepthRecorder(List<Integer> depths) {
+            this.depths = depths;
+        }
+
+        @Override
+        public void tick(int n) {
+            depths.add(new Throwable().getStackTrace().length);
         }
     }
 
