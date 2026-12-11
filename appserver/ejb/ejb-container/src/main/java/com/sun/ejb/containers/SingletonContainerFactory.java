@@ -74,7 +74,9 @@ public class SingletonContainerFactory extends BaseContainerFactory
         try {
             container.initializeHome();
         } catch (Exception | Error e) {
-            // a container that fails to create is never undeployed: release what its monitoring registered
+            // a container that fails to create is never undeployed: shut it down to close its pool or cache
+            // and its timers, and release what its monitoring registered even if the shutdown stopped early
+            container.onShutdown();
             container.unregisterProbeListeners();
             throw e;
         }

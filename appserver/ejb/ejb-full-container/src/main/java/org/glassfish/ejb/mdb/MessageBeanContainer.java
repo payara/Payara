@@ -228,7 +228,11 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             if (messageBeanClient_ != null) {
                 messageBeanClient_.close();
             }
-            // a container that fails to create is never undeployed: release what its monitoring registered
+            // a container that fails to create is never undeployed: close its pool and release what its
+            // monitoring registered
+            if (messageBeanPool_ != null) {
+                messageBeanPool_.close();
+            }
             unregisterProbeListeners();
 
             _logger.log(Level.SEVERE, "containers.mdb.create_container_exception", new Object[] { desc.getName(), ex.toString() });
