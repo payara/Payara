@@ -448,7 +448,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             // Do pre-invoke logic for message bean with tx import = false
             // and a null resource handle.
             beforeMessageDelivery(method, MessageDeliveryType.Timer,
-                    false, null);
+                    false, null, timerState);
 
             prepareEjbTimeoutParams((EjbInvocation) invocationManager.getCurrentInvocation(),
                     timerState, timerService);
@@ -478,10 +478,14 @@ public final class MessageBeanContainer extends BaseContainer implements Message
                 redeliver = !successfulPostEjbTimeout;
             }
 
+            if (redeliver) {
+                markTelemetryRedelivery((EjbInvocation) invocationManager.getCurrentInvocation());
+            }
+
             // afterMessageDelivery takes care of postInvoke and postInvokeTx
             // processing. If any portion of that work fails, mark
             // timer for redelivery.
-            boolean successfulAfterMessageDelivery = afterMessageDeliveryInternal(null);
+            boolean successfulAfterMessageDelivery = afterMessageDeliveryInternal(null).success();
             if (!redeliver && !successfulAfterMessageDelivery) {
                 redeliver = true;
             }
@@ -690,6 +694,8 @@ public final class MessageBeanContainer extends BaseContainer implements Message
         synchronized (this) {
             numMessageBeanListeners_--;
         }
+        // an endpoint that was released after a delivery that never got its afterDelivery
+        MessageBeanListenerImpl.endOpenDeliverySpan();
     }
 
     /**
@@ -1089,6 +1095,12 @@ public final class MessageBeanContainer extends BaseContainer implements Message
 
     public void beforeMessageDelivery(Method method, MessageDeliveryType deliveryType,
                                       boolean txImported, ResourceHandle resourceHandle) {
+        beforeMessageDelivery(method, deliveryType, txImported, resourceHandle, null);
+    }
+
+    private void beforeMessageDelivery(Method method, MessageDeliveryType deliveryType,
+                                       boolean txImported, ResourceHandle resourceHandle,
+                                       RuntimeTimerState timerState) {
 
         if (containerState != CONTAINER_STARTED) { // i.e. no invocation
             String errorMsg = localStrings
@@ -1109,6 +1121,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
 
             if( deliveryType == MessageDeliveryType.Timer ) {
                 invocation.isTimerCallback = true;
+                setTimerTelemetry(invocation, timerState);
             }
 
             // Set the context class loader here so that message producer will
@@ -1142,6 +1155,12 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             invocation.setContainerStartsTx(startTx);
 
             this.invocationManager.preInvoke(invocation);
+
+            // A timer callback always gets a span, even when it starts no transaction.
+            // An MDB message delivery does not (its CONSUMER span exists), see EjbTelemetry.traced.
+            if (invocation.isTimerCallback) {
+                startTelemetrySpan(invocation);
+            }
 
             if (startTx) {
                 // Register the session associated with the message-driven
@@ -1238,6 +1257,8 @@ public final class MessageBeanContainer extends BaseContainer implements Message
                 // set cause on invocation , rather than the propagated
                 // EJBException
                 invocation.exception = cause;
+                // what the bean threw, for telemetry: postInvokeTx may replace invocation.exception
+                invocation.exceptionFromBeanMethod = cause;
 
                 if (isSystemUncheckedException(cause)) {
                     EJBException ejbEx = new EJBException(
@@ -1290,11 +1311,28 @@ public final class MessageBeanContainer extends BaseContainer implements Message
         afterMessageDeliveryInternal(resourceHandle);
     }
 
-    private boolean afterMessageDeliveryInternal(ResourceHandle resourceHandle) {
+    /**
+     * Completes the delivery like {@link #afterMessageDelivery}: pops the invocation and commits or rolls back its
+     * transaction.
+     *
+     * @return what went wrong with the delivery (the exception of the bean, or of the commit or the post-invoke work),
+     *         or null. The container logs these and does not throw them, so telemetry has no other way to see them.
+     */
+    Throwable completeMessageDelivery(ResourceHandle resourceHandle) {
+        return afterMessageDeliveryInternal(resourceHandle).failure();
+    }
+
+    /** The outcome of the work after a delivery. */
+    private record AfterDelivery(boolean success, Throwable failure) {
+    }
+
+    private AfterDelivery afterMessageDeliveryInternal(ResourceHandle resourceHandle) {
         // return value. assume failure until proven otherwise.
         boolean success = false;
 
         EjbInvocation invocation = null;
+        Throwable postFailure = null;
+        Throwable failure = null;
 
         invocation = (EjbInvocation) invocationManager.getCurrentInvocation();
         if (invocation == null) {
@@ -1324,11 +1362,18 @@ public final class MessageBeanContainer extends BaseContainer implements Message
                                         containerInfo.ejbName);
 
             } catch (Throwable ce) {
+                postFailure = ce;
                 _logger.log(Level.SEVERE,
                         "containers.mdb.postinvoke_exception", new Object[] {
                                 appEJBName_, ce.toString() });
                 _logger.log(Level.SEVERE, ce.getClass().getName(), ce);
             } finally {
+                // after postInvokeTx, so commit and rollback happen inside the span
+                failure = telemetryFailure(invocation);
+                if (failure == null) {
+                    failure = postFailure;
+                }
+                endTelemetrySpan(invocation, failure);
                 releaseContext(invocation);
             }
 
@@ -1355,7 +1400,7 @@ public final class MessageBeanContainer extends BaseContainer implements Message
             }
         }
 
-        return success;
+        return new AfterDelivery(success, failure);
     }
 
         // TODO : remove
