@@ -63,7 +63,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import javax.xml.namespace.QName;
+import jakarta.xml.ws.Dispatch;
 import jakarta.xml.ws.Service;
+import javax.xml.transform.Source;
+import javax.xml.transform.stream.StreamSource;
+import java.io.StringReader;
 import java.net.URL;
 import java.util.List;
 import java.util.logging.Logger;
@@ -85,6 +89,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class JaxWsSpanIT {
 
     private static final Logger LOG = Logger.getLogger(JaxWsSpanIT.class.getName());
+
+    private static final String SERVLET_NAMESPACE = "http://servlet.endpoint.jaxws.samples.payara.fish/";
 
     @ArquillianResource
     private URL baseUrl;
@@ -125,18 +131,8 @@ public class JaxWsSpanIT {
                                 .asFile());
     }
 
-    private static boolean wsContainerInitialized;
-
     @Before
-    public void reset() throws Exception {
-        // Workaround for FISH-15380: WSContainerResolver only registers itself with Metro on the
-        // first @WebServiceRef lookup; trigger it once before any Service.create(...) test runs.
-        if (!wsContainerInitialized) {
-            refBean.callEndpoint(ejbEndpointAddress(), "warmup");
-            exporter.getSpans();
-            metricExporter.getHistogramPoints(HTTP_SERVER_REQUEST_DURATION);
-            wsContainerInitialized = true;
-        }
+    public void reset() {
         exporter.reset();
         metricExporter.reset();
     }
@@ -285,6 +281,25 @@ public class JaxWsSpanIT {
 
         assertThat(client)
                 .describedAs("Expected a CLIENT span for outbound JAX-WS call to servlet endpoint, got: %s", names(spans))
+                .isNotNull();
+        assertThat(client.getAttributes().get(HTTP_REQUEST_METHOD))
+                .describedAs("CLIENT span must have http.request.method=POST")
+                .isEqualTo("POST");
+    }
+
+    @Test
+    public void servletEndpoint_dispatchClientSpanCreated() throws Exception {
+        Service service = servletService();
+        Dispatch<Source> dispatch = service.createDispatch(service.getPorts().next(), Source.class, Service.Mode.PAYLOAD);
+        dispatch.invoke(new StreamSource(new StringReader(
+                "<ns2:sayHi xmlns:ns2=\"" + SERVLET_NAMESPACE + "\"><arg0>Payara</arg0></ns2:sayHi>")));
+
+        List<SpanData> spans = exporter.getSpans();
+        logSpans("servletEndpoint_dispatchClientSpanCreated", spans);
+        SpanData client = findClient(spans);
+
+        assertThat(client)
+                .describedAs("Expected a CLIENT span for outbound Dispatch call to servlet endpoint, got: %s", names(spans))
                 .isNotNull();
         assertThat(client.getAttributes().get(HTTP_REQUEST_METHOD))
                 .describedAs("CLIENT span must have http.request.method=POST")
@@ -441,11 +456,12 @@ public class JaxWsSpanIT {
 
     /** Servlet endpoints are published under the WAR context path. */
     private fish.payara.samples.jaxws.endpoint.servlet.JAXWSEndPointInterface servletEndpoint() throws Exception {
+        return servletService().getPort(fish.payara.samples.jaxws.endpoint.servlet.JAXWSEndPointInterface.class);
+    }
+
+    private Service servletService() throws Exception {
         URL wsdlUrl = new URL(baseUrl, "JAXWSEndPointImplementationService?wsdl");
-        Service service = Service.create(wsdlUrl,
-                new QName("http://servlet.endpoint.jaxws.samples.payara.fish/",
-                        "JAXWSEndPointImplementationService"));
-        return service.getPort(fish.payara.samples.jaxws.endpoint.servlet.JAXWSEndPointInterface.class);
+        return Service.create(wsdlUrl, new QName(SERVLET_NAMESPACE, "JAXWSEndPointImplementationService"));
     }
 
     private static final AttributeKey<String> SOAP_FAULT_CODE = AttributeKey.stringKey("soap.fault.code");
