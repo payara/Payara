@@ -1,7 +1,7 @@
 /**
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) 2016-2019 Payara Foundation and/or its affiliates.
+ * Copyright (c) 2016-2026 Payara Foundation and/or its affiliates.
  * All rights reserved.
  *
  * The contents of this file are subject to the terms of the Common Development
@@ -88,15 +88,6 @@ public class ConcurrentMonitoringUtils
         }
         return beanSubTreeNode;
     }
-
-    public static String getInvokerId(String appName, String modName, String beanName) {
-        if (appName == null) {
-            return "_" + modName + "_" + beanName;
-        }
-
-        return "_" + appName + "_" + modName + "_" + beanName;
-    }
-
 
     public static String getDetailedLoggingName(String appName, String modName, String beanName) {
         if (appName == null) {

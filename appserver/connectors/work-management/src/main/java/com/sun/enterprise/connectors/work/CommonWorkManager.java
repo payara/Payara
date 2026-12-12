@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.connectors.work;
 
@@ -59,6 +60,7 @@ import java.util.logging.Logger;
 
 import org.glassfish.external.probe.provider.StatsProviderManager;
 import org.glassfish.external.probe.provider.PluginPoint;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.enterprise.iiop.util.S1ASThreadPoolManager;
 import org.glassfish.logging.annotation.LogMessageInfo;
 
@@ -157,7 +159,7 @@ public final class CommonWorkManager implements WorkManager {
                 return ;    
             }
         }
-        probeProvider = new WorkManagementProbeProvider();
+        probeProvider = ProbeDispatchers.get(WorkManagementProbeProvider.class);
         String monitoringModuleName = ConnectorConstants.MONITORING_CONNECTOR_SERVICE_MODULE_NAME;
 
         if(ConnectorsUtil.isJMSRA(raName)){

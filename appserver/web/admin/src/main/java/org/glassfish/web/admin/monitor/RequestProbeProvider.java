@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package org.glassfish.web.admin.monitor;
 
 import org.glassfish.external.probe.provider.annotations.*;
@@ -46,10 +48,10 @@ import org.glassfish.external.probe.provider.annotations.*;
  * Provider interface for HTTP request/response related probes.
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="web", probeProviderName="http-service")
-public class RequestProbeProvider {
+public interface RequestProbeProvider {
 
     @Probe(name="requestStartEvent")
-    public void requestStartEvent(
+    default void requestStartEvent(
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName,
         @ProbeParam("serverName") String serverName,
@@ -58,7 +60,7 @@ public class RequestProbeProvider {
         @ProbeParam("servletPath") String servletPath) {}
     
     @Probe(name="requestEndEvent")
-    public void requestEndEvent(
+    default void requestEndEvent(
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName,
         @ProbeParam("serverName") String serverName,
@@ -70,12 +72,12 @@ public class RequestProbeProvider {
         @ProbeParam("uri") String uri) {}
 
     @Probe(name="dataReceivedEvent")
-    public void dataReceivedEvent(
+    default void dataReceivedEvent(
         @ProbeParam("size") int size,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="dataSentEvent")
-    public void dataSentEvent(
+    default void dataSentEvent(
         @ProbeParam("size") long size,
         @ProbeParam("hostName") String hostName) {}
 

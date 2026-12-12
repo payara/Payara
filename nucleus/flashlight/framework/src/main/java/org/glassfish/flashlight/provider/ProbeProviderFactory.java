@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package org.glassfish.flashlight.provider;
 
 import org.jvnet.hk2.annotations.Contract;
@@ -48,8 +50,6 @@ import org.jvnet.hk2.annotations.Contract;
  */
 @Contract
 public interface ProbeProviderFactory {
-    void dtraceEnabledChanged(boolean newValue);
-
     void monitoringEnabledChanged(boolean newValue);
 
     public <T> T getProbeProvider(Class<T> providerClazz)
@@ -62,8 +62,6 @@ public interface ProbeProviderFactory {
             throws InstantiationException, IllegalAccessException;
 
     public void unregisterProbeProvider(Object probeProvider);
-
-    public void processXMLProbeProviders(ClassLoader cl, String xml, boolean inBundle);
 
     public void addProbeProviderEventListener(ProbeProviderEventListener listener);
 

@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package org.glassfish.deployment.monitor;
 
 import org.glassfish.external.probe.provider.annotations.Probe;
@@ -48,7 +50,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * Provider interface for deployment lifecycle related probe events.
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="deployment", probeProviderName="lifecycle")
-public class DeploymentLifecycleProbeProvider {
+public interface DeploymentLifecycleProbeProvider {
 
     /*
      * Emits probe event that the application with 
@@ -60,7 +62,7 @@ public class DeploymentLifecycleProbeProvider {
      *
      */
     @Probe(name="applicationDeployedEvent")
-    public void applicationDeployedEvent(
+    default void applicationDeployedEvent(
         @ProbeParam("appName") String appName,
         @ProbeParam("appType") String appType, 
         @ProbeParam("loadTime") String loadTime) {}
@@ -75,7 +77,7 @@ public class DeploymentLifecycleProbeProvider {
      *
      */
     @Probe(name="applicationUndeployedEvent")
-    public void applicationUndeployedEvent(
+    default void applicationUndeployedEvent(
         @ProbeParam("appName") String appName,
         @ProbeParam("appType") String appType) {}
 }

@@ -38,9 +38,9 @@
  * holder.
  */
 
-package org.glassfish.api.monitoring;
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
 
-import java.lang.reflect.Method;
+package org.glassfish.api.monitoring;
 
 /**
  * The bare minimum info contained in a FlashlightProbe that a value-add module needs
@@ -57,5 +57,4 @@ public interface ProbeInfo {
     String      getModuleProviderName();
     String      getProbeProviderName();
     String[]    getProbeParamNames();
-    Method      getDTraceMethod();
 }

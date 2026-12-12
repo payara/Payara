@@ -37,10 +37,11 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.monitoring.stats;
 
+import com.sun.ejb.monitoring.probes.EjbPoolProbeProvider;
 import java.util.logging.Logger;
 
 import com.sun.ejb.containers.EjbContainerUtilImpl;
@@ -63,7 +64,7 @@ import org.glassfish.gmbal.*;
 @AMXMetadata(type="bean-pool-mon", group="monitoring", isSingleton=false)
 @ManagedObject
 @Description("Bean Pool Statistics")
-public class EjbPoolStatsProvider {
+public class EjbPoolStatsProvider implements EjbPoolProbeProvider {
 
     private CountStatisticImpl createdStat = new CountStatisticImpl(
             "TotalBeansCreated", "count", "Number of beans created in the associated pool");
@@ -80,6 +81,7 @@ public class EjbPoolStatsProvider {
 
     private static final Logger _logger = EjbContainerUtilImpl.getLogger();
 
+    private String invokerId;
     private String appName = null;
     private String moduleName = null;
     private String beanName = null;
@@ -88,15 +90,16 @@ public class EjbPoolStatsProvider {
     private long beanId;
 
     public EjbPoolStatsProvider(AbstractPool delegate,
-            long beanId, String appName,
+            long beanId, String invokerId, String appName,
             String moduleName, String beanName) {
 
         this.delegate = delegate;
         this.beanId = beanId;
+        this.invokerId = invokerId;
         this.appName = appName;
         this.moduleName = moduleName;
         this.beanName = beanName;
-        delegate.setInfo(appName, moduleName, beanName);
+        delegate.setInfo(invokerId, appName, moduleName, beanName);
 
         long now = System.currentTimeMillis();
 
@@ -111,7 +114,6 @@ public class EjbPoolStatsProvider {
     }
 
     public void register() {
-        String invokerId = EjbMonitoringUtils.getInvokerId(appName, moduleName, beanName);
         String node = EjbMonitoringUtils.registerSubComponent(
                 appName, moduleName, beanName, "bean-pool", this, invokerId);
         if (node != null) {
@@ -159,7 +161,7 @@ public class EjbPoolStatsProvider {
         return jmsStat;
     }
 
-    @ProbeListener("glassfish:ejb:pool:objectAddedEvent")
+    @Override
     public void ejbObjectAddedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -172,7 +174,7 @@ public class EjbPoolStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:pool:objectAddFailedEvent")
+    @Override
     public void ejbObjectAddFailedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -185,7 +187,7 @@ public class EjbPoolStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:pool:objectDestroyedEvent")
+    @Override
     public void ejbObjectDestroyedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,

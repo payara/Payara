@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package org.glassfish.web.admin.monitor;
 
 import org.glassfish.external.probe.provider.annotations.Probe;
@@ -48,64 +50,64 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * Provider interface for HTTP session related probes.
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="web", probeProviderName="session")
-public class SessionProbeProvider {
+public interface SessionProbeProvider {
 
     @Probe(name="sessionCreatedEvent")
-    public void sessionCreatedEvent(
+    default void sessionCreatedEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionDestroyedEvent")
-    public void sessionDestroyedEvent(
+    default void sessionDestroyedEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionRejectedEvent")
-    public void sessionRejectedEvent(
+    default void sessionRejectedEvent(
         @ProbeParam("maxThresholdSize") int maxSessions,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionExpiredEvent")
-    public void sessionExpiredEvent(
+    default void sessionExpiredEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionPersistedStartEvent")
-    public void sessionPersistedStartEvent(
+    default void sessionPersistedStartEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionPersistedEndEvent")
-    public void sessionPersistedEndEvent(
+    default void sessionPersistedEndEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionActivatedStartEvent")
-    public void sessionActivatedStartEvent(
+    default void sessionActivatedStartEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionActivatedEndEvent")
-    public void sessionActivatedEndEvent(
+    default void sessionActivatedEndEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionPassivatedStartEvent")
-    public void sessionPassivatedStartEvent(
+    default void sessionPassivatedStartEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
     @Probe(name="sessionPassivatedEndEvent")
-    public void sessionPassivatedEndEvent(
+    default void sessionPassivatedEndEvent(
         @ProbeParam("sessionId") String sessionId,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}

@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package org.glassfish.flashlight.impl.client;
 
 /*
@@ -46,27 +47,22 @@ package org.glassfish.flashlight.impl.client;
  * import individually instead!!
  */
 import com.sun.enterprise.util.LocalStringManagerImpl;
-import com.sun.enterprise.util.reflect.ReflectUtils;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedList;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.flashlight.FlashlightLoggerInfo;
-import static org.glassfish.flashlight.FlashlightLoggerInfo.*;
-import org.glassfish.flashlight.FlashlightUtils;
-import org.glassfish.flashlight.client.ProbeClientInvoker;
-import org.glassfish.flashlight.client.ProbeClientInvokerFactory;
 import org.glassfish.flashlight.client.ProbeClientMediator;
 import org.glassfish.flashlight.client.ProbeClientMethodHandle;
-import org.glassfish.flashlight.impl.core.FlashlightProbeProvider;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
+import org.glassfish.flashlight.impl.dispatch.KeyedDispatch;
 import org.glassfish.flashlight.provider.FlashlightProbe;
-import org.glassfish.flashlight.provider.ProbeRegistry;
 import org.glassfish.hk2.api.PostConstruct;
 import org.jvnet.hk2.annotations.Service;
 
@@ -78,16 +74,18 @@ import org.jvnet.hk2.annotations.Service;
 public class FlashlightProbeClientMediator
         implements ProbeClientMediator, PostConstruct {
 
-    private static final ProbeRegistry probeRegistry = ProbeRegistry.getInstance();
     private static final Logger logger =
             FlashlightLoggerInfo.getLogger();
     public final static LocalStringManagerImpl localStrings =
             new LocalStringManagerImpl(FlashlightProbeClientMediator.class);
     private static FlashlightProbeClientMediator _me = new FlashlightProbeClientMediator();
-    private AtomicInteger clientIdGenerator =
-            new AtomicInteger(0);
-    private static ConcurrentHashMap<Integer, Object> clients =
-            new ConcurrentHashMap<>();
+
+    private static final ClassValue<AtomicBoolean> UNSERVED_WARNED = new ClassValue<AtomicBoolean>() {
+        @Override
+        protected AtomicBoolean computeValue(Class<?> type) {
+            return new AtomicBoolean();
+        }
+    };
 
     @Override
     public void postConstruct() {
@@ -102,10 +100,6 @@ public class FlashlightProbeClientMediator
         return _me;
     }
 
-    public static Object getClient(int id) {
-        return clients.get(id);
-    }
-
     @Override
     public Collection<ProbeClientMethodHandle> registerListener(Object listener) {
         return (registerListener(listener, null));
@@ -114,155 +108,70 @@ public class FlashlightProbeClientMediator
     @Override
     public Collection<ProbeClientMethodHandle> registerListener(Object listener, String invokerId) {
 
-        List<ProbeClientMethodHandle> pcms = new ArrayList<>();
-        List<FlashlightProbe> probesRequiringClassTransformation = new ArrayList<>();
-        if (invokerId != null) {
-            invokerId = FlashlightUtils.getUniqueInvokerId(invokerId);
+        // Phase 1: validate everything; nothing is added to a dispatcher
+        List<ProbeClientMethodHandle> handles = invokerId == null
+                ? ProbeDispatchers.bindListener(listener)
+                : KeyedDispatch.bindListener(listener, invokerId);
+        List<String> unserved = unservedProbes(listener);
+        if (!unserved.isEmpty()) {
+            warnOncePerClass(listener.getClass(), unserved);
+            throw new RuntimeException(localStrings.getLocalString("probeNotRegistered",
+                    "Probe is not registered: {0}", unserved.get(0)));
         }
-        registerJavaListener(listener, pcms, probesRequiringClassTransformation, invokerId);
-        transformProbes(listener, probesRequiringClassTransformation);
 
+        // Phase 2: register; on failure undo what was done
+        List<ProbeClientMethodHandle> pcms = new ArrayList<>(handles.size());
+        try {
+            for (ProbeClientMethodHandle handle : handles) {
+                handle.enable();
+                pcms.add(handle);
+            }
+        }
+        catch (RuntimeException ex) {
+            for (ProbeClientMethodHandle handle : pcms) {
+                try {
+                    handle.disable();
+                }
+                catch (RuntimeException ignored) {
+                    // best effort, the original failure is the one to report
+                }
+            }
+            throw ex;
+        }
         return pcms;
     }
 
-    public Collection<ProbeClientMethodHandle> registerDTraceListener(FlashlightProbeProvider propro) {
-
-        List<ProbeClientMethodHandle> pcms = new ArrayList<>();
-        List<FlashlightProbe> probesRequiringClassTransformation = new ArrayList<>();
-
-        Object listener = registerDTraceListener(propro, pcms, probesRequiringClassTransformation);
-        transformProbes(listener, probesRequiringClassTransformation);
-
-        return pcms;
-    }
-
-    private void registerJavaListener(
-            Object listener,
-            List<ProbeClientMethodHandle> pcms,
-            List<FlashlightProbe> probesRequiringClassTransformation,
-            String invokerId) {
-
-        List<MethodProbe> methodProbePairs =
-                handleListenerAnnotations(listener.getClass(), invokerId);
-
-        if (methodProbePairs.isEmpty()) {
-            return;
-        }
-
-        for (MethodProbe mp : methodProbePairs) {
-            FlashlightProbe probe = mp.probe;
-            ProbeClientInvoker invoker = ProbeClientInvokerFactory.createInvoker(listener, mp.method, probe);
-            ProbeClientMethodHandleImpl hi = new ProbeClientMethodHandleImpl(invoker.getId(), invoker, probe);
-            pcms.add(hi);
-
-            if (probe.addInvoker(invoker))
-                probesRequiringClassTransformation.add(probe);
-        }
-    }
-
-    private Object registerDTraceListener(
-            FlashlightProbeProvider propro,
-            List<ProbeClientMethodHandle> pcms,
-            List<FlashlightProbe> probesRequiringClassTransformation) {
-
-        // The "listener" needs to be registered against every Probe in propro...
-
-        Collection<FlashlightProbe> probes = propro.getProbes();
-        Object listener = null;
-
-        for (FlashlightProbe probe : probes) {
-            ProbeClientInvoker invoker = ProbeClientInvokerFactory.createDTraceInvoker(probe);
-            ProbeClientMethodHandleImpl hi = new ProbeClientMethodHandleImpl(invoker.getId(), invoker, probe);
-            pcms.add(hi);
-
-            if (probe.addInvoker(invoker))
-                probesRequiringClassTransformation.add(probe);
-
-            if (listener == null)
-                listener = probe.getDTraceProviderImpl();    // all the probes in propro have the same "listener"
-        }
-
-        return listener;
-    }
-
-    @Override
-    public void transformProbes(Object listener, List<FlashlightProbe> probes) {
-        if (probes.isEmpty())
-            return;
-
-        int clientID = clientIdGenerator.incrementAndGet();
-        clients.put(clientID, listener);
-
-        for (FlashlightProbe probe : probes) {
-            Class<?> clz = probe.getProviderClazz();
-            ProbeProviderClassFileTransformer transformer =
-                    ProbeProviderClassFileTransformer.getInstance(clz);
-            try {
-                transformer.addProbe(probe);
+    /**
+     * The probe strings of the @ProbeListener methods that no generated provider serves: the
+     * probe belongs to a provider that is no generated interface, or that is not known yet.
+     */
+    private static List<String> unservedProbes(Object listener) {
+        Set<String> result = new TreeSet<>();
+        for (Method method : listener.getClass().getMethods()) {
+            ProbeListener probeAnn = method.getAnnotation(ProbeListener.class);
+            if (probeAnn == null || method.isBridge() || method.isSynthetic()) {
+                continue;
             }
-            catch (Exception ex) {
-                logger.log(Level.SEVERE, BAD_TRANSFORM, ex);
+            String probeString = probeAnn.value();
+            if (probeString != null && !ProbeDispatchers.isMigratedProbe(probeString)) {
+                result.add(probeString);
             }
+        }
+        return new ArrayList<>(result);
+    }
+
+    private static void warnOncePerClass(Class<?> listenerClass, List<String> probes) {
+        if (UNSERVED_WARNED.get(listenerClass).compareAndSet(false, true)) {
+            logger.log(Level.WARNING, FlashlightLoggerInfo.LISTENER_PROBES_NOT_SERVED,
+                    new Object[]{listenerClass.getName(), String.join(", ", probes)});
         }
     }
 
     /**
-     * Pick out all methods in the listener with the correct annotation, look up
-     * the referenced Probe and return a list of all such pairs. Validate that
-     * the methods really do matchup properly.
-     *
-     * @throws RuntimeException if there is any serious problem.
-     * @param listenerClass
-     * @return
+     * Kept for source compatibility. Probes are delivered by generated dispatchers, no class is
+     * transformed any more.
      */
-    private List<MethodProbe> handleListenerAnnotations(Class listenerClass, String invokerId) {
-
-        List<MethodProbe> mp = new LinkedList<>();
-
-        for (Method method : listenerClass.getMethods()) {
-            ProbeListener probeAnn = method.getAnnotation(ProbeListener.class);
-
-            if (probeAnn == null)
-                continue;
-
-            String probeString = probeAnn.value();
-            if (probeString == null)
-                continue;
-
-            if (invokerId != null) {
-                String[] strArr = probeString.split(":");
-                probeString = strArr[0] + ":"
-                        + strArr[1] + ":"
-                        + strArr[2] + invokerId + ":"
-                        + strArr[3];
-            }
-
-            FlashlightProbe probe = probeRegistry.getProbe(probeString);
-            if (probe == null) {
-                String errStr = localStrings.getLocalString("probeNotRegistered",
-                        "Probe is not registered: {0}", probeString);
-                throw new RuntimeException(errStr);
-            }
-            mp.add(new MethodProbe(method, probe));
-        }
-
-        return mp;
-    }
-
-    // this is just used internally for cleanly organizing the code.
-    // It throws RuntimeException because this module was specifically architected
-    // to *not* use the Java Exception mechanism for errors.
-    private static class MethodProbe {
-
-        MethodProbe(Method m, FlashlightProbe p) {
-            method = m;
-            probe = p;
-            String err = ReflectUtils.equalSignatures(method, p.getProbeMethod());
-
-            if (err != null)
-                throw new RuntimeException(Strings.get("method_mismatch", err));
-        }
-        Method method;
-        FlashlightProbe probe;
+    @Override
+    public void transformProbes(Object listener, List<FlashlightProbe> probes) {
     }
 }

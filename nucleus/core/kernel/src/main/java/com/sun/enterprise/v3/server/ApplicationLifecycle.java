@@ -81,6 +81,7 @@ import org.glassfish.deployment.common.DeploymentUtils;
 import org.glassfish.deployment.monitor.DeploymentLifecycleProbeProvider;
 import org.glassfish.deployment.versioning.VersioningSyntaxException;
 import org.glassfish.deployment.versioning.VersioningUtils;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.hk2.api.MultiException;
 import org.glassfish.hk2.api.PostConstruct;
 import org.glassfish.hk2.api.PreDestroy;
@@ -217,7 +218,7 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
 
     @Override
     public void postConstruct() {
-        deploymentLifecycleProbeProvider = new DeploymentLifecycleProbeProvider();
+        deploymentLifecycleProbeProvider = ProbeDispatchers.get(DeploymentLifecycleProbeProvider.class);
         alcInterceptors = habitat.getAllServices(ApplicationLifecycleInterceptor.class);
 
         // initialize listening services before application startup

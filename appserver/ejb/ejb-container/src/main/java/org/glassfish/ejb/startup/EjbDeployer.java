@@ -67,6 +67,7 @@ import org.glassfish.ejb.deployment.descriptor.EjbDescriptor;
 import org.glassfish.ejb.security.application.EJBSecurityManager;
 import org.glassfish.ejb.security.application.EjbSecurityProbeProvider;
 import org.glassfish.ejb.security.factory.EJBSecurityManagerFactory;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.hk2.api.PostConstruct;
 import org.glassfish.internal.api.ServerContext;
 import org.glassfish.internal.data.ApplicationInfo;
@@ -137,7 +138,7 @@ public class EjbDeployer extends JavaEEDeployer<EjbContainerStarter, EjbApplicat
 
     private static final LocalStringManagerImpl localStrings = new LocalStringManagerImpl(EjbDeployer.class);
 
-    private final EjbSecurityProbeProvider probeProvider = new EjbSecurityProbeProvider();
+    private final EjbSecurityProbeProvider probeProvider = ProbeDispatchers.get(EjbSecurityProbeProvider.class);
 
     /**
      * Constructor

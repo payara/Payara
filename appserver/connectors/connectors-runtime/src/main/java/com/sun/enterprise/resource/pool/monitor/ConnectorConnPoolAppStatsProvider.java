@@ -37,11 +37,10 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2017] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.resource.pool.monitor;
 
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.RangeStatistic;
@@ -68,7 +67,7 @@ import org.glassfish.resourcebase.resources.api.PoolInfo;
 @AMXMetadata(type="connector-connection-pool-app-mon", group="monitoring")
 @ManagedObject
 @Description("Connector Connection Pool Application based Statistics")
-public class ConnectorConnPoolAppStatsProvider {
+public class ConnectorConnPoolAppStatsProvider implements ConnectorConnPoolAppProbeProvider {
     private RangeStatisticImpl numConnUsed = new RangeStatisticImpl(
             0, 0, 0,
             "NumConnUsed", StatisticImpl.UNIT_COUNT, "Provides connection usage " +
@@ -82,7 +81,6 @@ public class ConnectorConnPoolAppStatsProvider {
     private CountStatisticImpl numConnReleased = new CountStatisticImpl(
             "NumConnReleased", StatisticImpl.UNIT_COUNT, "Number of logical " +
             "connections released to the pool.");
-    private static final String JCA_APP_PROBE_LISTENER = "glassfish:connector-pool:applications:";
 
     private String poolName;
     private String appName;
@@ -100,7 +98,7 @@ public class ConnectorConnPoolAppStatsProvider {
         return this.appName;
     }
 
-    @ProbeListener(JCA_APP_PROBE_LISTENER + "decrementConnectionUsedEvent")
+    @Override
     public void decrementConnectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) {
@@ -121,7 +119,7 @@ public class ConnectorConnPoolAppStatsProvider {
      * @param poolName
      * @param appName
      */
-    @ProbeListener(JCA_APP_PROBE_LISTENER + "connectionUsedEvent")
+    @Override
     public void connectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) {
@@ -139,7 +137,7 @@ public class ConnectorConnPoolAppStatsProvider {
     /**
      * When a connection is acquired increment counter
      */
-    @ProbeListener(JCA_APP_PROBE_LISTENER + "connectionAcquiredEvent")
+    @Override
     public void connectionAcquiredEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) {
@@ -153,7 +151,7 @@ public class ConnectorConnPoolAppStatsProvider {
     /**
      * When a connection is released increment counter
      */
-    @ProbeListener(JCA_APP_PROBE_LISTENER + "connectionReleasedEvent")
+    @Override
     public void connectionReleasedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) {

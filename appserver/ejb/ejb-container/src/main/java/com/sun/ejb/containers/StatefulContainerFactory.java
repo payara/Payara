@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package com.sun.ejb.containers;
 
 import java.io.File;
@@ -483,7 +485,15 @@ public class StatefulContainerFactory extends BaseContainerFactory
     SecurityManager sm = getSecurityManager(ejbDescriptor);
     sfsbContainer = new StatefulSessionContainer(ejbDescriptor, loader, sm);
     buildComponents(ipAddress, port, deployContext);
-    sfsbContainer.initializeHome();
+    try {
+      sfsbContainer.initializeHome();
+    } catch (Exception | Error e) {
+      // a container that fails to create is never undeployed: shut it down to close its pool or cache
+      // and its timers, and release what its monitoring registered even if the shutdown stopped early
+      sfsbContainer.onShutdown();
+      sfsbContainer.unregisterProbeListeners();
+      throw e;
+    }
     return sfsbContainer;
   }
 

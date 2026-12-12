@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.connectors.work.monitor;
 
 import org.glassfish.gmbal.AMXMetadata;
@@ -49,7 +51,6 @@ import org.glassfish.external.statistics.impl.StatisticImpl;
 import org.glassfish.external.statistics.impl.RangeStatisticImpl;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.RangeStatistic;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 
 /**
@@ -60,10 +61,9 @@ import org.glassfish.external.probe.provider.annotations.ProbeParam;
 @AMXMetadata(type="connector-service-mon", group="monitoring")
 @ManagedObject
 @Description("Connector Container Work Management Statistics")
-public class WorkManagementStatsProvider {
+public class WorkManagementStatsProvider implements WorkManagementProbeProvider {
 
     private String moduleName; //ra-name
-    private static final String DOTTED_NAME = "glassfish:jca:work-management:";
 
     public WorkManagementStatsProvider(String moduleName) {
         this.moduleName = moduleName;
@@ -135,7 +135,7 @@ public class WorkManagementStatsProvider {
     }
 
 
-    @ProbeListener(DOTTED_NAME + "workSubmitted")
+    @Override
     public void workSubmitted(
             @ProbeParam("raName") String raName
     ) {
@@ -144,7 +144,7 @@ public class WorkManagementStatsProvider {
         }
     }
 
-    @ProbeListener(DOTTED_NAME + "workQueued")
+    @Override
     public void workQueued(
             @ProbeParam("raName") String raName
     ) {
@@ -156,7 +156,7 @@ public class WorkManagementStatsProvider {
     }
 
 
-    @ProbeListener(DOTTED_NAME + "workWaitedFor")
+    @Override
     public void workWaitedFor(
             @ProbeParam("raName") String raName,
             @ProbeParam("elapsedTime") long elapsedTime
@@ -166,7 +166,7 @@ public class WorkManagementStatsProvider {
         }
     }
 
-    @ProbeListener(DOTTED_NAME + "workDequeued")
+    @Override
     public void workDequeued(
             @ProbeParam("raName") String raName
     ) {
@@ -177,7 +177,7 @@ public class WorkManagementStatsProvider {
         }
     }
 
-    @ProbeListener(DOTTED_NAME + "workProcessingStarted")
+    @Override
     public void workProcessingStarted(
             @ProbeParam("raName") String raName
     ) {
@@ -188,7 +188,7 @@ public class WorkManagementStatsProvider {
         }
     }
 
-    @ProbeListener(DOTTED_NAME + "workProcessingCompleted")
+    @Override
     public void workProcessingCompleted(
             @ProbeParam("raName") String raName
     ) {
@@ -199,7 +199,7 @@ public class WorkManagementStatsProvider {
         }
     }
 
-    @ProbeListener(DOTTED_NAME + "workProcessed")
+    @Override
     public void workProcessed(
             @ProbeParam("raName") String raName
     ) {
@@ -209,7 +209,7 @@ public class WorkManagementStatsProvider {
     }
 
 
-    @ProbeListener(DOTTED_NAME + "workTimedOut")
+    @Override
     public void workTimedOut(
             @ProbeParam("raName") String raName
     ) {

@@ -37,11 +37,10 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2019] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.deployment.monitor;
 
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.RangeStatistic;
@@ -67,7 +66,7 @@ import java.util.logging.Logger;
 @AMXMetadata(type="deployment-mon", group="monitoring")
 @ManagedObject
 @Description("Deployment Module Statistics")
-public class DeploymentLifecycleStatsProvider {
+public class DeploymentLifecycleStatsProvider implements DeploymentLifecycleProbeProvider {
 
     public static final Logger deplLogger = org.glassfish.deployment.common.DeploymentContextImpl.deplLogger;
 
@@ -158,7 +157,7 @@ public class DeploymentLifecycleStatsProvider {
         return appsInfoStat;
     }
 
-    @ProbeListener("glassfish:deployment:lifecycle:applicationDeployedEvent")
+    @Override
     public void applicationDeployedEvent(
                     @ProbeParam("appName") String appName,
                     @ProbeParam("appType") String appType,
@@ -180,7 +179,7 @@ public class DeploymentLifecycleStatsProvider {
         totalApplicationsDeployedCount.increment();
     }
 
-    @ProbeListener("glassfish:deployment:lifecycle:applicationUndeployedEvent")
+    @Override
     public void applicationUndeployedEvent(
                     @ProbeParam("appName") String appName,
                     @ProbeParam("appType") String appType) {

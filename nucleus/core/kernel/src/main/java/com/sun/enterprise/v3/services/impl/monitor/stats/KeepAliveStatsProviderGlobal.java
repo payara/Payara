@@ -38,9 +38,10 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.v3.services.impl.monitor.stats;
 
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.gmbal.AMXMetadata;
 import org.glassfish.gmbal.Description;
@@ -60,7 +61,6 @@ public class KeepAliveStatsProviderGlobal extends KeepAliveStatsProvider {
         super(name);
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:setMaxCountRequestsEvent")
     @Override
     public void setMaxCountRequestsEvent(
             @ProbeParam("listenerName") String listenerName,
@@ -68,7 +68,6 @@ public class KeepAliveStatsProviderGlobal extends KeepAliveStatsProvider {
         maxRequestsCount.setCount(max);
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:setTimeoutInSecondsEvent")
     @Override
     public void setTimeoutInSecondsEvent(
             @ProbeParam("listenerName") String listenerName,
@@ -76,38 +75,32 @@ public class KeepAliveStatsProviderGlobal extends KeepAliveStatsProvider {
         this.timeoutInSeconds.setCount(timeoutInSeconds);
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountConnectionsEvent")
     @Override
     public void incrementCountConnectionsEvent(@ProbeParam("listenerName") String listenerName) {
         keepAliveConnectionsCount.increment();
         totalKeepAliveConnectionsCount.increment();
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:decrementCountConnectionsEvent")
     @Override
     public void decrementCountConnectionsEvent(@ProbeParam("listenerName") String listenerName) {
         keepAliveConnectionsCount.decrement();
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountFlushesEvent")
     @Override
     public void incrementCountFlushesEvent(@ProbeParam("listenerName") String listenerName) {
 //        flushesCount.increment();
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountHitsEvent")
     @Override
     public void incrementCountHitsEvent(@ProbeParam("listenerName") String listenerName) {
         hitsCount.increment();
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountRefusalsEvent")
     @Override
     public void incrementCountRefusalsEvent(@ProbeParam("listenerName") String listenerName) {
         refusalsCount.increment();
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountTimeoutsEvent")
     @Override
     public void incrementCountTimeoutsEvent(@ProbeParam("listenerName") String listenerName) {
         timeoutsCount.increment();

@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package com.sun.ejb.monitoring.probes;
 
 import org.glassfish.external.probe.provider.annotations.*;
@@ -50,24 +52,24 @@ import org.glassfish.gmbal.Description;
  * @author Marina Vatkina
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="ejb", probeProviderName="pool")
-public class EjbPoolProbeProvider {
+public interface EjbPoolProbeProvider {
 
     @Probe(name="objectAddedEvent")
-    public void ejbObjectAddedEvent(
+    default void ejbObjectAddedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName) {}
 
     @Probe(name="objectAddFailedEvent")
-    public void ejbObjectAddFailedEvent(
+    default void ejbObjectAddFailedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName) {}
 
     @Probe(name="objectDestroyedEvent")
-    public void ejbObjectDestroyedEvent(
+    default void ejbObjectDestroyedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,

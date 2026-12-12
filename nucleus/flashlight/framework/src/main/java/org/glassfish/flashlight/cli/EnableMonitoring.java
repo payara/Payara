@@ -50,7 +50,7 @@ import org.glassfish.api.ActionReport;
 import org.glassfish.api.I18n;
 import org.glassfish.api.Param;
 import org.glassfish.config.support.*;
-import org.glassfish.flashlight.impl.client.AgentAttacher;
+import org.glassfish.flashlight.FlashlightLoggerInfo;
 import org.glassfish.internal.api.*;
 import org.glassfish.internal.config.UnprocessedConfigListener;
 import org.jvnet.hk2.annotations.Service;
@@ -60,7 +60,10 @@ import com.sun.enterprise.util.LocalStringManagerImpl;
 
 import java.beans.PropertyChangeEvent;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.logging.Level;
 
 import com.sun.enterprise.config.serverbeans.MonitoringService;
 
@@ -93,15 +96,15 @@ public class EnableMonitoring implements AdminCommand, AdminCommandSecurity.Prea
 
     @Param(name = "target", optional = true, defaultValue = SystemPropertyConstants.DAS_SERVER_NAME)
     String target;
-    @Param(optional = true)
+    @Param(optional = true, obsolete = true)
     private String pid;
-    @Param(optional = true)
+    @Param(optional = true, obsolete = true)
     private String options;
     @Param(optional = true)
     private String modules;
     @Param(optional = true)
     private Boolean mbean;
-    @Param(optional = true)
+    @Param(optional = true, obsolete = true)
     private Boolean dtrace;
     @Param(optional = true)
     private Boolean otel;
@@ -142,27 +145,7 @@ public class EnableMonitoring implements AdminCommand, AdminCommandSecurity.Prea
     public void execute(AdminCommandContext context) {
         ActionReport report = context.getActionReport();
 
-        int pidInt = -1;
-
-        try {
-            if (pid != null)
-                pidInt = Integer.parseInt(pid);
-        }
-        catch (Exception e) {
-            pidInt = -1;
-        }
-
-        if (options == null)
-            options = "";
-
-         if (!AgentAttacher.attachAgent(pidInt, options)) {
-            ActionReport.MessagePart part = report.getTopMessagePart().addChild();
-            part.setMessage(localStrings.getLocalString("attach.agent.exception",
-                    "Can't attach the agent to the JVM."));
-            report.setActionExitCode(ActionReport.ExitCode.FAILURE);
-            return;
-        }
-
+        warnAboutIgnoredOptions(report);
 
         // following ordering is deliberate to facilitate config change
         // event handling by monitoring infrastructure
@@ -195,11 +178,6 @@ public class EnableMonitoring implements AdminCommand, AdminCommandSecurity.Prea
             MonitoringConfig.setMBeanEnabled(ms, mbean.toString(), report);
         }
 
-        // dtrace-enabled
-        if (dtrace != null) {
-            MonitoringConfig.setDTraceEnabled(ms, dtrace.toString(), report);
-        }
-
         if (otel != null) {
             boolean changed = MonitoringConfig.setOpenTelemetryEnabled(ms, otel.toString(), report);
             if (changed) {
@@ -213,6 +191,27 @@ public class EnableMonitoring implements AdminCommand, AdminCommandSecurity.Prea
 
         // check and set monitoring-enabled to true
         MonitoringConfig.setMonitoringEnabled(ms, "true", report);
+    }
+
+    private void warnAboutIgnoredOptions(ActionReport report) {
+        List<String> ignored = new ArrayList<>();
+        if (pid != null) {
+            ignored.add("--pid");
+        }
+        if (options != null) {
+            ignored.add("--options");
+        }
+        if (dtrace != null) {
+            ignored.add("--dtrace");
+        }
+        if (ignored.isEmpty()) {
+            return;
+        }
+        String names = String.join(", ", ignored);
+        FlashlightLoggerInfo.getLogger().log(Level.WARNING, FlashlightLoggerInfo.IGNORED_OPTIONS, names);
+        report.appendMessage(localStrings.getLocalString("enable.monitoring.ignored.options",
+                "The option(s) {0} have no effect in this release and are ignored.", names));
+        report.setActionExitCode(ActionReport.ExitCode.WARNING);
     }
 
     private void setModuleMonitoringLevel(String moduleName, String level, ActionReport report) {
@@ -240,6 +239,4 @@ public class EnableMonitoring implements AdminCommand, AdminCommandSecurity.Prea
     private boolean isValidLevel(String level) {
         return ((level.equals("OFF")) || (level.equals("HIGH")) || (level.equals("LOW")));
     }
-
-    static final String FLASHLIGHT_AGENT_PATH = "lib/monitor/flashlight-agent.jar";
 }

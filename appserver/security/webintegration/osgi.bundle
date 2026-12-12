@@ -43,5 +43,3 @@ Import-Package: \
                         com.sun.logging.enterprise.system.core.security, \
                         com.sun.logging.enterprise.system.container.web, \
                         *
-# dependent flashlight package resolved at runtime
-DynamicImport-Package: org.glassfish.flashlight.provider

@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package org.glassfish.api.monitoring;
 
 /**
@@ -51,6 +53,4 @@ public interface ProbeProviderInfo {
     String      getModuleName();
     Class       getProviderClass();
     ProbeInfo[] getProbesInfo();
-    void        setDTraceInstrumented(boolean b);
-    boolean     isDTraceInstrumented();
 }
