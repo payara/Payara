@@ -836,7 +836,6 @@ public class MainHelper {
         private final static String HOTSWAP_TRANSFORMER = "org.hotswap.agent.util.HotswapTransformer";
 
         private final static String BUNDLE_CLASSLOADER = "org.apache.felix.framework.BundleWiringImpl$BundleClassLoader";
-        private final static String PROVIDER_GENERATOR_CLASSLOADER = "org.glassfish.flashlight.impl.core.ProviderSubClassImplGenerator$SubClassLoader";
         private final static String JDK_PLATFORM_CLASSLOADER = "jdk.internal.loader.ClassLoaders$PlatformClassLoader";
         private final static String JDK_APP_CLASSLOADER = "jdk.internal.loader.ClassLoaders$AppClassLoader";
         private final static String BOOTSTRAP_CLASSLOADER = "null";
@@ -863,7 +862,6 @@ public class MainHelper {
                     fld.setAccessible(true);
                     Set<String> skippedClassLoaders = (Set<String>) fld.get(null);
                     skippedClassLoaders.add(BUNDLE_CLASSLOADER);
-                    skippedClassLoaders.add(PROVIDER_GENERATOR_CLASSLOADER);
                     skippedClassLoaders.add(JDK_PLATFORM_CLASSLOADER);
                     skippedClassLoaders.add(JDK_APP_CLASSLOADER);
                     skippedClassLoaders.add(BOOTSTRAP_CLASSLOADER);

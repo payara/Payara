@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) 2016-2021 Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2016-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -68,7 +68,7 @@ public class RuntimeOptions {
     public static void printHelp() {
         ArrayList<String> output = new ArrayList<>();
         for (RUNTIME_OPTION option : RUNTIME_OPTION.values()) {
-            String entry = "--" + rightPad(option.name(), findLongestOption() + 3);
+            String entry = "--" + rightPad(option.switchName(), findLongestOption() + 3);
             entry += " ";
             try {
                 entry += commandoptions.getString(option.name());
@@ -103,7 +103,7 @@ public class RuntimeOptions {
             if (arg.startsWith("--")) {
                 // this is a command switch
                 try {
-                    RUNTIME_OPTION option = RUNTIME_OPTION.valueOf(arg.substring(2).toLowerCase());
+                    RUNTIME_OPTION option = RUNTIME_OPTION.fromSwitch(arg.substring(2));
                     String value = null;
                     if (option.hasFollowingValue()) {
                         if (!option.followingValueIsOptional()) {
@@ -148,8 +148,8 @@ public class RuntimeOptions {
         int longest = 0;
 
         for (RUNTIME_OPTION option : RUNTIME_OPTION.values()) {
-            if (option.name().length() > longest) {
-                longest = option.name().length();
+            if (option.switchName().length() > longest) {
+                longest = option.switchName().length();
             }
         }
         return longest;

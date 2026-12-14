@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) 2016-2025 Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2016-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -38,6 +38,9 @@
  * holder.
  */
 package fish.payara.micro.cmd.options;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * ENUM used for command line switches for Payara Micro
@@ -114,7 +117,27 @@ public enum RUNTIME_OPTION {
     globalcontextroot(true),
     warmup(false),
     hotdeploy(false),
-    nohazelcast(false);
+    nohazelcast(false),
+    monitoring(false),
+    monitoringmodulelevels(true, new MonitoringModuleLevelsValidator());
+
+    private static final String MONITORING_MODULE_LEVELS_SWITCH = "monitoring-module-levels";
+
+    private static final Map<String, RUNTIME_OPTION> ALIASES = new HashMap<>();
+
+    static {
+        ALIASES.put(MONITORING_MODULE_LEVELS_SWITCH, monitoringmodulelevels);
+    }
+
+    static RUNTIME_OPTION fromSwitch(String name) {
+        String lowerCase = name.toLowerCase();
+        RUNTIME_OPTION alias = ALIASES.get(lowerCase);
+        return alias != null ? alias : valueOf(lowerCase);
+    }
+
+    String switchName() {
+        return this == monitoringmodulelevels ? MONITORING_MODULE_LEVELS_SWITCH : name();
+    }
 
     RUNTIME_OPTION(boolean hasValue) {
         this(hasValue, new Validator());

@@ -87,15 +87,31 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>fish.payara.server.internal.flashlight</groupId>
+                            <artifactId>flashlight-dispatch-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.glassfish.annotations</groupId>
+                            <artifactId>logging-annotation-processor</artifactId>
+                            <version>${logging-annotation-processor.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
                     <archive>
                         <manifestEntries>
-                            <probe-provider-class-names>
-                                org.glassfish.ejb.security.application.EjbSecurityProbeProvider
-                            </probe-provider-class-names>
+                            <probe-provider-class-names>org.glassfish.ejb.security.application.EjbSecurityProbeProvider,com.sun.ejb.monitoring.probes.EjbMonitoringProbeProvider,com.sun.ejb.monitoring.probes.EjbTimedObjectProbeProvider,com.sun.ejb.monitoring.probes.EjbCacheProbeProvider,com.sun.ejb.monitoring.probes.EjbPoolProbeProvider</probe-provider-class-names>
                         </manifestEntries>
                     </archive>
                 </configuration>
@@ -261,6 +277,18 @@
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-api</artifactId>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>fish.payara.server.internal.flashlight</groupId>
+            <artifactId>flashlight-framework</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>fish.payara.server.internal.flashlight</groupId>
+            <artifactId>flashlight-dispatch-generator</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+            <optional>true</optional>
         </dependency>
     </dependencies>
 </project>

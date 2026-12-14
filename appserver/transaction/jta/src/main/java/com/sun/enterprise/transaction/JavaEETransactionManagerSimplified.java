@@ -83,6 +83,7 @@ import org.glassfish.api.invocation.ResourceHandler;
 import org.glassfish.common.util.Constants;
 import org.glassfish.external.probe.provider.PluginPoint;
 import org.glassfish.external.probe.provider.StatsProviderManager;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.hk2.api.IterableProvider;
 import org.glassfish.hk2.api.PostConstruct;
 import org.glassfish.hk2.api.Rank;
@@ -314,7 +315,7 @@ public class JavaEETransactionManagerSimplified
             // ignore
         }
 
-        monitor = new TransactionServiceProbeProvider();
+        monitor = ProbeDispatchers.get(TransactionServiceProbeProvider.class);
     }
 
     /**

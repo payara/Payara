@@ -129,7 +129,6 @@
 
         <!-- Java Business Integration (JBI) is a specification for an approach to implementing a service-oriented architecture (SOA).  -->
         <glassfish-management-api.version>3.3.0.payara-p1</glassfish-management-api.version>
-        <btrace.version>1.2.3</btrace.version>
         <opendmk.version>1.0-b01-ea</opendmk.version>
         <ha-api.version>3.2.0</ha-api.version>
         <mockito.version>5.24.0</mockito.version>
@@ -713,16 +712,6 @@ Parent is ${project.parent}</echo>
                 <groupId>javax.help</groupId>
                 <artifactId>javahelp</artifactId>
                 <version>2.0.05</version>
-            </dependency>
-            <dependency>
-                <groupId>com.sun.tools.btrace</groupId>
-                <artifactId>btrace-agent</artifactId>
-                <version>${btrace.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.sun.tools.btrace</groupId>
-                <artifactId>btrace-boot</artifactId>
-                <version>${btrace.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.glassfish.external</groupId>

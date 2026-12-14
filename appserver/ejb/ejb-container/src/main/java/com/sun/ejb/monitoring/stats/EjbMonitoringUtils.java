@@ -45,6 +45,7 @@ import org.glassfish.external.probe.provider.PluginPoint;
 import org.glassfish.external.probe.provider.StatsProviderManager;
 
 import java.lang.reflect.Method;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -62,6 +63,9 @@ public class EjbMonitoringUtils {
     static final String APPLICATION_NODE = "applications" + NODE;
     static final String EJB_MONITORING_NODE = "ejb-container";
     static final String METHOD_NODE = NODE + "bean-methods" + NODE;
+
+    private static final String KEY_SEP = ":";
+    private static final AtomicLong DEPLOYMENT_TOKENS = new AtomicLong();
 
 
     static String registerComponent(String appName, String moduleName,
@@ -166,12 +170,22 @@ public class EjbMonitoringUtils {
         return beanSubTreeNode;
     }
 
-    public static String getInvokerId(String appName, String modName, String beanName) {
-        if (appName == null) {
-            return "_" + modName + "_" + beanName;
-        }
+    /**
+     * @return the next per-container deployment token; read once by each container, so that a
+     * redeployed bean never shares a probe dispatcher with its predecessor
+     */
+    public static long nextDeploymentToken() {
+        return DEPLOYMENT_TOKENS.incrementAndGet();
+    }
 
-        return "_" + appName + "_" + modName + "_" + beanName;
+    /**
+     * The dispatch key of one container: token:app-or-empty:module:bean. The per-container token alone is the
+     * identity; the names are there for readability only, and they may contain ':' (versioned application names
+     * do), which is harmless because the token is unique. The key is runtime only: never stored or sent, and not
+     * used for any monitoring name.
+     */
+    public static String getInvokerId(long deploymentToken, String appName, String modName, String beanName) {
+        return deploymentToken + KEY_SEP + (appName == null ? "" : appName) + KEY_SEP + modName + KEY_SEP + beanName;
     }
 
 

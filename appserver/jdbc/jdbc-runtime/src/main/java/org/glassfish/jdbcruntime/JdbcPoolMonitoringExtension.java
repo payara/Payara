@@ -50,6 +50,7 @@ import jakarta.inject.Provider;
 
 import org.glassfish.external.probe.provider.PluginPoint;
 import org.glassfish.external.probe.provider.StatsProviderManager;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.jdbc.config.JdbcConnectionPool;
 import org.glassfish.jdbc.pool.monitor.JdbcConnPoolAppProbeProvider;
 import org.glassfish.jdbc.pool.monitor.JdbcConnPoolAppStatsProvider;
@@ -169,7 +170,7 @@ public class JdbcPoolMonitoringExtension implements ConnectionPoolMonitoringExte
         ConnectionPoolAppProbeProvider probeAppProvider = null;
         ResourcePool pool = runtime.getConnectionPoolConfig(poolInfo);
         if (pool instanceof JdbcConnectionPool) {
-            probeAppProvider = new JdbcConnPoolAppProbeProvider();
+            probeAppProvider = ProbeDispatchers.get(JdbcConnPoolAppProbeProvider.class);
             JdbcConnPoolAppStatsProvider jdbcPoolAppStatsProvider =
                     new JdbcConnPoolAppStatsProvider(poolInfo, appName);
             StatsProviderManager.register(
@@ -199,7 +200,7 @@ public class JdbcPoolMonitoringExtension implements ConnectionPoolMonitoringExte
 
     @Override
     public JdbcConnPoolProbeProvider createProbeProvider() {
-        return new JdbcConnPoolProbeProvider();
+        return ProbeDispatchers.get(JdbcConnPoolProbeProvider.class);
     }
 
 

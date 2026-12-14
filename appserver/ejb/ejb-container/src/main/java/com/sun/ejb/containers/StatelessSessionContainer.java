@@ -175,7 +175,7 @@ public class StatelessSessionContainer extends BaseContainer {
 
     @Override
     protected EjbMonitoringStatsProvider getMonitoringStatsProvider(String appName, String modName, String ejbName) {
-        return new StatelessSessionBeanStatsProvider(this, getContainerId(), appName, modName, ejbName);
+        return new StatelessSessionBeanStatsProvider(this, getContainerId(), containerInfo.invokerId, appName, modName, ejbName);
     }
 
     @Override
@@ -241,7 +241,7 @@ public class StatelessSessionContainer extends BaseContainer {
     protected void registerMonitorableComponents() {
         super.registerMonitorableComponents();
         poolProbeListener = new EjbPoolStatsProvider( //
-            pool, getContainerId(), containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
+            pool, getContainerId(), containerInfo.invokerId, containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
         poolProbeListener.register();
         _logger.log(Level.FINE, "[SLSB Container] registered monitorable");
     }

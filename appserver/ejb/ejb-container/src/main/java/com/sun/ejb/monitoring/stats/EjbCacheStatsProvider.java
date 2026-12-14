@@ -37,10 +37,11 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.monitoring.stats;
 
+import com.sun.ejb.monitoring.probes.EjbCacheProbeProvider;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -63,7 +64,7 @@ import org.glassfish.gmbal.*;
 @AMXMetadata(type="bean-cache-mon", group="monitoring", isSingleton=false)
 @ManagedObject
 @Description("Bean Cache Statistics")
-public class EjbCacheStatsProvider {
+public class EjbCacheStatsProvider implements EjbCacheProbeProvider {
 
     private CountStatisticImpl expiredSessionsRemovedStat = new CountStatisticImpl(
             "NumExpiredSessionsRemoved", "count", 
@@ -92,6 +93,7 @@ public class EjbCacheStatsProvider {
     private static final Logger _logger = EjbContainerUtilImpl.getLogger();
 
     private long beanId;
+    private String invokerId;
     private String appName = null;
     private String moduleName = null;
     private String beanName = null;
@@ -99,10 +101,11 @@ public class EjbCacheStatsProvider {
     private EjbCacheStatsProviderDelegate delegate;
 
     public EjbCacheStatsProvider(EjbCacheStatsProviderDelegate delegate, long beanId,
-            String appName, String moduleName, String beanName) {
+            String invokerId, String appName, String moduleName, String beanName) {
 
         this.delegate = delegate;
         this.beanId = beanId;
+        this.invokerId = invokerId;
         this.appName = appName;
         this.moduleName = moduleName;
         this.beanName = beanName;
@@ -124,7 +127,6 @@ public class EjbCacheStatsProvider {
     }
 
     public void register() {
-        String invokerId = EjbMonitoringUtils.getInvokerId(appName, moduleName, beanName);
         String node = EjbMonitoringUtils.registerSubComponent(
                 appName, moduleName, beanName, "bean-cache", this, invokerId);
         if (node != null) {
@@ -184,7 +186,7 @@ public class EjbCacheStatsProvider {
         return passivationSuccess;
     }
 
-    @ProbeListener("glassfish:ejb:cache:beanPassivatedEvent")
+    @Override
     public void ejbBeanPassivatedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -201,7 +203,7 @@ public class EjbCacheStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:cache:expiredSessionsRemovedEvent")
+    @Override
     public void ejbExpiredSessionsRemovedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,

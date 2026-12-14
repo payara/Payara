@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.connectors.work.monitor;
 
@@ -52,47 +53,47 @@ import org.glassfish.external.probe.provider.annotations.ProbeParam;
  */
 
 @ProbeProvider(moduleProviderName = "glassfish", moduleName = "jca", probeProviderName = "work-management")
-public class WorkManagementProbeProvider {
+public interface WorkManagementProbeProvider {
 
 
     @Probe(name = "workSubmitted")
-    public void workSubmitted(
+    default void workSubmitted(
             @ProbeParam("raName") String raName
     ) {}
 
     @Probe(name = "workQueued")
-    public void workQueued(
+    default void workQueued(
             @ProbeParam("raName") String raName
     ) {}
 
     @Probe(name = "workWaitedFor")
-    public void workWaitedFor(
+    default void workWaitedFor(
             @ProbeParam("raName") String raName,
             @ProbeParam("elapsedTime") long elapsedTime
     ) {}
 
     @Probe(name = "workDequeued")
-    public void workDequeued(
+    default void workDequeued(
             @ProbeParam("raName") String raName
     ) {}
 
     @Probe(name = "workProcessingStarted")
-    public void workProcessingStarted(
+    default void workProcessingStarted(
             @ProbeParam("raName") String raName
     ) {}
 
     @Probe(name = "workProcessingCompleted")
-    public void workProcessingCompleted(
+    default void workProcessingCompleted(
             @ProbeParam("raName") String raName
     ) {}
 
     @Probe(name = "workProcessed")
-    public void workProcessed(
+    default void workProcessed(
             @ProbeParam("raName") String raName
     ) {}
 
     @Probe(name = "workTimedOut")
-    public void workTimedOut(
+    default void workTimedOut(
             @ProbeParam("raName") String raName
     ) {}
 

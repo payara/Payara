@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-//Portions Copyright [2017] [Payara Foundation and/or its affiliates]
+//Portions Copyright 2017-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.util;
 
@@ -50,6 +50,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.glassfish.api.jdbc.SQLTraceListener;
 import org.glassfish.api.jdbc.SQLTraceRecord;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 
 /**
  * Implementation of SQLTraceListener to listen to events related to a sql
@@ -78,7 +79,7 @@ public class SQLTraceDelegator implements SQLTraceListener {
         this.poolName = poolName;
         this.appName = appName;
         this.moduleName = moduleName;
-        probeProvider = new SQLTraceProbeProvider();
+        probeProvider = ProbeDispatchers.get(SQLTraceProbeProvider.class);
     }
 
     public void setPoolName(String poolName) {

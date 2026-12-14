@@ -61,8 +61,6 @@ import org.glassfish.flashlight.client.ProbeClientMediator;
 import org.glassfish.flashlight.client.ProbeClientMethodHandle;
 import org.glassfish.flashlight.datatree.TreeNode;
 import org.glassfish.flashlight.datatree.factory.TreeNodeFactory;
-import org.glassfish.flashlight.provider.FlashlightProbe;
-import org.glassfish.flashlight.provider.ProbeRegistry;
 import org.glassfish.gmbal.AMXMetadata;
 import org.glassfish.gmbal.ManagedAttribute;
 import org.glassfish.gmbal.ManagedObjectManager;
@@ -98,7 +96,6 @@ public class StatsProviderManagerDelegateImpl extends MBeanListener.CallbackImpl
     protected ProbeClientMediator pcm;
     MonitoringService monitoringService;
     private final MonitoringRuntimeDataRegistry mrdr;
-    private final ProbeRegistry probeRegistry;
     private final String instanceName;
     private final TreeNode serverNode;
     private ObjectName monitoringServer;
@@ -108,13 +105,12 @@ public class StatsProviderManagerDelegateImpl extends MBeanListener.CallbackImpl
     private static final Logger LOGGER = getLogger();
     public static final LocalStringManagerImpl localStrings = new LocalStringManagerImpl(StatsProviderManagerDelegateImpl.class);
 
-    StatsProviderManagerDelegateImpl(ProbeClientMediator pcm, ProbeRegistry probeRegistry,
+    StatsProviderManagerDelegateImpl(ProbeClientMediator pcm,
             MonitoringRuntimeDataRegistry mrdr, String iName, MonitoringService monitoringService) {
         this.pcm = pcm;
         this.mrdr = mrdr;
         this.instanceName = iName;
         this.monitoringService = monitoringService;
-        this.probeRegistry = probeRegistry;
         //serverNode is special, construct that first if doesn't exist
         serverNode = constructServerPP();
         statsProviderRegistry = new StatsProviderRegistry(mrdr);
@@ -707,10 +703,7 @@ public class StatsProviderManagerDelegateImpl extends MBeanListener.CallbackImpl
 
     @Override
     public boolean hasListeners(String probeStr) {
-        FlashlightProbe probe = probeRegistry.getProbe(probeStr);
-        if (probe != null) {
-            return probe.isEnabled();
-        }
+        // probes are delivered by generated dispatchers; the server keeps no registry of probes to ask
         return false;
     }
 

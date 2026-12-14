@@ -121,24 +121,6 @@ public class MonitoringConfig {
     }
 
 
-    static void setDTraceEnabled(MonitoringService ms, 
-        final String enabled, final ActionReport report) {
-
-        try {
-            ConfigSupport.apply(new SingleConfigCode<MonitoringService>() {
-                public Object run(MonitoringService param)
-                throws PropertyVetoException, TransactionFailure {
-                    param.setDtraceEnabled(enabled);
-                    return param;
-                }
-            }, ms);
-        } catch(TransactionFailure tfe) {
-            report.setMessage(localStrings.getLocalString("disable.monitoring.exception",
-                "Encountered exception while setting dtrace-enabled to false {0}", tfe.getMessage()));
-            report.setActionExitCode(ActionReport.ExitCode.FAILURE);
-        }
-    }
-
     static void setMonitoringLevel(MonitoringService ms, 
         final String moduleName, final String level, final ActionReport report) {
 

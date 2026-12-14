@@ -37,10 +37,11 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.web.admin.monitor;
 
+import com.sun.enterprise.v3.services.impl.monitor.probes.ConnectionQueueProbeProvider;
 import org.glassfish.internal.api.Globals;
 import com.sun.enterprise.v3.services.impl.GrizzlyService;
 import com.sun.enterprise.v3.services.impl.monitor.GrizzlyMonitoring;
@@ -75,7 +76,7 @@ import org.glassfish.web.admin.LogFacade;
 @AMXMetadata(type="request-mon", group="monitoring")
 @ManagedObject
 @Description( "Web Container HTTP Service Statistics" )
-public class HttpServiceStatsProvider implements PostConstruct {
+public class HttpServiceStatsProvider implements PostConstruct, RequestProbeProvider, ConnectionQueueProbeProvider {
 
     private NetworkConfig networkConfig;
 
@@ -364,7 +365,7 @@ public class HttpServiceStatsProvider implements PostConstruct {
         return this.countOther;
     }
 
-    @ProbeListener("glassfish:web:http-service:dataReceivedEvent")
+    @Override
     public void dataReceivedEvent(
         @ProbeParam("size") int size,
         @ProbeParam("hostName") String hostName) {
@@ -373,7 +374,7 @@ public class HttpServiceStatsProvider implements PostConstruct {
         }
     }
 
-    @ProbeListener("glassfish:web:http-service:dataSentEvent")
+    @Override
     public void dataSentEvent(
         @ProbeParam("size") long size,
         @ProbeParam("hostName") String hostName) {
@@ -382,7 +383,7 @@ public class HttpServiceStatsProvider implements PostConstruct {
         }
     }
 
-    @ProbeListener("glassfish:web:http-service:requestStartEvent")
+    @Override
     public void requestStartEvent(
             @ProbeParam("appName") String appName,
             @ProbeParam("hostName") String hostName,
@@ -401,7 +402,7 @@ public class HttpServiceStatsProvider implements PostConstruct {
         }
     }
 
-    @ProbeListener("glassfish:web:http-service:requestEndEvent")
+    @Override
     public void requestEndEvent(
             @ProbeParam("appName") String appName,
             @ProbeParam("hostName") String hostName,
@@ -432,7 +433,7 @@ public class HttpServiceStatsProvider implements PostConstruct {
     }
 
     // ---------------- Connection related listeners -----------
-    @ProbeListener("glassfish:kernel:connection-queue:connectionAcceptedEvent")
+    @Override
     public void connectionAcceptedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId,
@@ -453,7 +454,7 @@ public class HttpServiceStatsProvider implements PostConstruct {
         }
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:connectionClosedEvent")
+    @Override
     public void connectionClosedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId) {

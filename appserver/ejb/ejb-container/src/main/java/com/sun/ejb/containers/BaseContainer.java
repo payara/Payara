@@ -514,6 +514,9 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
 
     protected ContainerInfo containerInfo;
 
+    /** Read once per container: part of the dispatch key of its probe providers, see EjbMonitoringUtils. */
+    private final long deploymentToken;
+
     private final String _debugDescription;
 
     //protected Agent callFlowAgent;
@@ -591,6 +594,7 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
      */
     protected BaseContainer(final ContainerType type, final EjbDescriptor ejbDesc, final ClassLoader loader,
                             final SecurityManager sm) throws Exception {
+        this.deploymentToken = EjbMonitoringUtils.nextDeploymentToken();
         this.containerType = type;
         this.securityManager = sm;
         this.requestTracingService = Globals.getDefaultHabitat().getService(RequestTracingService.class);
@@ -4400,30 +4404,38 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
 
     }
 
-    private void unregisterProbeListeners() {
-        try {
-            ejbProbeListener.unregister();
-            ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
-            probeFactory.unregisterProbeProvider(ejbProbeNotifier);
+    /**
+     * Releases the probe listeners and the keyed probe dispatchers of this container. Every step is
+     * independent: a failure in one does not skip the others.
+     */
+    protected void unregisterProbeListeners() {
+        ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
+        unregisterQuietly(ejbProbeListener == null ? null : ejbProbeListener::unregister);
+        releaseQuietly(probeFactory, ejbProbeNotifier);
+        unregisterQuietly(timerProbeListener == null ? null : timerProbeListener::unregister);
+        releaseQuietly(probeFactory, timerProbeNotifier);
+        unregisterQuietly(poolProbeListener == null ? null : poolProbeListener::unregister);
+        unregisterQuietly(cacheProbeListener == null ? null : cacheProbeListener::unregister);
+        releaseQuietly(probeFactory, cacheProbeNotifier);
+        unregisterQuietly(executorProbeListener == null ? null : executorProbeListener::unregister);
+    }
 
-            if (timerProbeListener != null) {
-                timerProbeListener.unregister();
-                probeFactory.unregisterProbeProvider(timerProbeNotifier);
+    private void unregisterQuietly(Runnable unregister) {
+        if (unregister != null) {
+            try {
+                unregister.run();
+            } catch (RuntimeException ex) {
+                _logger.log(Level.FINE, "Error unregistering a probe listener", ex);
             }
-            if (poolProbeListener != null) {
-                poolProbeListener.unregister();
-            }
-            if (cacheProbeListener != null) {
-                cacheProbeListener.unregister();
-                if (cacheProbeNotifier != null) {
-                    probeFactory.unregisterProbeProvider(cacheProbeNotifier);
-                }
-            }
+        }
+    }
 
-            executorProbeListener.unregister();
-        } catch (Exception ex) {
-            if (_logger.isLoggable(Level.FINE)) {
-                _logger.log(Level.FINE, "Error unregistering the ProbeProvider");
+    private void releaseQuietly(ProbeProviderFactory probeFactory, Object notifier) {
+        if (notifier != null && probeFactory != null) {
+            try {
+                probeFactory.unregisterProbeProvider(notifier);
+            } catch (RuntimeException ex) {
+                _logger.log(Level.FINE, "Error unregistering the ProbeProvider", ex);
             }
         }
     }
@@ -4767,10 +4779,10 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                         com.sun.enterprise.util.io.FileUtils.makeFriendlyFilename(archiveuri);
             }
             ejbName = ejbDescriptor.getName();
-            containerInfo = new ContainerInfo(appName, modName, ejbName);
+            containerInfo = new ContainerInfo(deploymentToken, appName, modName, ejbName);
 
             isMonitorRegistryMediatorCreated = true;
-            registerEjbMonitoringProbeProvider(appName, modName, ejbName);
+            registerEjbMonitoringProbeProvider(containerInfo.invokerId);
             ejbProbeListener = getMonitoringStatsProvider(appName, modName, ejbName);
             ejbProbeListener.addMethods(getContainerId(), appName, modName, ejbName, getMonitoringMethodsArray());
             ejbProbeListener.register();
@@ -4782,22 +4794,21 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
         } catch (Exception ex) {
             _logger.log(Level.SEVERE, COULD_NOT_CREATE_MONITORREGISTRYMEDIATOR, new Object[]{EjbMonitoringUtils.getDetailedLoggingName(appName, modName, ejbName), ex});
             if (!isMonitorRegistryMediatorCreated) {
-                registerEjbMonitoringProbeProvider(appName, modName, ejbName);
+                registerEjbMonitoringProbeProvider(EjbMonitoringUtils.getInvokerId(deploymentToken, appName, modName, ejbName));
             }
         }
     }
 
-    private void registerEjbMonitoringProbeProvider(String appName, String modName, String ejbName) {
+    private void registerEjbMonitoringProbeProvider(String invokerId) {
         // Always create to avoid NPE
         try {
             ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
-            String invokerId = EjbMonitoringUtils.getInvokerId(appName, modName, ejbName);
             ejbProbeNotifier = probeFactory.getProbeProvider(EjbMonitoringProbeProvider.class, invokerId);
             if (_logger.isLoggable(Level.FINE)) {
                 _logger.log(Level.FINE, "Got ProbeProvider: " + ejbProbeNotifier.getClass().getName());
             }
         } catch (Exception ex) {
-            ejbProbeNotifier = new EjbMonitoringProbeProvider();
+            ejbProbeNotifier = new EjbMonitoringProbeProvider() {};
             if (_logger.isLoggable(Level.FINE)) {
                 _logger.log(Level.FINE, "Error getting the EjbMonitoringProbeProvider");
             }
@@ -4843,21 +4854,20 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
 
     protected void registerTimerMonitorableComponent() {
         if (isTimedObject()) {
-            String invokerId = EjbMonitoringUtils.getInvokerId(containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
             try {
                 ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
-                timerProbeNotifier = probeFactory.getProbeProvider(EjbTimedObjectProbeProvider.class, invokerId);
+                timerProbeNotifier = probeFactory.getProbeProvider(EjbTimedObjectProbeProvider.class, containerInfo.invokerId);
                 if (_logger.isLoggable(Level.FINE)) {
                     _logger.log(Level.FINE, "Got TimerProbeProvider: " + timerProbeNotifier.getClass().getName());
                 }
             } catch (Exception ex) {
-                timerProbeNotifier = new EjbTimedObjectProbeProvider();
+                timerProbeNotifier = new EjbTimedObjectProbeProvider() {};
                 if (_logger.isLoggable(Level.FINE)) {
                     _logger.log(Level.FINE, "Error getting the TimerProbeProvider");
                 }
             }
             timerProbeListener = new EjbTimedObjectStatsProvider(
-                    containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
+                    containerInfo.invokerId, containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
             timerProbeListener.register();
         }
         _logger.log(Level.FINE, "[BaseContainer] registered timer monitorable");
@@ -4978,11 +4988,14 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
         public String appName;
         public String modName;
         public String ejbName;
+        /** The dispatch key of the probe providers and stats providers of this container. */
+        public final String invokerId;
 
-        ContainerInfo(String appName, String modName, String ejbName) {
+        ContainerInfo(long deploymentToken, String appName, String modName, String ejbName) {
             this.appName = appName;
             this.modName = modName;
             this.ejbName = ejbName;
+            this.invokerId = EjbMonitoringUtils.getInvokerId(deploymentToken, appName, modName, ejbName);
         }
     } //ContainerInfo
 
