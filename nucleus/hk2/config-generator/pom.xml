@@ -98,7 +98,7 @@
         <dependency>
             <groupId>org.glassfish.jaxb</groupId>
             <artifactId>codemodel</artifactId>
-            <version>4.0.9</version>
+            <version>4.0.10</version>
         </dependency>
         <dependency>
             <groupId>jakarta.annotation</groupId>
