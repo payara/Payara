@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2026-2026 Payara Foundation and/or its affiliates
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.admin.remote.reader;
 
@@ -156,7 +156,7 @@ public class CliActionReport extends ActionReport {
     
     @Override
     public void setMessage(InputStream in) {
-        try {
+        try (in) {
             if(in == null)
                 throw new NullPointerException("Internal Error - null InputStream");
 

@@ -77,6 +77,7 @@ import java.util.logging.Logger;
 
 import static com.sun.enterprise.util.SystemPropertyConstants.SLASH;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 /**
  * Util class for connector related classes
@@ -852,7 +853,7 @@ public class ConnectorsUtil {
                     continue;
                 }
                 try (InputStream is = jar.getInputStream(file)) {
-                    Files.copy(is, f.toPath());
+                    Files.copy(is, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 }
             }
         }finally{

@@ -2363,8 +2363,11 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
         final ZipEntry entry = new ZipEntry(entryName);
         zipOS.putNextEntry(entry);
         if ( ! f.isDirectory()) {
-            Files.copy(f.toPath(), zipOS);
-            zipOS.closeEntry();
+            try {
+                Files.copy(f.toPath(), zipOS);
+            } finally {
+                zipOS.closeEntry();
+            }
         } else {
             /*
              * A directory entry has no content itself.

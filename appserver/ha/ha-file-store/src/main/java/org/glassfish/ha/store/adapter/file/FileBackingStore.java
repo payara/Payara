@@ -40,8 +40,6 @@
 // Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 package org.glassfish.ha.store.adapter.file;
 
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;

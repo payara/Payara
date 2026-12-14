@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright 2026-2026 Payara Foundation and/or its affiliates
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package fish.payara.micro.boot.loader.archive;
 

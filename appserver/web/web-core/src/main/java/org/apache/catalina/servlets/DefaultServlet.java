@@ -183,7 +183,7 @@ public class DefaultServlet extends HttpServlet {
     /**
      * The input buffer size to use when serving resources.
      */
-    protected int input = 2048;
+    protected int input = -1;
 
 
     /**
@@ -384,7 +384,7 @@ public class DefaultServlet extends HttpServlet {
             useAcceptRanges = Boolean.parseBoolean(sc.getInitParameter("useAcceptRanges"));
 
         // Sanity check on the specified buffer sizes
-        if (input < 256)
+        if (input != -1 && input < 256)
             input = 256;
         if (output < 256)
             output = 256;
@@ -2108,8 +2108,8 @@ public class DefaultServlet extends HttpServlet {
             resourceInputStream = is;
         }
 
-        InputStream istream = new BufferedInputStream
-            (resourceInputStream, input);
+        InputStream istream =
+            input == -1 ? resourceInputStream : new BufferedInputStream(resourceInputStream, input);
 
         try {
             // Copy the input stream to the output stream
@@ -2189,7 +2189,7 @@ public class DefaultServlet extends HttpServlet {
 
         InputStream resourceInputStream = cacheEntry.resource.streamContent();
         InputStream istream =
-            new BufferedInputStream(resourceInputStream, input);
+            new BufferedInputStream(resourceInputStream, input == -1 ? 2048 : input);
         try {
             exception = copyRange(istream, ostream, range.start, range.end);
         } finally {
@@ -2262,7 +2262,7 @@ public class DefaultServlet extends HttpServlet {
         while ( (exception == null) && (ranges.hasNext()) ) {
 
             InputStream resourceInputStream = cacheEntry.resource.streamContent();
-            try (InputStream istream = new BufferedInputStream(resourceInputStream, input)) {
+            try (InputStream istream = new BufferedInputStream(resourceInputStream, input == -1 ? 2048 : input)) {
 
                 Range currentRange = ranges.next();
 
@@ -2364,10 +2364,26 @@ public class DefaultServlet extends HttpServlet {
                                     ServletOutputStream ostream) {
         // Copy the input stream to the output stream
         IOException exception = null;
-        try {
-            istream.transferTo(ostream);
-        } catch (IOException e) {
-            exception = e;
+        if (input == -1) {
+            try {
+                istream.transferTo(ostream);
+            } catch (IOException e) {
+                exception = e;
+            }
+        } else {
+            byte buffer[] = new byte[input];
+            int len;
+            while (true) {
+                try {
+                    len = istream.read(buffer);
+                    if (len == -1)
+                        break;
+                    ostream.write(buffer, 0, len);
+                } catch (IOException e) {
+                    exception = e;
+                    break;
+                }
+            }
         }
         return exception;
 
@@ -2386,7 +2402,7 @@ public class DefaultServlet extends HttpServlet {
     protected IOException copyRange(Reader reader, PrintWriter writer) {
         // Copy the input stream to the output stream
         IOException exception = null;
-        char buffer[] = new char[input];
+        char buffer[] = new char[input == -1 ? 2048 : input];
         int len;
         while (true) {
             try {
@@ -2435,7 +2451,7 @@ public class DefaultServlet extends HttpServlet {
         IOException exception = null;
         long bytesToRead = end - start + 1;
 
-        byte buffer[] = new byte[input];
+        byte buffer[] = new byte[input == -1 ? 2048 : input];
         int len = buffer.length;
         while ( (bytesToRead > 0) && (len >= buffer.length)) {
             try {
@@ -2488,7 +2504,7 @@ public class DefaultServlet extends HttpServlet {
         IOException exception = null;
         long bytesToRead = end - start + 1;
 
-        char buffer[] = new char[input];
+        char buffer[] = new char[input == -1 ? 2048 : input];
         int len = buffer.length;
         while ( (bytesToRead > 0) && (len >= buffer.length)) {
             try {

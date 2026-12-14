@@ -109,7 +109,10 @@ public class IOTools {
      */
     public static void flow( InputStream is, OutputStream os, byte[] buf ) 
         throws IOException {
-        is.transferTo(os);
+        int numRead;
+        while ( (numRead = is.read(buf) ) >= 0) {
+            os.write(buf, 0, numRead);
+        }
     }  
 
     /**
@@ -117,7 +120,6 @@ public class IOTools {
      */ 
     public static void flow( InputStream is, OutputStream os ) 
         throws IOException {
-        byte[] buf = new byte[DEFAULT_BUFFER_SIZE];
-        flow( is, os, buf );
+        is.transferTo(os);
     }
 }

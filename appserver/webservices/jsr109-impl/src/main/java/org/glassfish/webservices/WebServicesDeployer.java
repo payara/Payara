@@ -375,7 +375,6 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
     private static void copyFile(File src, File dest) throws IOException {
         if (!dest.exists()) {
             mkDirs(dest.getParentFile());
-            mkFile(dest);
         }
         Files.copy(src.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
@@ -846,9 +845,4 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
         }
     }
 
-    private static void mkFile(File f) throws IOException {
-        if (!f.createNewFile() && logger.isLoggable(Level.FINE)) {
-            logger.log(Level.FINE, LogUtils.FILE_EXISTS, f);
-        }
-    }
 }

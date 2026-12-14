@@ -50,6 +50,7 @@ import org.apache.sshd.sftp.client.SftpClient;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -145,7 +146,9 @@ public class LogFilterForInstance {
 
                     // if differ both size then downloading
                     if (instanceLogFileSize != fileSizeOnNode) {
-                        Files.copy(sftpClient.read(loggingFile), instanceLogFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        try (InputStream in = sftpClient.read(loggingFile)) {
+                            Files.copy(in, instanceLogFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        }
                     }
                 }
             }
@@ -214,7 +217,9 @@ public class LogFilterForInstance {
                     String remoteFilePath = sourceDir + "/" + remoteFileName;
                     File localFile = new File(tempDirectoryOnServer, remoteFileName);
                     try {
-                        Files.copy(sftpClient.read(remoteFilePath), localFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        try (InputStream in = sftpClient.read(remoteFilePath)) {
+                            Files.copy(in, localFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        }
                     } catch (IOException ex) {
                         logger.warning("Failed to download log file "
                                 + remoteFilePath + ": " + ex.getMessage());

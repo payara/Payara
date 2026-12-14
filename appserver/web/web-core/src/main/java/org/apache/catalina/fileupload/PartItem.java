@@ -353,6 +353,9 @@ class PartItem
         byte[] fileData;
         try {
             fileData = Files.readAllBytes(dfos.getFile().toPath());
+            if (fileData.length != (int) getSize())
+                if (log.isLoggable(Level.INFO))
+                    log.log(Level.INFO, LogFacade.FILE_DATA_IS_EMPTY_INFO);
         } catch (IOException e) {
             fileData = null;
         }

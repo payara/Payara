@@ -80,9 +80,6 @@ public class ArchiveEntryWrapperImpl implements ArchiveEntryWrapper {
     
     /** Prefix for the extraction directory. */
     private static final String EXTRACTION_DIR_PREFIX  = "ext";
-    /** A buffer for better jar performance during extraction. */
-    private static final byte[] BUFFER = new byte[10000];
-
     private Archive archive;
     private ArchiveEntryWrapperImpl parent = null;
     private File extractDir = null;

@@ -97,7 +97,9 @@ public class MemoryMappedArchive extends JarArchive implements ReadableArchive {
     }
     
     private void read(InputStream is) throws IOException{
-        file = is.readAllBytes();
+        try (is) {
+            file = is.readAllBytes();
+        }
         
     }
     

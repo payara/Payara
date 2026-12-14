@@ -45,11 +45,12 @@ import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.jar.Attributes;
@@ -326,7 +327,7 @@ public class PackageAppClient {
                 if (isVerbose) {
                     System.err.println(indent + strings.get("zipExc", e.getLocalizedMessage()));
                 }
-            } catch (FileNotFoundException ignore) {
+            } catch (NoSuchFileException | AccessDeniedException ignore) {
             }
         } catch (Exception ex) {
             throw new IOException(absoluteURIToAdd.toASCIIString(), ex);
@@ -415,8 +416,9 @@ public class PackageAppClient {
      * Copies the contents of a given file to the output stream.
      * @param os
      * @param uriToCopy
-     * @throws java.io.FileNotFoundException
-     * @throws java.io.IOException
+     * @throws java.nio.file.NoSuchFileException if the file does not exist
+     * @throws java.nio.file.AccessDeniedException if the file is not readable
+     * @throws java.io.IOException if writing to the output stream fails
      */
     private void copyFileToStream(
             final OutputStream os,

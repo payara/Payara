@@ -375,7 +375,6 @@ public class ZipWriter {
     private OutputStream userStream;
     private File userOutFile;
     private ZipOutputStream zipStream;
-    private byte[] buffer = new byte[16384];
     private ZipItem[] items = null;
 
 }

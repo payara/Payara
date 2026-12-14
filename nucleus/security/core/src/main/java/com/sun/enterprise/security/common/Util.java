@@ -37,9 +37,8 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2026-2026 Payara Foundation and/or its affiliates
 
-// Portions Copyright [2021] Payara Foundation and/or affilitates
+// Portions Copyright 2021-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.security.common;
 
@@ -151,6 +150,8 @@ public class Util {
         try {
             if (iStream != null) {
                 Files.copy(iStream, localFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                Files.writeString(localFile.toPath(), "");
             }
         } finally {
             if (iStream != null) {

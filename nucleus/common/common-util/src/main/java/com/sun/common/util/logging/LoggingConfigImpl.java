@@ -404,10 +404,7 @@ public class LoggingConfigImpl implements LoggingConfig {
                  * add it to the zip file
                  */
                 try (FileInputStream fin = new FileInputStream(file.getAbsolutePath())) {
-                    //create byte buffer
-                    byte[] buffer = new byte[1024];
 
-                    //create object of FileInputStream
                     zout.putNextEntry(new ZipEntry(ignoreLength > -1 ?
                             file.getAbsolutePath().substring(ignoreLength) :
                             file.getAbsolutePath()));

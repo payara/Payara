@@ -173,7 +173,7 @@ public abstract class ActionReporter extends ActionReport {
     
     @Override
     public void setMessage(InputStream in) {
-        try {
+        try (in) {
             if(in == null)
                 throw new NullPointerException("Internal Error - null InputStream");
 

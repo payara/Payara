@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2026-2026 Payara Foundation and/or its affiliates
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.appclient.server.core;
 
@@ -162,8 +162,11 @@ public class StandaloneAppClientDeployerHelper extends AppClientDeployerHelper {
     
     private void copyToArchive(final File inputFile, final OutputJarArchive outputArchive, final String pathInJar) throws IOException {
         final OutputStream os = outputArchive.putNextEntry(pathInJar);
-        Files.copy(inputFile.toPath(), os);
-        os.flush();
+        try {
+            Files.copy(inputFile.toPath(), os);
+        } finally {
+            os.flush();
+        }
     }
 
     
