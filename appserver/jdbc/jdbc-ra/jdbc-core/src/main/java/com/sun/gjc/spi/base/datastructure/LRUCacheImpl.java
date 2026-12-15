@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.spi.base.datastructure;
 
@@ -45,6 +45,7 @@ import com.sun.gjc.monitoring.StatementCacheProbeProvider;
 import com.sun.gjc.spi.base.CacheObjectKey;
 import com.sun.gjc.spi.base.PreparedStatementWrapper;
 import com.sun.logging.LogDomains;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.resourcebase.resources.api.PoolInfo;
 
 import java.sql.SQLException;
@@ -80,11 +81,7 @@ public class LRUCacheImpl implements Cache {
         this.maxSize = maxSize;
         this.poolInfo = poolInfo;
         list = new LinkedHashMap<CacheObjectKey, CacheEntry>();
-        try {
-            probeProvider = new StatementCacheProbeProvider();
-        } catch(Exception ex) {
-            //TODO logger
-        }
+        probeProvider = ProbeDispatchers.get(StatementCacheProbeProvider.class);
     }
 
     /**

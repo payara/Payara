@@ -39,99 +39,106 @@
  */
 
 package fish.payara.embedded;
- 
+
 import java.io.File;
 import java.io.IOException;
 import java.util.logging.FileHandler;
+import java.util.logging.Handler;
 import java.util.logging.Logger;
-import java.util.logging.Level;
-import org.w3c.dom.Document;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
 import org.glassfish.embeddable.GlassFish;
-import org.glassfish.embeddable.GlassFishException;
-import org.glassfish.embeddable.GlassFishProperties;
 import org.glassfish.embeddable.GlassFishRuntime;
-
+import org.glassfish.embeddable.GlassFishProperties;
 import org.junit.jupiter.api.Test;
-import org.w3c.dom.DOMException;
+import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
-import org.xml.sax.SAXException;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class EmbeddedDeploymentIT {
- 
+
+    private static final String SUCCESS_MESSAGE = "clusterjsp was successfully deployed";
+
     @Test
-    public void DeployCluster() throws IOException {
-        String filename = "testEmbeddedDeploymentLog.xml";
-        String currentPath = new java.io.File(".").getCanonicalPath();
+    public void DeployCluster() throws Exception {
+        // failsafe sets "basedir" to this module's directory, whatever the working directory is
+        File basedir = new File(System.getProperty("basedir", ".")).getCanonicalFile();
+        File war = new File(basedir, "../test-apps/clusterjsp.war").getCanonicalFile();
+        assertTrue(war.isFile(), "Test application not found: " + war);
+
+        File logFile = new File(basedir, "target/testEmbeddedDeploymentLog.xml");
+        logFile.getParentFile().mkdirs();
+
+        Logger rootLogger = Logger.getLogger("");
+        Handler[] originalHandlers = rootLogger.getHandlers();
+        FileHandler handler = new FileHandler(logFile.getPath(), false);
+        GlassFishRuntime runtime = null;
+        GlassFish glassfish = null;
         try {
-            GlassFishRuntime runtime = GlassFishRuntime.bootstrap();
+            runtime = GlassFishRuntime.bootstrap();
             GlassFishProperties glassfishProperties = new GlassFishProperties();
             glassfishProperties.setPort("http-listener", 9080);
             glassfishProperties.setPort("https-listener", 9845);
-            GlassFish glassfish = runtime.newGlassFish(glassfishProperties);
+            glassfish = runtime.newGlassFish(glassfishProperties);
 
-            FileHandler handler = new FileHandler(filename, false);
-
-            // Set the log levels. For example, set 'deployment' and 'server' log levels to INFO
-            Logger logger = Logger.getLogger("");
-            logger.getHandlers()[0].setLevel(Level.INFO);
-            logger.removeHandler(logger.getHandlers()[0]);
-            logger.addHandler(handler);
-
+            // capture the server log in a file, instead of the console, to check it afterwards
+            for (Handler original : originalHandlers) {
+                rootLogger.removeHandler(original);
+            }
+            rootLogger.addHandler(handler);
 
             glassfish.start();
-            glassfish.getDeployer().deploy(new File("../../../../test-apps/clusterjsp.war"));
-
-            // Close the logger
-            logger.removeHandler(handler);
+            String appName = glassfish.getDeployer().deploy(war);
+            // the embedded Deployer reports a failed deployment by returning null, not by throwing
+            assertNotNull(appName, "Deployment of " + war + " failed, see " + logFile);
+        } finally {
+            rootLogger.removeHandler(handler);
             handler.close();
-            glassfish.stop();
-            glassfish.dispose();
-
-            boolean result = parseLog(currentPath + "/" + filename);
-            assert (result);
-
-            // clean up the log file
-            new File(filename).delete();
-
-        } catch (GlassFishException ex) {
+            for (Handler original : originalHandlers) {
+                rootLogger.addHandler(original);
+            }
+            if (glassfish != null) {
+                glassfish.stop();
+                glassfish.dispose();
+            }
+            if (runtime != null) {
+                // the runtime is a singleton per JVM, so a later bootstrap would fail without this
+                runtime.shutdown();
+            }
         }
+
+        assertTrue(parseLog(logFile), "Log " + logFile + " does not contain: " + SUCCESS_MESSAGE);
     }
 
-    public boolean parseLog(String path) throws IOException {
+    public boolean parseLog(File file) throws Exception {
         boolean testSuccess = false;
-        try {
-            //creating a constructor of file class and parsing an XML file
-            File file = new File(path);
-            //an instance of factory that gives a document builder
-            DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-            //an instance of builder to parse the specified xml file
-            DocumentBuilder db = dbf.newDocumentBuilder();
-            Document doc = db.parse(file);
-            doc.getDocumentElement().normalize();
-            NodeList nodeList = doc.getElementsByTagName("record");
-            // nodeList is not iterable, so we are using a for loop
-            for (int itr = 0; itr < nodeList.getLength(); itr++) {
-                Node node = nodeList.item(itr);
-                Element eElement = (Element) node;
-                String logLevel = eElement.getElementsByTagName("level").item(0).getTextContent();
-                String logMessage = eElement.getElementsByTagName("message").item(0).getTextContent();
+        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+        // the log declares a relative logger.dtd, which is not next to the log file generated under target/
+        dbf.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        DocumentBuilder db = dbf.newDocumentBuilder();
+        Document doc = db.parse(file);
+        doc.getDocumentElement().normalize();
+        NodeList nodeList = doc.getElementsByTagName("record");
+        // nodeList is not iterable, so we are using a for loop
+        for (int itr = 0; itr < nodeList.getLength(); itr++) {
+            Node node = nodeList.item(itr);
+            Element eElement = (Element) node;
+            String logLevel = eElement.getElementsByTagName("level").item(0).getTextContent();
+            String logMessage = eElement.getElementsByTagName("message").item(0).getTextContent();
 
-                if (!logLevel.equals("INFO")) {
-                    System.out.println(logLevel + " - " + logMessage);
-                }
-                if (logMessage.contains("clusterjsp was successfully deployed")) {
-                    System.out.println("RESULT = clusterjsp was successfully deployed");
-                    testSuccess = true;
-                }
+            if (!logLevel.equals("INFO")) {
+                System.out.println(logLevel + " - " + logMessage);
             }
-        } catch (IOException | ParserConfigurationException | DOMException | SAXException e) {
+            if (logMessage.contains(SUCCESS_MESSAGE)) {
+                System.out.println("RESULT = " + SUCCESS_MESSAGE);
+                testSuccess = true;
+            }
         }
         return testSuccess;
     }
- 
+
 }

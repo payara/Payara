@@ -53,7 +53,7 @@ import com.sun.enterprise.resource.pool.monitor.*;
  * @author Shalini M
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="jdbc-pool", probeProviderName="applications")
-public class JdbcConnPoolAppProbeProvider extends ConnectionPoolAppProbeProvider {
+public interface JdbcConnPoolAppProbeProvider extends ConnectionPoolAppProbeProvider {
 
     /**
      * Emits probe event/notification that the given jdbc connection pool
@@ -65,7 +65,7 @@ public class JdbcConnPoolAppProbeProvider extends ConnectionPoolAppProbeProvider
      */
     @Override
     @Probe(name="decrementConnectionUsedEvent")
-    public void decrementConnectionUsedEvent(
+    default void decrementConnectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) { }
 
@@ -79,7 +79,7 @@ public class JdbcConnPoolAppProbeProvider extends ConnectionPoolAppProbeProvider
      */
     @Override
     @Probe(name="connectionUsedEvent")
-    public void connectionUsedEvent(
+    default void connectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) { }
 
@@ -93,7 +93,7 @@ public class JdbcConnPoolAppProbeProvider extends ConnectionPoolAppProbeProvider
      */
     @Override
     @Probe(name="connectionAcquiredEvent")
-    public void connectionAcquiredEvent(
+    default void connectionAcquiredEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) { }
 
@@ -107,7 +107,7 @@ public class JdbcConnPoolAppProbeProvider extends ConnectionPoolAppProbeProvider
      */
     @Override
     @Probe(name="connectionReleasedEvent")
-    public void connectionReleasedEvent(@ProbeParam("poolName") String poolName,
+    default void connectionReleasedEvent(@ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) { }
 
 

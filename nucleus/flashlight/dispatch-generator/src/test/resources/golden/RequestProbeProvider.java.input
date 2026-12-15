@@ -1,0 +1,42 @@
+package org.glassfish.web.admin.monitor;
+
+import org.glassfish.external.probe.provider.annotations.*;
+
+/**
+ * Provider interface for HTTP request/response related probes.
+ */
+@ProbeProvider(moduleProviderName="glassfish", moduleName="web", probeProviderName="http-service")
+public interface RequestProbeProvider {
+
+    @Probe(name="requestStartEvent")
+    default void requestStartEvent(
+        @ProbeParam("appName") String appName,
+        @ProbeParam("hostName") String hostName,
+        @ProbeParam("serverName") String serverName,
+        @ProbeParam("serverPort") int serverPort,
+        @ProbeParam("contextPath") String contextPath,
+        @ProbeParam("servletPath") String servletPath) {}
+    
+    @Probe(name="requestEndEvent")
+    default void requestEndEvent(
+        @ProbeParam("appName") String appName,
+        @ProbeParam("hostName") String hostName,
+        @ProbeParam("serverName") String serverName,
+        @ProbeParam("serverPort") int serverPort,
+        @ProbeParam("contextPath") String contextPath,
+        @ProbeParam("servletPath") String servletPath,
+        @ProbeParam("statusCode") int statusCode,
+        @ProbeParam("method") String method,
+        @ProbeParam("uri") String uri) {}
+
+    @Probe(name="dataReceivedEvent")
+    default void dataReceivedEvent(
+        @ProbeParam("size") int size,
+        @ProbeParam("hostName") String hostName) {}
+
+    @Probe(name="dataSentEvent")
+    default void dataSentEvent(
+        @ProbeParam("size") long size,
+        @ProbeParam("hostName") String hostName) {}
+
+}

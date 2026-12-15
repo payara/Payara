@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.resource.listener;
 
@@ -47,12 +47,6 @@ package com.sun.enterprise.resource.listener;
  * @author Jagadish Ramu
  */
 public interface PoolLifeCycleListener {
-
-    /**
-     * Print stack trace in server.log
-     * @param stackTrace
-     */
-    void toString(StringBuilder stackTrace);
 
     /**
      * indicates that a connection is acquired by application

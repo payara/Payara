@@ -227,7 +227,7 @@
         <maven.build.helper.plugin.version>3.6.2</maven.build.helper.plugin.version>
         <maven.flatten.plugin.version>1.8.0</maven.flatten.plugin.version>
         <dynamic-build-properties-maven-plugin.version>0.0.1.a2</dynamic-build-properties-maven-plugin.version>
-        <license-maven-plugin.version>2.7.1</license-maven-plugin.version>
+        <license-maven-plugin.version>2.10.0</license-maven-plugin.version>
 
         <!-- build settings -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -247,9 +247,9 @@
         <jaxb-extra-osgi.version>2.3.0</jaxb-extra-osgi.version>
         <jakarta.mvc.version>3.0.1</jakarta.mvc.version>
         <krazo.version>4.0.1.payara-p1</krazo.version>
-        <yasson.version>3.0.5</yasson.version>
+        <yasson.version>3.0.7</yasson.version>
         <eclipselink.version>5.0.1.payara-p3</eclipselink.version>
-        <eclipselink.asm.version>9.10.0</eclipselink.asm.version>
+        <eclipselink.asm.version>9.11.0</eclipselink.asm.version>
         <openmq.version>6.9.0.payara-p1</openmq.version>
         <com.ibm.jbatch.container.version>2.1.1</com.ibm.jbatch.container.version>
         <com.ibm.jbatch.spi.version>2.1.1</com.ibm.jbatch.spi.version>
@@ -262,7 +262,7 @@
         <woodstock-external.prototype.version>6.0.3</woodstock-external.prototype.version>
         <angus-activation.version>2.0.3</angus-activation.version>
         <istack-commons-runtime.version>4.2.0</istack-commons-runtime.version>
-        <jline.version>4.5.0</jline.version>
+        <jline.version>4.7.1</jline.version>
         <wsdl4j.version>1.6.3</wsdl4j.version>
         <microprofile-release.version>7.2</microprofile-release.version>
         <payara-arquillian-container.version>4.0.alpha4</payara-arquillian-container.version>
@@ -288,7 +288,7 @@
         <parsson.version>1.1.7.payara-p1</parsson.version>
         <jakarta.activation-api.version>2.1.4</jakarta.activation-api.version>
         <jaxb-api.version>4.0.5</jaxb-api.version>
-        <jackson.version>2.22.4</jackson.version>
+        <jackson.version>2.23.0</jackson.version>
         <jersey.version>4.0.2.payara-p2</jersey.version>
         <jakarta.validation.version>3.1.1</jakarta.validation.version>
         <jakarta.validation.osgi.version>3.1</jakarta.validation.osgi.version>
@@ -317,10 +317,10 @@
         <jakarta.enterprise.deploy-api.version>1.7.2</jakarta.enterprise.deploy-api.version>
         <jakarta.resource-api.version>2.1.0</jakarta.resource-api.version>
         <jakarta.annotation-api.version>3.0.0</jakarta.annotation-api.version>
-        <exousia.version>3.0.1</exousia.version>
+        <exousia.version>3.0.2</exousia.version>
         <jsp-api.version>4.0.0</jsp-api.version>
         <javax.cache-api.version>1.1.1.payara-p1</javax.cache-api.version>
-        <hazelcast.version>5.7.0-payara-1</hazelcast.version>
+        <hazelcast.version>5.7.0-payara-2</hazelcast.version>
         <jakartaee.api.version>11.0.0</jakartaee.api.version>
         <weld-api.version>6.0.Final</weld-api.version>
         <weld.version>6.0.4.Final</weld.version>

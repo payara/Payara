@@ -102,7 +102,7 @@ public class SetMonitoringServiceConfiguration implements AdminCommand {
     @Param(name = "mbeansenabled", optional = true, alias = "mbeanEnabled")
     private Boolean mbeanEnabled;
 
-    @Param(name = "dtraceenabled", optional = true, alias = "dtraceEnabled")
+    @Param(name = "dtraceenabled", optional = true, alias = "dtraceEnabled", obsolete = true)
     private Boolean dtraceEnabled;
 
     @Param(name = "otelenabled", optional = true, alias = "otelEnabled")
@@ -145,10 +145,6 @@ public class SetMonitoringServiceConfiguration implements AdminCommand {
                         monitoringServiceProxy.setMbeanEnabled(String.valueOf(mbeanEnabled));
                     }
                     
-                    if (dtraceEnabled != null) {
-                         monitoringServiceProxy.setDtraceEnabled(String.valueOf(dtraceEnabled));
-                    }
-
                     if (otelEnabled != null) {
                         String value = String.valueOf(otelEnabled);
                         boolean changed = !value.equals(monitoringServiceProxy.getOpenTelemetryEnabled());
@@ -171,6 +167,11 @@ public class SetMonitoringServiceConfiguration implements AdminCommand {
             logger.log(Level.WARNING, "Failed to execute the command set-monitoring-service-configuration: {0}",  ex.getCause().getMessage());
             actionReport.setMessage(ex.getCause().getMessage());
             actionReport.setActionExitCode(ActionReport.ExitCode.FAILURE);
+            return;
+        }
+
+        if (dtraceEnabled != null) {
+            IgnoredOptions.warn(actionReport, "set-monitoring-service-configuration", "--dtraceenabled");
         }
     }
 }

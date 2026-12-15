@@ -37,11 +37,10 @@ DESCRIPTION
        Alternate tools for monitoring GlassFish Server components and services
        include JConsole and the REST interface.
 
-       The Monitoring Scripting Client or DTrace Monitoring can be used to
-       start the available monitoring probes. Using these tools is helpful in
-       identifying performance issues during runtime. Monitoring Scripting
-       Client or DTrace Monitoring are only usable if their modules are
-       present.
+       The Monitoring Scripting Client can be used to start the available
+       monitoring probes. Using this tool is helpful in identifying
+       performance issues during runtime. The Monitoring Scripting Client is
+       only usable if its module is present.
 
 SEE ALSO
        monitor(1), enable-monitoring(1), disable-monitoring(1), list(1),

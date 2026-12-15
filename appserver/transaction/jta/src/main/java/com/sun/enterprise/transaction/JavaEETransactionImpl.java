@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.transaction;
 
 import com.sun.enterprise.transaction.api.JavaEETransaction;
@@ -115,7 +115,7 @@ public final class JavaEETransactionImpl implements Runnable, JavaEETransaction 
     // END 4662745
 
     // START: local transaction timeout
-    private boolean timedOut = false;
+    private volatile boolean timedOut = false;
     private boolean isTimerTask = false;
     private int timeout = 0;
     // END: local transaction timeout

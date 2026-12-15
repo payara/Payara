@@ -95,6 +95,7 @@
         <module>microprofile-jwt-error-cache</module>
         <module>agentic-ai-quickstart</module>
         <module>agentic-ai</module>
+        <module>probe-client-api</module>
     </modules>
 
     <dependencyManagement>

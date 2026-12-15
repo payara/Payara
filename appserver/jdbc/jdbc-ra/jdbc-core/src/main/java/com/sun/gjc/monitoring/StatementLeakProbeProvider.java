@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.monitoring;
 
@@ -51,7 +52,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  */
 @ProbeProvider(moduleProviderName = JdbcRAConstants.GLASSFISH,
         moduleName = JdbcRAConstants.JDBCRA, probeProviderName = JdbcRAConstants.STATEMENT_LEAK_PROBE)
-public class StatementLeakProbeProvider {
+public interface StatementLeakProbeProvider {
 
     /**
      * Emits probe event/notification that the given connection pool
@@ -60,7 +61,7 @@ public class StatementLeakProbeProvider {
      * @param poolName for which statement leak occurred
      */
     @Probe(name = JdbcRAConstants.POTENTIAL_STATEMENT_LEAK)
-    public void potentialStatementLeakEvent(@ProbeParam("poolName") String poolName,
+    default void potentialStatementLeakEvent(@ProbeParam("poolName") String poolName,
                                             @ProbeParam("appName") String appName,
                                             @ProbeParam("moduleName") String moduleName) {
     }

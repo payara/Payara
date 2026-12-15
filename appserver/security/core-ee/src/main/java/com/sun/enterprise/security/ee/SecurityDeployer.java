@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright 2016-2025 Payara Foundation and/or its affiliates
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.security.ee;
 
@@ -77,6 +77,7 @@ import org.glassfish.api.invocation.RegisteredComponentInvocationHandler;
 import org.glassfish.deployment.common.DeploymentException;
 import org.glassfish.deployment.common.DummyApplication;
 import org.glassfish.deployment.common.SimpleDeployer;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.hk2.api.PostConstruct;
 import org.glassfish.internal.api.ServerContext;
 import org.glassfish.internal.data.ApplicationInfo;
@@ -139,8 +140,8 @@ public class SecurityDeployer extends SimpleDeployer<SecurityContainer, DummyApp
     private static final String HA_CNONCE_BS_NAME = "HA-CNonceCache-Backingstore";
 
     private EventListener listener;
-    private static WebSecurityDeployerProbeProvider websecurityProbeProvider = new WebSecurityDeployerProbeProvider();
-    private static EjbSecurityPolicyProbeProvider ejbProbeProvider = new EjbSecurityPolicyProbeProvider();
+    private static WebSecurityDeployerProbeProvider websecurityProbeProvider = ProbeDispatchers.get(WebSecurityDeployerProbeProvider.class);
+    private static EjbSecurityPolicyProbeProvider ejbProbeProvider = ProbeDispatchers.get(EjbSecurityPolicyProbeProvider.class);
 
     private class AppDeployEventListener implements EventListener {
 

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2024-2025] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2024-2026] [Payara Foundation and/or its affiliates]
 
 package com.sun.ejb.containers;
 
@@ -58,7 +58,15 @@ public class StatelessContainerFactory extends BaseContainerFactory implements
                                      DeploymentContext deployContext)
             throws Exception {
         StatelessSessionContainer slsbContainer = new StatelessSessionContainer(ejbDescriptor, loader, getSecurityManager(ejbDescriptor));
-        slsbContainer.initializeHome();
+        try {
+            slsbContainer.initializeHome();
+        } catch (Exception | Error e) {
+            // a container that fails to create is never undeployed: shut it down to close its pool or cache
+            // and its timers, and release what its monitoring registered even if the shutdown stopped early
+            slsbContainer.onShutdown();
+            slsbContainer.unregisterProbeListeners();
+            throw e;
+        }
         return slsbContainer;
     }
 }
