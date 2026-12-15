@@ -1906,6 +1906,9 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
                 // reset the formatters on the two handlers
                 //Logger rootLogger = Logger.getLogger("");
                 String formatter = LogManager.getLogManager().getProperty("java.util.logging.ConsoleHandler.formatter");
+                if (formatter == null) {
+                    formatter = "com.sun.enterprise.server.logging.UniformLogFormatter";
+                }
                 Formatter formatterClass = new ODLLogFormatter(null);
                 try {
                     formatterClass = (Formatter) Class.forName(formatter).newInstance();
