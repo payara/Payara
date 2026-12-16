@@ -143,7 +143,7 @@ pipeline {
                             string(name: 'buildProject', value: "Build"),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'Config'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -162,7 +162,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'Fault-Tolerance'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -181,7 +181,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'Health'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -200,7 +200,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'JWT-Auth'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -219,7 +219,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'Metrics'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -238,7 +238,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'OpenAPI'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -257,7 +257,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'OpenTelemetry-JVM-Metrics-Runtime'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -276,7 +276,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'OpenTelemetry-JVM-Metrics-Application'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -295,7 +295,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'OpenTelemetry-Tracing-Logging'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
@@ -314,7 +314,7 @@ pipeline {
                             string(name: 'buildProject', value: 'Build'),
                             string(name: 'payaraBuildNumber', value: buildId),
                             string(name: 'repoOrg', value: 'payara'),
-                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.1'),
+                            string(name: 'testBranchCommitOrTag', value: 'microprofile-7.2'),
                             string(name: 'suites', value: 'Rest-Client'),
                             string(name: 'jdkVer', value: 'zulu-21'),
                             string(name: 'distribution', value: 'full')
