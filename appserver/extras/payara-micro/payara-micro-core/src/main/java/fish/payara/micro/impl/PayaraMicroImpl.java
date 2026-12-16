@@ -1917,7 +1917,16 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
                 }
                 Logger rootLogger = Logger.getLogger("");
                 for (Handler handler : rootLogger.getHandlers()) {
-                    handler.setFormatter(formatterClass);
+                    Formatter handlerFormatter = formatterClass;
+                    String handlerFormatterName = LogManager.getLogManager().getProperty(handler.getClass().getName() + ".formatter");
+                    if (handlerFormatterName != null && !handlerFormatterName.equals(formatter)) {
+                        try {
+                            handlerFormatter = (Formatter) Class.forName(handlerFormatterName).newInstance();
+                        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException ex) {
+                            LOGGER.log(Level.SEVERE, "Specified Formatter class could not be loaded " + handlerFormatterName, ex);
+                        }
+                    }
+                    handler.setFormatter(handlerFormatter);
                 }
             } catch (SecurityException | IOException ex) {
                 LOGGER.log(Level.SEVERE, "Unable to reset the log manager", ex);
