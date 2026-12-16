@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  *
- * Portions Copyright [2017-2019] [Payara Foundation and/or its affiliates]
+ * Portions Copyright 2017-2026 Payara Foundation and/or its affiliates
  */
 
 package com.sun.enterprise.admin.report;
@@ -45,10 +45,7 @@ package com.sun.enterprise.admin.report;
 
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import org.glassfish.api.ActionReport;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -176,29 +173,16 @@ public abstract class ActionReporter extends ActionReport {
     
     @Override
     public void setMessage(InputStream in) {
-        try {
+        try (in) {
             if(in == null)
                 throw new NullPointerException("Internal Error - null InputStream");
 
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            copyStream(in, baos);
-            setMessage(baos.toString());
+            setMessage(new String(in.readAllBytes()));
         }
         catch (Exception ex) {
             setActionExitCode(ExitCode.FAILURE);
             setFailureCause(ex);
         }
-    }
-
-    private void copyStream(InputStream in, OutputStream out) throws IOException {
-        byte[] buf = new byte[1024];
-        int len;
-        while ((len = in.read(buf)) >= 0) {
-            out.write(buf, 0, len);
-        }
-
-        out.close();
-        in.close();
     }
     
     /**

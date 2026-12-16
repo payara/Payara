@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 /*
  * MemoryMappedArchive.java
@@ -96,9 +97,9 @@ public class MemoryMappedArchive extends JarArchive implements ReadableArchive {
     }
     
     private void read(InputStream is) throws IOException{
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        ArchivistUtils.copy(is,baos);
-        file = baos.toByteArray();
+        try (is) {
+            file = is.readAllBytes();
+        }
         
     }
     

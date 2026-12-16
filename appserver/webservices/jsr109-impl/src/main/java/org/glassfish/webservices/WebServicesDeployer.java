@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018-2022] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2018-2026 Payara Foundation and/or its affiliates
 package org.glassfish.webservices;
 
 import com.sun.enterprise.deploy.shared.ArchiveFactory;
@@ -76,7 +76,8 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.*;
 import java.net.*;
-import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
 import java.text.MessageFormat;
@@ -374,14 +375,8 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
     private static void copyFile(File src, File dest) throws IOException {
         if (!dest.exists()) {
             mkDirs(dest.getParentFile());
-            mkFile(dest);
         }
-        try (FileInputStream fileInputStream = new FileInputStream(src);
-             FileOutputStream fileOutputStream = new FileOutputStream(dest);
-             FileChannel srcChannel = fileInputStream.getChannel();
-             FileChannel destChannel = fileOutputStream.getChannel()) {
-            destChannel.transferFrom(srcChannel, 0, srcChannel.size());
-        }
+        Files.copy(src.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     public void downloadFile(URL httpUrl, File toFile) throws Exception {
@@ -390,16 +385,7 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
         }
         try (InputStream is = httpUrl.openStream();
              FileOutputStream os = new FileOutputStream(toFile, true)) {
-            int readCount;
-            byte[] buffer = new byte[10240]; // Read 10KB at a time
-            while (true) {
-                readCount = is.read(buffer, 0, 10240);
-                if (readCount != -1) {
-                    os.write(buffer, 0, readCount);
-                } else {
-                    break;
-                }
-            }
+            is.transferTo(os);
             os.flush();
         }
     }
@@ -859,9 +845,4 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
         }
     }
 
-    private static void mkFile(File f) throws IOException {
-        if (!f.createNewFile() && logger.isLoggable(Level.FINE)) {
-            logger.log(Level.FINE, LogUtils.FILE_EXISTS, f);
-        }
-    }
 }
