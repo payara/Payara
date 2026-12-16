@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.v3.services.impl.monitor.probes;
 
 import org.glassfish.external.probe.provider.annotations.Probe;
@@ -50,41 +52,41 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * @author Alexey Stashok
  */
 @ProbeProvider(moduleProviderName = "glassfish", moduleName = "kernel", probeProviderName = "connection-queue")
-public class ConnectionQueueProbeProvider {
+public interface ConnectionQueueProbeProvider {
 
     @Probe(name = "connectionAcceptedEvent")
-    public void connectionAcceptedEvent(
+    default void connectionAcceptedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId,
             @ProbeParam("address") String address) {}
 
     @Probe(name = "connectionConnectedEvent")
-    public void connectionConnectedEvent(
+    default void connectionConnectedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId,
             @ProbeParam("address") String address) {}
 
     @Probe(name = "connectionClosedEvent")
-    public void connectionClosedEvent(
+    default void connectionClosedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId) {}
 
     @Probe(name = "setMaxTaskQueueSizeEvent")
-    public void setMaxTaskQueueSizeEvent(
+    default void setMaxTaskQueueSizeEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("size") int size) {}
 
     @Probe(name = "onTaskQueuedEvent")
-    public void onTaskQueuedEvent(
+    default void onTaskQueuedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("task") String taskId) {}
 
     @Probe(name = "onTaskDequeuedEvent")
-    public void onTaskDequeuedEvent(
+    default void onTaskDequeuedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("task") String taskId) {}
 
     @Probe(name = "onTaskQueueOverflowEvent")
-    public void onTaskQueueOverflowEvent(
+    default void onTaskQueueOverflowEvent(
             @ProbeParam("listenerName") String listenerName) {}
 }

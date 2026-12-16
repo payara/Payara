@@ -335,7 +335,7 @@ public abstract class AbstractSingletonContainer extends BaseContainer {
 
     @Override
     protected EjbMonitoringStatsProvider getMonitoringStatsProvider(String appName, String modName, String ejbName) {
-        return new SingletonBeanStatsProvider(getContainerId(), appName, modName, ejbName);
+        return new SingletonBeanStatsProvider(getContainerId(), containerInfo.invokerId, appName, modName, ejbName);
     }
 
     @Override

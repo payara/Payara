@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package org.glassfish.web.admin.monitor;
 
 import org.glassfish.external.probe.provider.annotations.Probe;
@@ -48,7 +50,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * Provider interface for web module lifecycle related probe events.
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="web", probeProviderName="web-module")
-public class WebModuleProbeProvider {
+public interface WebModuleProbeProvider {
 
     /**
      * Emits probe event that the web module with the given
@@ -58,7 +60,7 @@ public class WebModuleProbeProvider {
      * @param appName
      */
     @Probe(name="webModuleStartedEvent")
-    public void webModuleStartedEvent(
+    default void webModuleStartedEvent(
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 
@@ -69,7 +71,7 @@ public class WebModuleProbeProvider {
      * the given <code>hostName</code>.
      */
     @Probe(name="webModuleStoppedEvent")
-    public void webModuleStoppedEvent(
+    default void webModuleStoppedEvent(
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
 }

@@ -37,11 +37,10 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-//Portions Copyright [2016-2017] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.jdbc.pool.monitor;
 
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.RangeStatistic;
@@ -65,7 +64,7 @@ import org.glassfish.resourcebase.resources.api.PoolInfo;
 @AMXMetadata(type="jdbc-connection-pool-app-mon", group="monitoring")
 @ManagedObject
 @Description("JDBC Connection pool Application based Statistics")
-public class JdbcConnPoolAppStatsProvider {
+public class JdbcConnPoolAppStatsProvider implements JdbcConnPoolAppProbeProvider {
 
     private RangeStatisticImpl numConnUsed = new RangeStatisticImpl(
             0, 0, 0,
@@ -80,7 +79,6 @@ public class JdbcConnPoolAppStatsProvider {
     private CountStatisticImpl numConnReleased = new CountStatisticImpl(
             "NumConnReleased", StatisticImpl.UNIT_COUNT, "Number of logical " +
             "connections released to the pool.");
-    private static final String JDBC_APP_PROBE_LISTENER = "glassfish:jdbc-pool:applications:";
     private String appName;
     private String poolName;
 
@@ -97,7 +95,7 @@ public class JdbcConnPoolAppStatsProvider {
         return this.appName;
     }
 
-    @ProbeListener(JDBC_APP_PROBE_LISTENER + "decrementConnectionUsedEvent")
+    @Override
     public void decrementConnectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) {
@@ -118,7 +116,7 @@ public class JdbcConnPoolAppStatsProvider {
      * @param poolName
      * @param appName
      */
-    @ProbeListener(JDBC_APP_PROBE_LISTENER + "connectionUsedEvent")
+    @Override
     public void connectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) {
@@ -136,7 +134,7 @@ public class JdbcConnPoolAppStatsProvider {
     /**
      * When a connection is acquired increment counter
      */
-    @ProbeListener(JDBC_APP_PROBE_LISTENER + "connectionAcquiredEvent")
+    @Override
     public void connectionAcquiredEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) {
@@ -150,7 +148,7 @@ public class JdbcConnPoolAppStatsProvider {
     /**
      * When a connection is released increment counter
      */
-    @ProbeListener(JDBC_APP_PROBE_LISTENER + "connectionReleasedEvent")
+    @Override
     public void connectionReleasedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) {

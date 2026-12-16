@@ -57,6 +57,7 @@ import java.util.logging.Logger;
 import jakarta.inject.Singleton;
 import jakarta.security.jacc.PolicyContextException;
 
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.internal.api.ServerContext;
 import org.glassfish.security.common.Group;
 import org.glassfish.security.common.UserPrincipal;
@@ -74,7 +75,7 @@ public class WebSecurityManagerFactory extends SecurityManagerFactory {
 
     private static final Logger logger = Logger.getLogger(SECURITY_LOGGER);
 
-    private final WebSecurityDeployerProbeProvider probeProvider = new WebSecurityDeployerProbeProvider();
+    private final WebSecurityDeployerProbeProvider probeProvider = ProbeDispatchers.get(WebSecurityDeployerProbeProvider.class);
 
     private final Map<String, UserPrincipal> adminPrincipals = new ConcurrentHashMap<>();
     private final Map<String, Group> adminGroups = new ConcurrentHashMap<>();

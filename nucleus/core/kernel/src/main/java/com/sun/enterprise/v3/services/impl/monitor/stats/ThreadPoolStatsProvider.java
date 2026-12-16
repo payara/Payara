@@ -38,15 +38,15 @@
  * holder.
  */
 
-// Portions Copyright [2016] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.v3.services.impl.monitor.stats;
 
+import com.sun.enterprise.v3.services.impl.monitor.probes.ThreadPoolProbeProvider;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.annotations.Reset;
@@ -65,7 +65,7 @@ import org.glassfish.grizzly.threadpool.ThreadPoolConfig;
 @AMXMetadata(type = "thread-pool-mon", group = "monitoring")
 @ManagedObject
 @Description("Thread Pool Statistics")
-public class ThreadPoolStatsProvider implements StatsProvider {
+public class ThreadPoolStatsProvider implements StatsProvider, ThreadPoolProbeProvider {
 
     private final String name;
     protected final CountStatisticImpl maxThreadsCount = new CountStatisticImpl("MaxThreads", "count", "Maximum number of threads allowed in the thread pool");
@@ -142,7 +142,7 @@ public class ThreadPoolStatsProvider implements StatsProvider {
         return stats;
     }
 
-    @ProbeListener("glassfish:kernel:thread-pool:setMaxThreadsEvent")
+    @Override
     public void setMaxThreadsEvent(
             @ProbeParam("monitoringId") String monitoringId,
             @ProbeParam("maxNumberOfThreads") int maxNumberOfThreads) {
@@ -152,7 +152,7 @@ public class ThreadPoolStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:thread-pool:setCoreThreadsEvent")
+    @Override
     public void setCoreThreadsEvent(
             @ProbeParam("monitoringId") String monitoringId,
             @ProbeParam("coreNumberOfThreads") int coreNumberOfThreads) {
@@ -162,7 +162,7 @@ public class ThreadPoolStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:thread-pool:threadDispatchedFromPoolEvent")
+    @Override
     public void threadDispatchedFromPoolEvent(
             @ProbeParam("monitoringId") String monitoringId,
             @ProbeParam("threadId") long threadId) {
@@ -172,7 +172,7 @@ public class ThreadPoolStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:thread-pool:threadReturnedToPoolEvent")
+    @Override
     public void threadReturnedToPoolEvent(
             @ProbeParam("monitoringId") String monitoringId,
             @ProbeParam("threadId") long threadId) {

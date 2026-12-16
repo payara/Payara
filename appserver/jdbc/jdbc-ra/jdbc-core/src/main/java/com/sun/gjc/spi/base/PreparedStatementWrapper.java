@@ -37,12 +37,14 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] Payara Foundation and/or affiliates
+// Portions Copyright 2018-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.spi.base;
 
 import com.sun.gjc.common.DataSourceObjectBuilder;
 import com.sun.gjc.util.ResultSetClosedEventListener;
+import fish.payara.jdbc.JdbcTelemetry;
+import fish.payara.opentracing.TelemetryContext;
 
 import java.io.InputStream;
 import java.io.Reader;
@@ -58,6 +60,7 @@ import java.util.logging.Level;
 public abstract class PreparedStatementWrapper extends StatementWrapper implements
         PreparedStatement, ResultSetClosedEventListener {
     protected PreparedStatement preparedStatement = null;
+    protected String sql;
     private boolean busy = false;
     private boolean cached = false;
     private int defaultMaxFieldSize;
@@ -78,11 +81,13 @@ public abstract class PreparedStatementWrapper extends StatementWrapper implemen
      * @param con       Connection Wrapper <br>
      * @param statement PreparedStatement that is to be wrapped.<br>
      * @param cachingEnabled boolean that enabled/ disables caching <br>
+     * @param sql       The SQL string <br>
      * @throws SQLException Exception thrown from underlying statement<br>
     */
     public PreparedStatementWrapper(Connection con,
-                                    PreparedStatement statement, boolean cachingEnabled) throws SQLException {
+                                    PreparedStatement statement, boolean cachingEnabled, String sql) throws SQLException {
         super(con, statement);
+        this.sql = sql;
         preparedStatement = statement;
         cached = cachingEnabled;
         ConnectionHolder wrappedCon = (ConnectionHolder) con;
@@ -110,6 +115,11 @@ public abstract class PreparedStatementWrapper extends StatementWrapper implemen
         }
     }
 
+    @Override
+    protected String queryText() {
+        return sql;
+    }
+
     /**
      * Executes the SQL statement in this <code>PreparedStatement</code> object,
      * which must be an SQL <code>INSERT</code>, <code>UPDATE</code> or
@@ -124,7 +134,11 @@ public abstract class PreparedStatementWrapper extends StatementWrapper implemen
      */
     @Override
     public int executeUpdate() throws SQLException {
-        return preparedStatement.executeUpdate();
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        if (telemetry == null) {
+            return preparedStatement.executeUpdate();
+        }
+        return JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> preparedStatement.executeUpdate());
     }
 
     /**
@@ -529,7 +543,11 @@ public abstract class PreparedStatementWrapper extends StatementWrapper implemen
      */
     @Override
     public boolean execute() throws SQLException {
-        return preparedStatement.execute();
+        TelemetryContext telemetry = JdbcTelemetry.active();
+        if (telemetry == null) {
+            return preparedStatement.execute();
+        }
+        return JdbcTelemetry.execute(telemetry, connection, queryText(), 0, () -> preparedStatement.execute());
     }
 
     /**
@@ -543,6 +561,7 @@ public abstract class PreparedStatementWrapper extends StatementWrapper implemen
     @Override
     public void addBatch() throws SQLException {
         preparedStatement.addBatch();
+        batchSize++;
     }
 
     /**
@@ -828,6 +847,9 @@ public abstract class PreparedStatementWrapper extends StatementWrapper implemen
             //TODO-SC what if Exception is thrown in this block, should there be a way to indicate the
             // con. not to use this statement any more ?
             clearParameters();
+            // a batch that was started but never executed stays in the driver's statement, but the count that
+            // describes it belongs to this borrower only
+            batchSize = 0;
 
             if (defaultQueryTimeout != currentQueryTimeout) {
                 preparedStatement.setQueryTimeout(defaultQueryTimeout);

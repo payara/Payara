@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019-2024] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb;
 
@@ -134,6 +134,26 @@ public class EjbInvocation //
      * true if this is a message-driven bean invocation
      */
     public boolean isMessageDriven = false;
+
+    /**
+     * true once the container has begun a container-managed transaction for this invocation
+     */
+    public boolean startedContainerTx = false;
+
+    /** Timer callbacks only: true for an automatic (@Schedule) timer, null otherwise. */
+    public Boolean timerAutomatic;
+
+    /** Timer callbacks only: the schedule, null for non-calendar timers. Its text is built when a span starts. */
+    public com.sun.ejb.containers.EJBTimerSchedule timerSchedule;
+
+    /** true once the span of this invocation ended: later work on it (e.g. a @Remove's @PreDestroy) gets no span. */
+    public boolean telemetryFinished = false;
+
+    /** The container span of this invocation, see EjbTelemetry. Null when none was started. */
+    public io.opentelemetry.api.trace.Span telemetrySpan;
+
+    /** Scope of {@link #telemetrySpan}; closed on the thread that opened it. */
+    public io.opentelemetry.context.Scope telemetryScope;
 
     /**
      * true if this is an invocation on the home object
@@ -339,6 +359,12 @@ public class EjbInvocation //
         newInv.exception = null;
         newInv.exceptionFromBeanMethod = null;
         newInv.clientTx = null;
+        newInv.telemetrySpan = null;
+        newInv.telemetryScope = null;
+        newInv.startedContainerTx = false;
+        newInv.telemetryFinished = false;
+        newInv.timerAutomatic = null;
+        newInv.timerSchedule = null;
         newInv.preInvokeTxStatus = null;
         newInv.originalContextClassLoader = null;
 

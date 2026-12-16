@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.resource.pool.monitor;
 
@@ -49,6 +49,7 @@ import com.sun.logging.LogDomains;
 import org.glassfish.connectors.config.ConnectorConnectionPool;
 import org.glassfish.external.probe.provider.PluginPoint;
 import org.glassfish.external.probe.provider.StatsProviderManager;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.resourcebase.resources.api.PoolInfo;
 
 import javax.naming.InitialContext;
@@ -110,17 +111,6 @@ public class ConnectionPoolEmitterImpl implements PoolLifeCycleListener {
                 }
             }
         }
-    }
-
-    /**
-     * Fires probe event that a stack trace is to be printed on the server.log.
-     * The stack trace is mainly related to connection leak tracing for the
-     * given jdbc connection pool.
-     * @param stackTrace
-     */
-    public void toString(StringBuilder stackTrace) {
-        stackTrace.append("\n Monitoring Statistics for \n" + poolName);
-        poolProbeProvider.toString(poolName, appName, moduleName, stackTrace);
     }
 
     /**
@@ -398,7 +388,7 @@ public class ConnectionPoolEmitterImpl implements PoolLifeCycleListener {
         ConnectionPoolAppProbeProvider probeAppProvider =
                 runtime.getProbeProviderUtil().getConnPoolBootstrap().registerPool(poolInfo, appName);
         if (pool instanceof ConnectorConnectionPool) {
-            probeAppProvider = new ConnectorConnPoolAppProbeProvider();
+            probeAppProvider = ProbeDispatchers.get(ConnectorConnPoolAppProbeProvider.class);
             ConnectorConnPoolAppStatsProvider ccPoolAppStatsProvider =
                     new ConnectorConnPoolAppStatsProvider(poolInfo, appName);
             StatsProviderManager.register(

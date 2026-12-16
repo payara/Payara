@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package org.glassfish.web.admin.monitor;
 
 import java.security.Principal;
@@ -49,7 +51,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * Provider interface for servlet related probes.
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="web", probeProviderName="servlet")
-public class ServletProbeProvider {
+public interface ServletProbeProvider {
 
     /**
      * Emits notification that a servlet has been initialized.
@@ -60,7 +62,7 @@ public class ServletProbeProvider {
      * been deployed
      */
     @Probe(name="servletInitializedEvent")
-    public void servletInitializedEvent(
+    default void servletInitializedEvent(
         @ProbeParam("servletName") String servletName,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
@@ -74,7 +76,7 @@ public class ServletProbeProvider {
      * been deployed
      */
     @Probe(name="servletDestroyedEvent")
-    public void servletDestroyedEvent(
+    default void servletDestroyedEvent(
         @ProbeParam("servletName") String servletName,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
@@ -89,7 +91,7 @@ public class ServletProbeProvider {
      * been deployed
      */
     @Probe(name="beforeServiceEvent")
-    public void beforeServiceEvent(
+    default void beforeServiceEvent(
         @ProbeParam("servletName") String servletName,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
@@ -105,7 +107,7 @@ public class ServletProbeProvider {
      * been deployed
      */
     @Probe(name="afterServiceEvent")
-    public void afterServiceEvent(
+    default void afterServiceEvent(
         @ProbeParam("servletName") String servletName,
         @ProbeParam("responseStatus") int responseStatus,
         @ProbeParam("appName") String appName,

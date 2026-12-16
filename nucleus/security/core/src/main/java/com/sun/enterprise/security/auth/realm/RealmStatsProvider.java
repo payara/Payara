@@ -37,12 +37,11 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2018] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.security.auth.realm;
 
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.impl.CountStatisticImpl;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 
 import org.glassfish.gmbal.*;
@@ -54,28 +53,43 @@ import org.glassfish.gmbal.*;
 @AMXMetadata(type = "security-realm-mon", group = "monitoring", isSingleton = false)
 @ManagedObject
 @Description("Security Realm Statistics")
-public class RealmStatsProvider {
+public class RealmStatsProvider implements RealmsProbeProvider {
 
-    private CountStatisticImpl realmCount;
+    private final CountStatisticImpl realmCount;
+
+    private final RealmsManager realmsManager;
 
     public RealmStatsProvider() {
+        this(null);
+    }
+
+    RealmStatsProvider(RealmsManager realmsManager) {
+        this.realmsManager = realmsManager;
         realmCount = new CountStatisticImpl("RealmCount", "realm", "No of Realms");
     }
 
     @ManagedAttribute
     @Description("Security Realm Count")
     public CountStatistic getRealmCount() {
+        refresh();
         return realmCount;
     }
 
-    @ProbeListener("glassfish:security:realm:realmAddedEvent")
+    @Override
     public void realmAddedEvent(@ProbeParam("realmName") String realmName) {
-        realmCount.increment();
+        refresh();
     }
 
-    @ProbeListener("glassfish:security:realm:realmRemovedEvent")
+    @Override
     public void realmRemovedEvent(@ProbeParam("realmName") String realmName) {
-        realmCount.decrement();
+        refresh();
+    }
+
+    private void refresh() {
+        RealmsManager manager = realmsManager != null ? realmsManager : RealmsManagerStore.getRealmsManager();
+        if (manager != null) {
+            realmCount.setCount(manager.getLoadedRealmCount());
+        }
     }
 
 }

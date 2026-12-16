@@ -51,16 +51,16 @@ import org.glassfish.grizzly.threadpool.ThreadPoolInfo;
  * Probe provider interface for thread pool related events.
  */
 @ProbeProvider (moduleProviderName="glassfish", moduleName="kernel", probeProviderName="thread-pool")
-public class ThreadPoolProbeProvider {
+public interface ThreadPoolProbeProvider {
 
     @Probe(name="setMaxThreadsEvent")
-    public void setMaxThreadsEvent(
+    default void setMaxThreadsEvent(
         @ProbeParam("monitoringId") String monitoringId,
         @ProbeParam("maxNumberOfThreads") int maxNumberOfThreads) {}
     
 
     @Probe(name="setCoreThreadsEvent")
-    public void setCoreThreadsEvent(
+    default void setCoreThreadsEvent(
         @ProbeParam("monitoringId") String monitoringId,
         @ProbeParam("coreNumberOfThreads") int coreNumberOfThreads) {}
 
@@ -69,34 +69,34 @@ public class ThreadPoolProbeProvider {
      * thread pool.
      */
     @Probe(name="threadAllocatedEvent")
-    public void threadAllocatedEvent(
+    default void threadAllocatedEvent(
         @ProbeParam("monitoringId") String monitoringId,
         @ProbeParam("threadPool") ThreadPoolInfo threadPool,
         @ProbeParam("threadId") long threadId) {}
 
 
     @Probe(name="threadReleasedEvent")
-    public void threadReleasedEvent(
+    default void threadReleasedEvent(
         @ProbeParam("monitoringId") String monitoringId,
         @ProbeParam("threadPool") ThreadPoolInfo threadPool,
         @ProbeParam("threadId") long threadId) {}
 
 
     @Probe(name="maxNumberOfThreadsReachedEvent")
-    public void maxNumberOfThreadsReachedEvent(
+    default void maxNumberOfThreadsReachedEvent(
         @ProbeParam("monitoringId") String monitoringId,
         @ProbeParam("threadPool") ThreadPoolInfo threadPool,
         @ProbeParam("maxNumberOfThreads") int maxNumberOfThreads) {}
 
 
     @Probe(name="threadDispatchedFromPoolEvent")
-    public void threadDispatchedFromPoolEvent(
+    default void threadDispatchedFromPoolEvent(
         @ProbeParam("monitoringId") String monitoringId,
         @ProbeParam("threadId") long threadId) {}
 
 
     @Probe(name="threadReturnedToPoolEvent")
-    public void threadReturnedToPoolEvent(
+    default void threadReturnedToPoolEvent(
         @ProbeParam("monitoringId") String monitoringId,
         @ProbeParam("threadId") long threadId) {}
 }

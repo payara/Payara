@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright [2016-2022] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
 
 package org.glassfish.admingui.common.util;
 
@@ -481,6 +481,29 @@ public class GuiUtil {
         } catch (Exception ex) {
             log("log.error.prepareAlert", ex);
         }
+    }
+
+    /**
+     * Breaks JSF/JSFTemplating EL introducers ({@code #{} and {@code ${}) in user-supplied strings
+     * so that they cannot be evaluated as Expression Language expressions.
+     *
+     * <p>A zero-width space (U+200B) is inserted between the sigil and the opening brace,
+     * which defeats both the jsftemplating {@code isValueReference} scan and the JSF
+     * {@code ExpressionFactory} parser, while keeping the displayed text visually unchanged.
+     *
+     * <p>This must be applied to any value read from user-controlled HTTP input before it is
+     * stored in a scope that may later be resolved via {@code $attribute{}} or similar
+     * JSFTemplating variable substitution.
+     *
+     * @param value the raw string, possibly {@code null}
+     * @return the sanitized string, or {@code null} if the input was {@code null}
+     */
+    public static String neutralizeExpressionLanguage(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        // Zero-width space breaks the two-char introducer that EL parsers scan for.
+        return value.replace("#{", "#\u200B{").replace("${", "$\u200B{");
     }
 
     public static void handleException(HandlerContext handlerCtx, Throwable ex) {

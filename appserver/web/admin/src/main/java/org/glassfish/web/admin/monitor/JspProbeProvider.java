@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package org.glassfish.web.admin.monitor;
 
 import jakarta.servlet.Servlet;
@@ -49,7 +51,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * Provider interface for JSP related probes.
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="web", probeProviderName="jsp")
-public class JspProbeProvider {
+public interface JspProbeProvider {
 
     /**
      * Emits notification that a JSP has been accessed for the first time
@@ -62,7 +64,7 @@ public class JspProbeProvider {
      * application has been deployed
      */
     @Probe(name="jspLoadedEvent")
-    public void jspLoadedEvent(
+    default void jspLoadedEvent(
         @ProbeParam("jspUri") String jspUri,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
@@ -79,7 +81,7 @@ public class JspProbeProvider {
      * application has been deployed
      */
     @Probe(name="jspReloadedEvent")
-    public void jspReloadedEvent(
+    default void jspReloadedEvent(
         @ProbeParam("jspUri") String jspUri,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
@@ -98,7 +100,7 @@ public class JspProbeProvider {
      * application has been deployed
      */
     @Probe(name="jspDestroyedEvent")
-    public void jspDestroyedEvent(
+    default void jspDestroyedEvent(
         @ProbeParam("jspUri") String jspUri,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}
@@ -113,7 +115,7 @@ public class JspProbeProvider {
      * application has been deployed
      */
     @Probe(name="jspErrorEvent")
-    public void jspErrorEvent(
+    default void jspErrorEvent(
         @ProbeParam("jspUri") String jspUri,
         @ProbeParam("appName") String appName,
         @ProbeParam("hostName") String hostName) {}

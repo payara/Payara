@@ -58,6 +58,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.glassfish.external.probe.provider.PluginPoint;
 import org.glassfish.external.probe.provider.StatsProviderManager;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.grizzly.threadpool.ThreadPoolConfig;
 
 /**
@@ -92,10 +93,10 @@ public class GrizzlyMonitoring {
     private final ConnectionQueueProbeProvider connectionQueueProbeProvider;
     
     public GrizzlyMonitoring() {
-        threadPoolProbeProvider = new ThreadPoolProbeProvider();
-        fileCacheProbeProvider = new FileCacheProbeProvider();
-        keepAliveProbeProvider = new KeepAliveProbeProvider();
-        connectionQueueProbeProvider = new ConnectionQueueProbeProvider();
+        threadPoolProbeProvider = ProbeDispatchers.get(ThreadPoolProbeProvider.class);
+        fileCacheProbeProvider = ProbeDispatchers.get(FileCacheProbeProvider.class);
+        keepAliveProbeProvider = ProbeDispatchers.get(KeepAliveProbeProvider.class);
+        connectionQueueProbeProvider = ProbeDispatchers.get(ConnectionQueueProbeProvider.class);
     }
 
     /**
