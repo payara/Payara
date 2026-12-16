@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] Payara Foundation and/or affiliates
+// Portions Copyright 2018-2026 Payara Foundation and/or affiliates
 
 package com.sun.enterprise.admin.servermgmt.stringsubs.impl;
 
@@ -80,9 +80,6 @@ public class ArchiveEntryWrapperImpl implements ArchiveEntryWrapper {
     
     /** Prefix for the extraction directory. */
     private static final String EXTRACTION_DIR_PREFIX  = "ext";
-    /** A buffer for better jar performance during extraction. */
-    private static final byte[] BUFFER = new byte[10000];
-
     private Archive archive;
     private ArchiveEntryWrapperImpl parent = null;
     private File extractDir = null;
@@ -235,10 +232,7 @@ public class ArchiveEntryWrapperImpl implements ArchiveEntryWrapper {
         try {
             in = jar.getInputStream(jarEntry);
             outputStream = new BufferedOutputStream(new FileOutputStream(file));
-            int i = 0;
-            while ((i = in.read(BUFFER)) != -1) {
-                outputStream.write(BUFFER, 0, i);
-            }
+            in.transferTo(outputStream);
         } finally {
             if (in != null) {
                 try {
@@ -364,10 +358,7 @@ public class ArchiveEntryWrapperImpl implements ArchiveEntryWrapper {
             throws IOException {
         jos.putNextEntry(jarEntry);
         if(!jarEntry.isDirectory()) {
-            int i = 0;
-            while ((i = is.read(BUFFER)) != -1) {
-                jos.write(BUFFER, 0, i);
-            }
+            is.transferTo(jos);
             is.close();
             jos.flush();
         }
