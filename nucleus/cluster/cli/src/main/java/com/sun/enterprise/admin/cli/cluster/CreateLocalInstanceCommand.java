@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright [2016-2025] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 
 package com.sun.enterprise.admin.cli.cluster;
@@ -56,7 +56,6 @@ import com.sun.enterprise.util.io.FileUtils;
 import fish.payara.admin.cli.cluster.NamingHelper;
 import fish.payara.util.cluster.PayaraServerNameGenerator;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -386,8 +385,8 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
             }
 
             File mpLocationFile = new File(this.getServerDirs().getAgentDir(), MASTERPASSWORD_LOCATION_FILE);
-            try (FileWriter writer = new FileWriter(mpLocationFile)) {
-                writer.write(mpLocation);
+            try {
+                Files.writeString(mpLocationFile.toPath(), mpLocation);
                 pwdFile = new File(mpLocation);
             } catch (IOException e) {
                 throw new CommandException(Strings.get("masterPasswordFileNotCreated", pwdFile), e);

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] Payara Foundation and/or affiliates
+// Portions Copyright 2018-2026 Payara Foundation and/or affiliates
 
 package com.sun.enterprise.admin.remote;
 
@@ -45,7 +45,6 @@ import java.io.*;
 import java.util.*;
 import java.util.logging.Logger;
 
-import com.sun.enterprise.util.io.FileUtils;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 
 import static com.sun.enterprise.util.StringUtils.ok;
@@ -82,11 +81,10 @@ public class RemoteResponseManager implements ResponseManager {
 
         // make a copy of the stream.  O/w if Manifest.read() blows up -- the
         // data would be gone!
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        FileUtils.copy(in, baos, 0);
+        byte[] bytes = in.readAllBytes();
         
-        responseStream = new ByteArrayInputStream(baos.toByteArray());
-        response = baos.toString();
+        responseStream = new ByteArrayInputStream(bytes);
+        response = new String(bytes);
         
         if(!ok(response))
             throw new RemoteFailureException(STRINGS.get("emptyResponse"));

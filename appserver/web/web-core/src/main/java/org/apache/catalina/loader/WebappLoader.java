@@ -55,7 +55,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2016-2025] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.apache.catalina.loader;
 
@@ -1292,13 +1292,7 @@ public class WebappLoader
     private boolean copy(InputStream is, OutputStream os) {
 
         try {
-            byte[] buf = new byte[4096];
-            while (true) {
-                int len = is.read(buf);
-                if (len < 0)
-                    break;
-                os.write(buf, 0, len);
-            }
+            is.transferTo(os);
         } catch (IOException e) {
             return false;
         } finally {
