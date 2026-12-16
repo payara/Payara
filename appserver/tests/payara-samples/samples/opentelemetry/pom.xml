@@ -80,6 +80,12 @@
             <scope>provided</scope>
         </dependency>
         <!-- End of temporary dependencies -->
+        <!-- not part of the Web Profile API, so not a temporary dependency -->
+        <dependency>
+            <groupId>jakarta.batch</groupId>
+            <artifactId>jakarta.batch-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.eclipse.microprofile.config</groupId>
             <artifactId>microprofile-config-api</artifactId>
