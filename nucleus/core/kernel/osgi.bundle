@@ -54,11 +54,7 @@
                         org.glassfish.kernel.embedded; \
                         org.glassfish.kernel.event; version=${project.osgi.version}
 
-DynamicImport-Package: fish.payara.nucleus.requesttracing, \
-                       fish.payara.nucleus.requesttracing.domain, \
-                       fish.payara.nucleus.requesttracing.configuration, \
-                       fish.payara.nucleus.requesttracing.domain.execoptions, \
-                       com.sun.pkg.client, \
+DynamicImport-Package: com.sun.pkg.client, \
                        org.glassfish.branding
 
 # Only in non-OSGi embedded mode, kernel depends on logging package, so

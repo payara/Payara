@@ -39,6 +39,7 @@
  */
 package fish.payara.opentracing;
 
+import fish.payara.nucleus.requesttracing.RequestTracingService;
 import fish.payara.telemetry.service.OpenTelemetryBootstrap;
 import fish.payara.telemetry.service.PayaraTelemetryConstants;
 import io.opentelemetry.api.OpenTelemetry;
@@ -47,6 +48,7 @@ import io.opentelemetry.sdk.autoconfigure.spi.ConfigurationException;
 import org.eclipse.microprofile.config.Config;
 import org.glassfish.api.invocation.ComponentInvocation;
 import org.glassfish.api.invocation.InvocationManager;
+import org.glassfish.hk2.api.ServiceHandle;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.junit.After;
 import org.junit.Test;
@@ -63,6 +65,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -168,6 +172,81 @@ public class OpenTelemetryServiceContextTest {
         org.mockito.Mockito.reset(invocationManager);
         assertNull(service.getCurrentContext());
         verifyNoInteractions(invocationManager);
+    }
+
+    @Test
+    public void applicationDecidesWithOtelSdkDisabledWhenItSaysSo() {
+        service = newService(mock(OpenTelemetryBootstrap.class), mock(InvocationManager.class));
+        requestTracing(true);
+        assertTrue(service.isApplicationTelemetryEnabled(enabledAppConfig()));
+        assertFalse("an explicit opt-out wins over Request Tracing",
+                service.isApplicationTelemetryEnabled(disabledAppConfig()));
+        requestTracing(false);
+        assertTrue(service.isApplicationTelemetryEnabled(enabledAppConfig()));
+        assertFalse(service.isApplicationTelemetryEnabled(disabledAppConfig()));
+    }
+
+    @Test
+    public void applicationThatSaysNothingGetsTelemetryWhenRequestTracingIsEnabled() {
+        service = newService(mock(OpenTelemetryBootstrap.class), mock(InvocationManager.class));
+        requestTracing(true);
+        assertTrue(service.isApplicationTelemetryEnabled(config()));
+        assertTrue(service.isApplicationTelemetryEnabled(null));
+        requestTracing(false);
+        assertFalse(service.isApplicationTelemetryEnabled(config()));
+        assertFalse(service.isApplicationTelemetryEnabled(null));
+    }
+
+    @Test
+    public void withoutARequestTracingServiceAnApplicationThatSaysNothingGetsNoTelemetry() {
+        service = newService(mock(OpenTelemetryBootstrap.class), mock(InvocationManager.class));
+        assertFalse(service.isApplicationTelemetryEnabled(config()));
+    }
+
+    @Test
+    public void anInactiveRequestTracingServiceIsNotActivatedJustToAskIt() {
+        service = newService(mock(OpenTelemetryBootstrap.class), mock(InvocationManager.class));
+        @SuppressWarnings("unchecked")
+        ServiceHandle<RequestTracingService> handle = mock(ServiceHandle.class);
+        when(handle.isActive()).thenReturn(false);
+        when(service.locator.getServiceHandle(RequestTracingService.class)).thenReturn(handle);
+
+        assertFalse(service.isApplicationTelemetryEnabled(config()));
+
+        verify(handle, never()).getService();
+    }
+
+    @Test
+    public void explicitlyDisabledApplicationIsNotInitializedEvenWhenRequestTracingIsEnabled() {
+        OpenTelemetryBootstrap bootstrap = mock(OpenTelemetryBootstrap.class);
+        when(bootstrap.getRuntimeSdk()).thenReturn(null);
+        InvocationManager invocationManager = mock(InvocationManager.class);
+        service = newService(bootstrap, invocationManager);
+        service.postConstruct();
+        requestTracing(true);
+
+        setCurrentApp(invocationManager, "appOff");
+        service.initializeCurrentApplication(disabledAppConfig());
+
+        verify(bootstrap, never()).buildApplicationSdk(anyString(), any(), any());
+        assertNull(service.getCurrentContext());
+    }
+
+    private void requestTracing(boolean enabled) {
+        RequestTracingService rt = mock(RequestTracingService.class);
+        when(rt.isRequestTracingEnabled()).thenReturn(enabled);
+        @SuppressWarnings("unchecked")
+        ServiceHandle<RequestTracingService> handle = mock(ServiceHandle.class);
+        when(handle.isActive()).thenReturn(true);
+        when(handle.getService()).thenReturn(rt);
+        when(service.locator.getServiceHandle(RequestTracingService.class)).thenReturn(handle);
+    }
+
+    private static Config disabledAppConfig() {
+        Config cfg = config();
+        when(cfg.getOptionalValue(PayaraTelemetryConstants.OTEL_SDK_DISABLED, Boolean.class))
+                .thenReturn(Optional.of(true));
+        return cfg;
     }
 
     private static OpenTelemetryService newService(OpenTelemetryBootstrap bootstrap, InvocationManager invocationManager) {
