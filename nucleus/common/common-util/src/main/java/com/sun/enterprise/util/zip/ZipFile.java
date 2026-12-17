@@ -45,8 +45,8 @@
 package com.sun.enterprise.util.zip;
 
 import com.sun.enterprise.util.CULoggerInfo;
-import com.sun.enterprise.util.io.FileUtils;
 import java.io.*;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.jar.JarFile;
 import java.util.logging.Level;
@@ -208,11 +208,7 @@ public class ZipFile {
                         + " not found in " + earFile.getName());
             }
 
-            InputStream is = earFile.getInputStream(jarEntry);
-            FileOutputStream fos = new FileOutputStream(jarFile);
-            // the FileUtils.copy will buffer the streams, 
-            // so we won't buffer them here.
-            FileUtils.copy(is, fos, jarEntry.getSize());
+            Files.copy(earFile.getInputStream(jarEntry), jarFile.toPath());
         } catch (IOException e) {
             throw new ZipFileException(e);
         }

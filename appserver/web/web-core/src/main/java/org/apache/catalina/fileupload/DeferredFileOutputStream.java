@@ -61,6 +61,7 @@
 package org.apache.catalina.fileupload;
 
 import java.io.*;
+import java.nio.file.Files;
 
 /**
  * An output stream which will retain data in memory until a specified
@@ -303,8 +304,7 @@ class DeferredFileOutputStream
         }
         else
         {
-            FileInputStream fis = new FileInputStream(outputFile);
-            Streams.copy(fis, out, false);
+            Files.copy(outputFile.toPath(), out);
         }
     }
 }

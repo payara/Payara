@@ -72,6 +72,8 @@ import org.jvnet.hk2.annotations.Contract;
 import org.xml.sax.SAXParseException;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
@@ -1387,20 +1389,10 @@ public abstract class Archivist<T extends BundleDescriptor> {
     protected static void addFileToArchive(WritableArchive archive, String filePath, String entryName)
             throws IOException {
 
-        FileInputStream is = null;
+        OutputStream os = archive.putNextEntry(entryName);
         try {
-            is = new FileInputStream(new File(filePath));
-            OutputStream os = archive.putNextEntry(entryName);
-            ArchivistUtils.copyWithoutClose(is, os);
+            Files.copy(Path.of(filePath), os);
         } finally {
-            try {
-                if (is != null) {
-                    is.close();
-                }
-            } catch (IOException e) {
-                archive.closeEntry();
-                throw e;
-            }
             archive.closeEntry();
         }
     }
