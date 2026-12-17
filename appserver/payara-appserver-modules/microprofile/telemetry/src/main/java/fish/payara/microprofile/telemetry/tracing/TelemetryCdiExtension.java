@@ -105,7 +105,7 @@ public class TelemetryCdiExtension implements Extension {
             //verify if global config is available
             if (openTelemetryBootstrap.isRuntimeTelemetryDisabled()) {
                 var config = ConfigProvider.getConfig();
-                if (config.getOptionalValue("otel.sdk.disabled", Boolean.class).orElse(true)) {
+                if (openTelemetryService == null || config.getOptionalValue("otel.sdk.disabled", Boolean.class).orElse(true)) {
                     // app-specific OpenTelemetry is not configured
                     return;
                 }

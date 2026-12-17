@@ -39,7 +39,6 @@
  */
 package fish.payara.opentracing;
 
-import fish.payara.nucleus.requesttracing.RequestTracingService;
 import fish.payara.telemetry.service.OpenTelemetryBootstrap;
 import fish.payara.telemetry.service.PayaraTelemetryConstants;
 import io.opentelemetry.api.OpenTelemetry;
@@ -65,7 +64,6 @@ import org.glassfish.api.event.EventListener;
 import org.glassfish.api.event.Events;
 import org.glassfish.api.invocation.ComponentInvocation;
 import org.glassfish.api.invocation.InvocationManager;
-import org.glassfish.hk2.api.ServiceHandle;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.hk2.runlevel.RunLevel;
 import org.glassfish.internal.data.ApplicationInfo;
@@ -396,7 +394,6 @@ public class OpenTelemetryService implements EventListener {
      * Set up SDK to be used by application. The SDK instance will be configured using auto-configuration using contents of provided
      * Map, system properties and environment variables (in this precedence) if
      * <ul>
-     *     <li>Request tracing is enabled, additionally passing spans onto Payara Reuest Tracing; or</li>
      *     <li>Config properties contain {@code otel.sdk.disabled=false}; or</li>
      *     <li>System properties contain that property, or environment contains key {@code OTEL_SDK_DISABLED=false}</li>
      * </ul>
@@ -411,7 +408,7 @@ public class OpenTelemetryService implements EventListener {
      * <a href="https://github.com/open-telemetry/opentelemetry-java/blob/main/sdk-extensions/autoconfigure/README.md">Autoconfigure documentation</a>
      */
     private OpenTelemetrySdk createSdk(String applicationName, Config configProperties) {
-        if (isOtelEnabled(configProperties) || isPayaraTracingEnabled()) {
+        if (isOtelEnabled(configProperties)) {
             try {
                 return openTelemetryBootstrap.buildApplicationSdk(applicationName, configProperties, null);
             } catch (ConfigurationException ce) {
@@ -425,18 +422,6 @@ public class OpenTelemetryService implements EventListener {
 
     private boolean isOtelEnabled(Config configProperties) {
         return configProperties != null && !configProperties.getOptionalValue(PayaraTelemetryConstants.OTEL_SDK_DISABLED, Boolean.class).orElse(true);
-    }
-
-    /**
-     * Very carefully ask whether Payara Request Tracing service is enabled.
-     * The method might be invoked way sooner than it is appropriate time for request tracing to start,
-     * or in environments where it is not supported (App Client).
-     *
-     * @return True if the Request Tracing Service is enabled
-     */
-    private boolean isPayaraTracingEnabled() {
-        ServiceHandle<RequestTracingService> handle = locator.getServiceHandle(RequestTracingService.class);
-        return handle != null && handle.isActive() && handle.getService().isRequestTracingEnabled();
     }
 
     /**

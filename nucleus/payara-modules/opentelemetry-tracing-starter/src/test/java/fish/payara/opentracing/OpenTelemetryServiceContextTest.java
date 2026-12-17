@@ -63,6 +63,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -168,6 +170,26 @@ public class OpenTelemetryServiceContextTest {
         org.mockito.Mockito.reset(invocationManager);
         assertNull(service.getCurrentContext());
         verifyNoInteractions(invocationManager);
+    }
+
+    @Test
+    public void applicationThatDoesNotEnableOpenTelemetryItselfIsNotInitialized() {
+        OpenTelemetryBootstrap bootstrap = mock(OpenTelemetryBootstrap.class);
+        when(bootstrap.getRuntimeSdk()).thenReturn(null);
+        InvocationManager invocationManager = mock(InvocationManager.class);
+        service = newService(bootstrap, invocationManager);
+        service.postConstruct();
+        Config explicitlyDisabled = config();
+        when(explicitlyDisabled.getOptionalValue(PayaraTelemetryConstants.OTEL_SDK_DISABLED, Boolean.class))
+                .thenReturn(Optional.of(true));
+
+        setCurrentApp(invocationManager, "appSilent");
+        service.initializeCurrentApplication(config()); // says nothing: Request Tracing does not enable it either
+        setCurrentApp(invocationManager, "appOff");
+        service.initializeCurrentApplication(explicitlyDisabled);
+
+        verify(bootstrap, never()).buildApplicationSdk(anyString(), any(), any());
+        assertNull(service.getCurrentContext());
     }
 
     private static OpenTelemetryService newService(OpenTelemetryBootstrap bootstrap, InvocationManager invocationManager) {

@@ -53,11 +53,6 @@
     
     <dependencies>
         <dependency>
-            <groupId>fish.payara.server.internal.payara-modules</groupId>
-            <artifactId>requesttracing-core</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
             <groupId>org.glassfish.jersey.core</groupId>
             <artifactId>jersey-client</artifactId>
         </dependency>

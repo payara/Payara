@@ -41,15 +41,11 @@
 package fish.payara.requesttracing.jaxrs.client;
 
 import fish.payara.opentracing.OpenTelemetryService;
-import io.opentelemetry.api.trace.Tracer;
 import org.glassfish.api.invocation.InvocationManager;
 import org.glassfish.hk2.api.ServiceHandle;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.internal.api.Globals;
 import org.glassfish.internal.deployment.Deployment;
-
-import fish.payara.nucleus.requesttracing.RequestTracingService;
-import fish.payara.opentracing.OpenTracingService;
 
 /**
  * This is a class hiding internal mechanism of lookup of HK2 services. The
@@ -60,8 +56,6 @@ import fish.payara.opentracing.OpenTracingService;
  * @author David Matejcek
  */
 public final class PayaraTracingServices {
-
-    private final RequestTracingService requestTracingService;
 
     private final InvocationManager invocationManager;
     private final Deployment deployment;
@@ -76,30 +70,17 @@ public final class PayaraTracingServices {
     public PayaraTracingServices() {
         final ServiceLocator baseServiceLocator = Globals.getStaticBaseServiceLocator();
 
-        requestTracingService = getFromServiceHandle(baseServiceLocator, RequestTracingService.class);
         invocationManager = getFromServiceHandle(baseServiceLocator, InvocationManager.class);
         deployment = getFromServiceHandle(baseServiceLocator, Deployment.class);
         openTelemetryService = getFromServiceHandle(baseServiceLocator, OpenTelemetryService.class);
     }
 
     /**
-     * @return true if the Request Tracing services are available and have been
-     *         initialised, or false if the services are not available.
+     * @return true if the OpenTelemetry service is available and has been
+     *         initialised, or false if the service is not available.
      */
     public boolean isTracingAvailable() {
-        return requestTracingService != null
-                && openTelemetryService != null;
-    }
-
-    /**
-     * @return {@link RequestTracingService}, or null if the HK2 service couldn't be
-     *         initialised.
-     */
-    public RequestTracingService getRequestTracingService() {
-        if (isTracingAvailable()) {
-            return requestTracingService;
-        }
-        return null;
+        return openTelemetryService != null;
     }
 
     /**
@@ -136,14 +117,6 @@ public final class PayaraTracingServices {
             return openTelemetryService.getCurrentApplicationName();
         }
         return null;
-    }
-
-    /**
-     * @return actually active {@link Tracer} for the current application, or null
-     *         if the tracing service is not available.
-     */
-    public Tracer getActiveTracer() {
-        return openTelemetryService.getCurrentTracer();
     }
 
     /**
