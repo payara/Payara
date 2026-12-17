@@ -50,6 +50,7 @@ import com.sun.enterprise.util.JDK;
 import com.sun.enterprise.util.StringUtils;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -358,7 +359,7 @@ public class MiniXmlParser {
 
     /////////////////////  all private below  /////////////////////////
 
-    private void read() throws XMLStreamException, EndDocumentException, FileNotFoundException {
+    private void read() throws XMLStreamException, EndDocumentException, IOException {
         createParser();
         getConfigRefName();
         try {
@@ -377,8 +378,8 @@ public class MiniXmlParser {
         finalTouches();
     }
 
-    private void createParser() throws FileNotFoundException, XMLStreamException {
-        reader = new InputStreamReader(new FileInputStream(domainXml), StandardCharsets.UTF_8);
+    private void createParser() throws IOException, XMLStreamException {
+        reader = new InputStreamReader(Files.newInputStream(domainXml.toPath()), StandardCharsets.UTF_8);
         XMLInputFactory xif = getXmlInputFactory();
         // Set the resolver so that any external entity references, such
         // as a reference to a DTD, return an empty file.  The domain.xml

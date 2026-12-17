@@ -41,12 +41,14 @@
 
 package com.sun.enterprise.connectors.jms.system;
 
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.logging.Logger;
 import java.util.logging.Level;
 import java.util.*;
 import java.io.File;
 import java.io.IOException;
-import java.io.FileInputStream;
 
 import com.sun.enterprise.connectors.jms.config.JmsHost;
 import com.sun.enterprise.connectors.jms.config.JmsService;
@@ -223,12 +225,12 @@ public class MQAddressList {
         //   throw new CommandException("Agent.noInstallDirPath");
 
         String dasPropsFilePath = agentsDirPath + File.separator + "agent" + File.separator + "config";
-        File dasPropsFile = new File(dasPropsFilePath, "das.properties");
+        Path dasPropsFile = Path.of(dasPropsFilePath, "das.properties");
 
         Properties dasprops = new Properties();
-        FileInputStream fis = null;
+        InputStream fis = null;
         try {
-            fis = new FileInputStream(dasPropsFile);
+            fis = Files.newInputStream(dasPropsFile);
             dasprops.load(fis);
             fis.close();
             fis = null;

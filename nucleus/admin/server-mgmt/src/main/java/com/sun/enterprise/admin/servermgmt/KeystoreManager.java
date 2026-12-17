@@ -55,14 +55,13 @@ import com.sun.enterprise.util.net.NetUtils;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Paths;
 import java.security.Key;
 import java.security.KeyFactory;
@@ -300,12 +299,12 @@ public class KeystoreManager {
             jreHome = javaHome;
         }
         String javaTrustStoreLocation = jreHome + "lib/security/";
-        File javaTrustStoreFile = new File(javaTrustStoreLocation, "cacerts");
+        Path javaTrustStoreFile = Path.of(javaTrustStoreLocation, "cacerts");
 
         // Load the java trust store
         KeyStore javaTrustStore;
         KeyStore destTrustStore;
-        try (FileInputStream javaIn = new FileInputStream(javaTrustStoreFile); FileInputStream destIn = new FileInputStream(trustStore)) {
+        try (InputStream javaIn = Files.newInputStream(javaTrustStoreFile); InputStream destIn = Files.newInputStream(trustStore.toPath())) {
 
             javaTrustStore = KeyStore.getInstance(KeyStore.getDefaultType());
             javaTrustStore.load(javaIn, DEFAULT_MASTER_PASSWORD.toCharArray());
@@ -318,7 +317,7 @@ public class KeystoreManager {
             throw new RepositoryException("Unable to read Keystore file.", ex);
         } catch (CertificateException ex) {
             throw new RepositoryException("Unable to load certificate from Keystore instance.", ex);
-        } catch (FileNotFoundException ex) {
+        } catch (NoSuchFileException ex) {
             throw new RepositoryException("Unable to find Keystore file.", ex);
         } catch (IOException ex) {
             throw new RepositoryException("Unexpected exception reading Keystore file.", ex);
@@ -340,7 +339,7 @@ public class KeystoreManager {
         }
 
         // Load the store back to the initial file
-        try (FileOutputStream out = new FileOutputStream(trustStore)) {
+        try (OutputStream out = Files.newOutputStream(trustStore.toPath())) {
             destTrustStore.store(out, masterPassword.toCharArray());
             out.flush();
         } catch (KeyStoreException | NoSuchAlgorithmException | CertificateException | IOException ex) {
@@ -480,7 +479,7 @@ public class KeystoreManager {
      */
     public KeyStore openKeyStore(File source, String storeType, char[] pw) throws KeyStoreException {
         KeyStore keyStore = KeyStore.getInstance(storeType);
-        try (InputStream keyStoreStream = new FileInputStream(source)) {
+        try (InputStream keyStoreStream = Files.newInputStream(source.toPath())) {
             keyStore.load(keyStoreStream, pw);
         } catch (Exception ex) {
             throw new KeyStoreException(ex);
@@ -498,7 +497,7 @@ public class KeystoreManager {
      */
     public void saveKeyStore(KeyStore keyStore, File dest, char[] pw) throws KeyStoreException {
         enforcePasswordComplexity(pw, "invalidPassword");
-        try (OutputStream outStream = new FileOutputStream(dest)) {
+        try (OutputStream outStream = Files.newOutputStream(dest.toPath())) {
             keyStore.store(outStream, pw);
             outStream.flush();
         } catch (Exception ex) {
@@ -711,7 +710,7 @@ public class KeystoreManager {
      * @throws KeyStoreException in case of problems
      */
     public Collection<? extends Certificate> readPemCertificateChain(File pemFile) throws KeyStoreException {
-        try (InputStream is = new FileInputStream(pemFile)) {
+        try (InputStream is = Files.newInputStream(pemFile.toPath())) {
             return CertificateFactory.getInstance("X.509").generateCertificates(is);
         } catch (Exception ex) {
             throw new KeyStoreException(ex);

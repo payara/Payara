@@ -45,13 +45,13 @@ package org.glassfish.appclient.server.core.jws.servedcontent;
 import com.sun.enterprise.server.pluggable.SecuritySupport;
 import com.sun.enterprise.util.i18n.StringManager;
 import jakarta.inject.Singleton;
+import java.nio.file.Files;
 import jdk.security.jarsigner.JarSigner;
 import org.glassfish.appclient.server.core.jws.JavaWebStartInfo;
 import org.glassfish.hk2.api.PostConstruct;
 import org.jvnet.hk2.annotations.Service;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.cert.CertPath;
@@ -118,7 +118,7 @@ public class ASJarSigner implements PostConstruct {
         String alias, Attributes attrs) throws Exception {
         
         final ZipOutputStream zout = new ZipOutputStream(
-                    new FileOutputStream(signedJar));
+                    Files.newOutputStream(signedJar.toPath()));
         try {
             final long result = signJar(unsignedJar, zout, alias, attrs, Collections.EMPTY_MAP);
             return result;

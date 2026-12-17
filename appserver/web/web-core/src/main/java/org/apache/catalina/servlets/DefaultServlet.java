@@ -64,7 +64,6 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -592,7 +591,7 @@ public class DefaultServlet extends HttpServlet {
         // Assume just one range is specified for now
         if (range != null) {
             contentFile = executePartialPut(req, range, path);
-            resourceInputStream = new FileInputStream(contentFile);
+            resourceInputStream = Files.newInputStream(contentFile.toPath());
         } else {
             resourceInputStream = req.getInputStream();
         }

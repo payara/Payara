@@ -41,6 +41,8 @@
 
 package org.glassfish.admin.mbeanserver.ssl;
 
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import org.glassfish.admin.mbeanserver.Util;
 import org.glassfish.logging.annotation.LogMessageInfo;
 
@@ -357,7 +359,7 @@ public class SSLClientConfigurator {
         InputStream is = null;
         try {
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
-            is = new FileInputStream(crlFile);
+            is = Files.newInputStream(crlFile.toPath());
             crls = cf.generateCRLs(is);
         } catch(IOException iex) {
             throw iex;
@@ -394,12 +396,12 @@ public class SSLClientConfigurator {
                     keyStoreFile = new File(System.getProperty("catalina.base"),
                                             path);
                 }
-                istream = new FileInputStream(keyStoreFile);
+                istream = Files.newInputStream(keyStoreFile.toPath());
             }
 
             ks.load(istream, pass.toCharArray());
     
-        } catch (FileNotFoundException fnfe) {
+        } catch (NoSuchFileException fnfe) {
              _logger.log(Level.SEVERE, 
                      formatMessage(keystoreLoadFailed, type, path, fnfe.getMessage()),
                      fnfe);

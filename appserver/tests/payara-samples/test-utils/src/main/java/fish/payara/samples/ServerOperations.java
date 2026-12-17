@@ -43,13 +43,13 @@ package fish.payara.samples;
 import static java.util.logging.Level.FINEST;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyPair;
@@ -214,13 +214,13 @@ public class ServerOperations {
         logger.info("*** Adding certificate to container trust store: " + cacertsPath.toAbsolutePath());
 
         KeyStore keyStore;
-        try (InputStream in = new FileInputStream(cacertsPath.toAbsolutePath().toFile())) {
+        try (InputStream in = Files.newInputStream(cacertsPath.toAbsolutePath())) {
             keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
             keyStore.load(in, "changeit".toCharArray());
 
             keyStore.setCertificateEntry(alias, clientCertificate);
 
-            keyStore.store(new FileOutputStream(cacertsPath.toAbsolutePath().toFile()), "changeit".toCharArray());
+            keyStore.store(Files.newOutputStream(cacertsPath.toAbsolutePath()), "changeit".toCharArray());
         } catch (KeyStoreException | NoSuchAlgorithmException | CertificateException | IOException e) {
             throw new IllegalStateException(e);
         }
@@ -229,7 +229,7 @@ public class ServerOperations {
         downloadPath.toFile().mkdirs();
         downloadPath = downloadPath.resolve(CLIENT_CERTIFICATE_FILE);
         downloadPath.toFile().delete();
-        try (FileOutputStream fw = new FileOutputStream(downloadPath.toFile())) {
+        try (OutputStream fw = Files.newOutputStream(downloadPath)) {
             ObjectOutputStream ostrm = new ObjectOutputStream(fw);
             ostrm.writeObject(clientCertificate);
             ostrm.writeObject(clientKeyPair);

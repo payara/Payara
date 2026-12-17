@@ -42,6 +42,7 @@ package com.sun.enterprise.glassfish.bootstrap.osgi;
 
 import com.sun.enterprise.glassfish.bootstrap.MainHelper;
 import com.sun.enterprise.glassfish.bootstrap.Constants;
+import java.nio.file.Files;
 import org.glassfish.embeddable.BootstrapProperties;
 import org.glassfish.embeddable.GlassFishException;
 import org.glassfish.embeddable.GlassFishRuntime;
@@ -299,7 +300,7 @@ public final class OSGiGlassFishRuntimeBuilder implements RuntimeBuilder {
                 logger.log(Level.WARNING, LogFacade.CANT_STORE_BUNDLEIDS);
                 return;
             }
-            os = new ObjectOutputStream(new FileOutputStream(f));
+            os = new ObjectOutputStream(Files.newOutputStream(f.toPath()));
             os.writeObject(bundleIds);
             os.flush();
             logger.logp(Level.FINE, "OSGiGlassFishRuntimeBuilder", "storeBundleIds", "Stored bundle ids in {0}",
@@ -318,7 +319,7 @@ public final class OSGiGlassFishRuntimeBuilder implements RuntimeBuilder {
     }
 
     private void storeProvisioningOptions(Properties properties) {
-        FileOutputStream os = null;
+        OutputStream os = null;
         try {
             File f = framework.getBundleContext().getDataFile(PROVISIONING_OPTIONS_FILENAME);
             // GLASSFISH-19623: f can be null
@@ -326,7 +327,7 @@ public final class OSGiGlassFishRuntimeBuilder implements RuntimeBuilder {
                 logger.log(Level.WARNING, LogFacade.CANT_STORE_PROVISIONING_OPTIONS);
                 return;
             }
-            os = new FileOutputStream(f);
+            os = Files.newOutputStream(f.toPath());
             getNewProvisioningOptions(properties).store(os, "");
             os.flush();
             logger.logp(Level.FINE, "OSGiGlassFishRuntimeBuilder", "storeProvisioningOptions", "Stored provisioning options in {0}",
@@ -350,7 +351,7 @@ public final class OSGiGlassFishRuntimeBuilder implements RuntimeBuilder {
             try {
                 File f = framework.getBundleContext().getDataFile(PROVISIONING_OPTIONS_FILENAME);
                 if (f != null && f.exists()) { // GLASSFISH-19623: f can be null
-                    options.load(new FileInputStream(f));
+                    options.load(Files.newInputStream(f.toPath()));
                     logger.logp(Level.FINE, "OSGiGlassFishRuntimeBuilder", "getOldProvisioningOptions",
                             "Read provisioning options from {0}", new Object[]{f.getAbsolutePath()});
                     oldProvisioningOptions = options;

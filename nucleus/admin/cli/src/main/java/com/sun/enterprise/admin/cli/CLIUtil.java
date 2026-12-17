@@ -43,6 +43,8 @@ package com.sun.enterprise.admin.cli;
 
 import com.sun.enterprise.admin.cli.remote.RemoteCLICommand;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.*;
 import java.text.*;
 import java.util.*;
@@ -76,7 +78,7 @@ public class CLIUtil {
         boolean readStdin = passwordFileName.equals("-");
         InputStream is = null;
         try {
-            is = new BufferedInputStream(readStdin ? System.in : new FileInputStream(passwordFileName));
+            is = new BufferedInputStream(readStdin ? System.in : Files.newInputStream(Path.of(passwordFileName)));
             final Properties prop = new Properties();
             prop.load(is);
             for (Object key : prop.keySet()) {

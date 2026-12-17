@@ -703,7 +703,7 @@ public abstract class Archivist<T extends BundleDescriptor> {
             File altDDFile = archive.getArchiveMetaData(
                     DeploymentProperties.ALT_DD, File.class);
             if (altDDFile != null && altDDFile.exists() && altDDFile.isFile()) {
-                is = new FileInputStream(altDDFile);
+                is = Files.newInputStream(altDDFile.toPath());
             } else {
                 is = archive.getEntry(standardDD.getDeploymentDescriptorPath());
             }

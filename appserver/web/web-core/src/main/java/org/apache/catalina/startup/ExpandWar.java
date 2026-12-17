@@ -59,13 +59,14 @@
 
 package org.apache.catalina.startup;
 
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import org.apache.catalina.Host;
 import org.apache.catalina.LogFacade;
 
 import java.io.*;
 import java.net.JarURLConnection;
 import java.net.URL;
-import java.nio.channels.FileChannel;
 import java.text.MessageFormat;
 import java.util.Enumeration;
 import java.util.ResourceBundle;
@@ -325,9 +326,8 @@ public class ExpandWar {
             if (fileSrc.isDirectory()) {
                 result = copy(fileSrc, fileDest);
             } else {
-                try (FileChannel ic = (new FileInputStream(fileSrc)).getChannel();
-                     FileChannel oc = (new FileOutputStream(fileDest)).getChannel()) {
-                    ic.transferTo(0, ic.size(), oc);
+                try {
+                    Files.copy(fileSrc.toPath(), fileDest.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException e) {
                     String msg = MessageFormat.format(RESOURCE_BUNDLE.getString(LogFacade.ERROR_COPYING_EXCEPTION), fileSrc, fileDest);
                     LOGGER.log(Level.SEVERE, msg, e);
@@ -458,7 +458,7 @@ public class ExpandWar {
         BufferedOutputStream output = null;
         try {
             output =
-                new BufferedOutputStream(new FileOutputStream(file));
+                new BufferedOutputStream(Files.newOutputStream(file.toPath()));
             input.transferTo(output);
         } finally {
             if (output != null) {

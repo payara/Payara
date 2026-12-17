@@ -43,11 +43,10 @@ package org.glassfish.admin.rest.generator.client;
 
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -144,7 +143,7 @@ public class JavaClientGenerator extends ClientGenerator {
                 throw new RuntimeException("Unable to create new file"); //i18n
             }
             FileUtils.deleteOnExit(jarFile);
-            target = new JarOutputStream(new FileOutputStream(jarFile));
+            target = new JarOutputStream(Files.newOutputStream(jarFile.toPath()));
 
             addFiles(baseDirectory, target, ext);
             target.close();
@@ -252,7 +251,7 @@ public class JavaClientGenerator extends ClientGenerator {
             JarEntry entry = new JarEntry(sourcePath);
             entry.setTime(source.lastModified());
             target.putNextEntry(entry);
-            in = new BufferedInputStream(new FileInputStream(source));
+            in = new BufferedInputStream(Files.newInputStream(source.toPath()));
 
             in.transferTo(target);
             target.closeEntry();

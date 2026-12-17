@@ -69,6 +69,8 @@ import com.sun.enterprise.security.integration.DDPermissionsLoader;
 import com.sun.enterprise.security.integration.PermsHolder;
 import com.sun.enterprise.util.io.FileUtils;
 import jakarta.security.jacc.PolicyFactory;
+import java.io.OutputStream;
+import java.nio.file.Files;
 import org.apache.naming.JndiPermission;
 import org.apache.naming.resources.DirContextURLStreamHandler;
 import org.apache.naming.resources.JarFileResourcesProvider;
@@ -93,7 +95,6 @@ import javax.naming.directory.DirContext;
 import java.io.ByteArrayInputStream;
 import java.io.Closeable;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FilePermission;
 import java.io.IOException;
 import java.io.InputStream;
@@ -3050,11 +3051,11 @@ public class WebappClassLoader
                             resourceFile.getParentFile().toString());
                 }
 
-                FileOutputStream os = null;
+                OutputStream os = null;
                 InputStream is = null;
                 try {
                     is = jarFile.getInputStream(jarEntry2);
-                    os = new FileOutputStream(resourceFile);
+                    os = Files.newOutputStream(resourceFile.toPath());
                     is.transferTo(os);
                 } catch (IOException e) {
                     // Ignore

@@ -47,10 +47,10 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.Charset;
 
+import java.nio.file.Files;
 import java.io.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -119,10 +119,10 @@ public final class LineTokenReplacer {
     public void replace(File inputFile, File outputFile) {        
         try (BufferedReader reader = new BufferedReader(new FileReader(inputFile))) {
             BufferedWriter writer = null;
-            FileOutputStream outputStream = null;
+            OutputStream outputStream = null;
             try {
                 if (charsetName != null) {
-                    outputStream = new FileOutputStream(outputFile);
+                    outputStream = Files.newOutputStream(outputFile.toPath());
                     Charset charset = Charset.forName(charsetName);
                     writer = new BufferedWriter(new OutputStreamWriter(outputStream, charset));
                 } else {

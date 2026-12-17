@@ -51,13 +51,13 @@ import com.hazelcast.spi.partitiongroup.PartitionGroupStrategy;
 import com.sun.enterprise.config.serverbeans.Domain;
 import com.sun.enterprise.config.serverbeans.Node;
 import com.sun.enterprise.util.io.InstanceDirs;
+import java.nio.file.Files;
 import org.glassfish.api.admin.ServerEnvironment;
 import org.glassfish.grizzly.utils.Holder;
 import org.glassfish.internal.api.Globals;
 import static fish.payara.nucleus.hazelcast.HazelcastCore.INSTANCE_GROUP_ATTRIBUTE;
 import static fish.payara.nucleus.hazelcast.MemberAddressPicker.initAddress;
 import static fish.payara.nucleus.hazelcast.PayaraHazelcastDiscoveryFactory.HOST_AWARE_PARTITIONING;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -123,7 +123,7 @@ public final class DomainDiscoveryStrategy extends AbstractDiscoveryStrategy {
                     getLogger().fine("Neither DAS Public Address or Bind Address is set in the configuration");
                     InstanceDirs instance = new InstanceDirs(env.getInstanceRoot());
                     Properties dasProps = new Properties();
-                    dasProps.load(new FileInputStream(instance.getDasPropertiesFile()));
+                    dasProps.load(Files.newInputStream(instance.getDasPropertiesFile().toPath()));
                     getLogger().fine("Loaded the das.properties file from the agent directory");
                     dasHost = dasProps.getProperty("agent.das.host");
                     // then do an IP lookup

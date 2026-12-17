@@ -47,7 +47,6 @@ import com.sun.enterprise.deployment.archivist.ApplicationArchivist;
 import org.glassfish.deployment.common.ModuleDescriptor;
 import com.sun.enterprise.util.io.FileUtils;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;

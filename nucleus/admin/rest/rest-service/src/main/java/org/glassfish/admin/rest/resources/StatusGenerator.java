@@ -42,7 +42,9 @@
 package org.glassfish.admin.rest.resources;
 
 import com.sun.enterprise.config.serverbeans.Domain;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -58,7 +60,6 @@ import java.util.Vector;
 import java.util.logging.Level;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.MediaType;
 import org.glassfish.admin.rest.RestLogging;
 import org.glassfish.admin.rest.utils.Util;
@@ -86,7 +87,7 @@ import org.jvnet.hk2.config.DomDocument;
 /**
  * @author Ludovic Champenois ludo@java.net
  */
-@Path("/status/")
+@jakarta.ws.rs.Path("/status/")
 public class StatusGenerator extends AbstractResource {
 
     protected StringBuilder status = new StringBuilder();
@@ -180,7 +181,7 @@ public class StatusGenerator extends AbstractResource {
             status.append(resourceToDeleteEntry.getKey()).append("      :::      ").append(resourceToDeleteEntry.getValue()).append("\n");
         }
 
-        try (FileOutputStream f = new FileOutputStream(System.getProperty("user.home") + "/GlassFishI18NData.properties")) {
+        try (OutputStream f = Files.newOutputStream(Path.of(System.getProperty("user.home") + "/GlassFishI18NData.properties"))) {
             propsI18N.store(f, "");
         } catch (Exception ex) {
             RestLogging.restLogger.log(Level.SEVERE, null, ex);
@@ -253,7 +254,7 @@ public class StatusGenerator extends AbstractResource {
         }
         status.append("</table>");
 
-        try (FileOutputStream f = new FileOutputStream(System.getProperty("user.home") + "/GlassFishI18NData.properties")) {
+        try (OutputStream f = Files.newOutputStream(Path.of(System.getProperty("user.home") + "/GlassFishI18NData.properties"))) {
             propsI18N.store(f, "");
         } catch (Exception ex) {
             RestLogging.restLogger.log(Level.SEVERE, null, ex);

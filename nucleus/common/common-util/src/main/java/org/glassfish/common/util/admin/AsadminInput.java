@@ -44,11 +44,12 @@ package org.glassfish.common.util.admin;
 import com.sun.enterprise.util.LocalStringManager;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import java.io.BufferedReader;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.Map;
@@ -116,7 +117,7 @@ public class AsadminInput {
         if (inputPath.equals(SYSTEM_IN_INDICATOR)) {
             return reader(System.in);
         }
-        return reader(new FileInputStream(inputPath));
+        return reader(Files.newInputStream(Path.of(inputPath)));
     }
 
     /**

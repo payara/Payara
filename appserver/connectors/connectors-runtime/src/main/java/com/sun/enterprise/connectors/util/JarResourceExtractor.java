@@ -40,6 +40,8 @@
 
 package com.sun.enterprise.connectors.util;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.*;
 import java.util.*;
 import java.util.logging.Logger;
@@ -90,7 +92,7 @@ public final class JarResourceExtractor {
     private void init(String jarFileName) {
         //extract resources and put them into the hashtable.
         try (ZipInputStream zis =
-                 new ZipInputStream(new BufferedInputStream(new FileInputStream(jarFileName)))) {
+                 new ZipInputStream(new BufferedInputStream(Files.newInputStream(Path.of(jarFileName))))) {
             extractResources(zis);
         } catch (Exception ex){
             if(_logger.isLoggable(Level.WARNING)) {

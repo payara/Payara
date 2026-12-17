@@ -47,9 +47,11 @@ package com.sun.enterprise.web.logger;
  */
 
 import com.sun.common.util.logging.GFLogRecord;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Handler;
@@ -77,7 +79,7 @@ public class FileLoggerHandler extends Handler {
         this.logFile = logFile;
 
         try {
-            printWriter = new PrintWriter(new FileOutputStream(logFile, true));
+            printWriter = new PrintWriter(Files.newOutputStream(Path.of(logFile), StandardOpenOption.CREATE, StandardOpenOption.APPEND));
     	} catch (IOException e) {
             //throw new RuntimeException(e);
     	}

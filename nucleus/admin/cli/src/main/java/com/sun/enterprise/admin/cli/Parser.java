@@ -45,6 +45,7 @@ import java.io.*;
 import java.util.*;
 
 import com.sun.enterprise.util.StringUtils;
+import java.nio.file.Files;
 import org.glassfish.api.admin.*;
 import org.glassfish.api.admin.CommandModel.ParamModel;
 import com.sun.enterprise.admin.util.CommandModelData.ParamModelData;
@@ -350,7 +351,7 @@ public class Parser {
                 // get a real exception for why it's no good
                 InputStream is = null;
                 try {
-                    is = new FileInputStream(f);
+                    is = Files.newInputStream(f.toPath());
                 } catch (IOException ioex) {
                     throw new CommandValidationException(strings.get("parser.invalidFileEx",
                                     name, ioex.toString()));

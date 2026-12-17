@@ -52,7 +52,6 @@ import com.sun.enterprise.util.io.ServerDirs;
 
 import java.io.File;
 import java.io.BufferedInputStream;
-import java.io.FileInputStream;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;

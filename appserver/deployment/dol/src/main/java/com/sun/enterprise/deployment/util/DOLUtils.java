@@ -42,11 +42,11 @@
 package com.sun.enterprise.deployment.util;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -529,7 +529,7 @@ public class DOLUtils {
         try {
             File runtimeAltDDFile = archive.getArchiveMetaData(DeploymentProperties.RUNTIME_ALT_DD, File.class);
             if (runtimeAltDDFile != null && runtimeAltDDFile.exists() && runtimeAltDDFile.isFile()) {
-                is = new FileInputStream(runtimeAltDDFile);
+                is = Files.newInputStream(runtimeAltDDFile.toPath());
             } else {
                 is = archive.getEntry(confDD.getDeploymentDescriptorPath());
             }

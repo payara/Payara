@@ -42,6 +42,7 @@ package com.sun.enterprise.universal.xml;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import javax.xml.stream.*;
 
 /**
@@ -50,8 +51,8 @@ import javax.xml.stream.*;
  */
 public final class XmlParserHelper {
 
-    public XmlParserHelper(final File f) throws FileNotFoundException, XMLStreamException {
-        reader = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8);
+    public XmlParserHelper(final File f) throws IOException, XMLStreamException {
+        reader = new InputStreamReader(Files.newInputStream(f.toPath()), StandardCharsets.UTF_8);
         parser = XMLInputFactory.newInstance().createXMLStreamReader(
                 f.toURI().toString(), reader);
     }

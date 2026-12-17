@@ -43,6 +43,9 @@ package com.sun.enterprise.connectors.util;
 import com.sun.appserv.connectors.internal.api.ConnectorRuntimeException;
 import com.sun.appserv.connectors.internal.api.ConnectorsUtil;
 import com.sun.enterprise.connectors.deployment.util.ConnectorArchivist;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.jvnet.hk2.config.types.Property;
 import com.sun.enterprise.connectors.ConnectorDescriptorInfo;
 import com.sun.enterprise.connectors.ConnectorRuntime;
@@ -52,7 +55,6 @@ import com.sun.enterprise.deployment.deploy.shared.MemoryMappedArchive;
 import com.sun.logging.LogDomains;
 import org.xml.sax.SAXParseException;
 
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.File;
 import java.util.*;
@@ -285,7 +287,7 @@ public class ConnectorDDTransformUtils {
         //Use the deployment APIs to get the name of the resourceadapter
         //class through the connector descriptor
         try {
-            FileInputStream fis = new FileInputStream(rarLocation);
+            InputStream fis = Files.newInputStream(Path.of(rarLocation));
             MemoryMappedArchive mma = new MemoryMappedArchive(fis);
             ConnectorArchivist ca = new ConnectorArchivist();
             ConnectorDescriptor cd = (ConnectorDescriptor) ca.open(mma);

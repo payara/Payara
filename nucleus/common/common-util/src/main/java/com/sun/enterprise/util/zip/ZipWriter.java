@@ -45,6 +45,7 @@
 package com.sun.enterprise.util.zip;
 
 import com.sun.enterprise.util.io.FileListerRelative;
+import java.nio.file.Files;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -288,7 +289,7 @@ public class ZipWriter {
 
         zipStream.putNextEntry(ze);
         if (!item.name.endsWith("/")) {
-            FileInputStream in = new FileInputStream(item.file);
+            InputStream in = Files.newInputStream(item.file.toPath());
 
             try {
                 totalBytes = in.transferTo(zipStream);
@@ -362,12 +363,12 @@ public class ZipWriter {
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////
-    private void setupZipStream() throws FileNotFoundException {
+    private void setupZipStream() throws IOException {
         // 2 cases, either user supplied an output filename or an output stream
         if(userStream != null)
             zipStream = new ZipOutputStream(userStream);
         else
-            zipStream = new ZipOutputStream(new FileOutputStream(userOutFile));
+            zipStream = new ZipOutputStream(Files.newOutputStream(userOutFile.toPath()));
     }
     /////////////////////////////////////////////////////////////////////////////////////////
     //private                    String            zipFilename        = null;

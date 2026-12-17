@@ -46,6 +46,7 @@ import com.sun.enterprise.security.integration.DDPermissionsLoader;
 import com.sun.enterprise.security.integration.PermsHolder;
 import com.sun.enterprise.util.CULoggerInfo;
 import com.sun.enterprise.util.i18n.StringManager;
+import java.nio.file.Files;
 import org.glassfish.api.deployment.InstrumentableClassLoader;
 import org.glassfish.common.util.InstanceCounter;
 import org.glassfish.hk2.api.PreDestroy;
@@ -622,7 +623,7 @@ public class ASURLClassLoader extends CurrentBeforeParentClassLoader
                     String entryPath = entryName.replace('/', File.separatorChar);
                     File classFile = new File (res.file, entryPath);
                     if (classFile.exists()) {
-                        try (InputStream classStream = new FileInputStream(classFile)) {
+                        try (InputStream classStream = Files.newInputStream(classFile.toPath())) {
                             byte[] classData = getClassData(classStream);
                             res.setProtectionDomain(ASURLClassLoader.this, null);
                             return classData;
@@ -633,7 +634,7 @@ public class ASURLClassLoader extends CurrentBeforeParentClassLoader
                     if (multiVersionDir.exists()) {
                         File multiVersionClassFile = new File(multiVersionDir, entryPath);
                         if (multiVersionClassFile.exists()) {
-                            try (InputStream classStream = new FileInputStream(multiVersionClassFile)) {
+                            try (InputStream classStream = Files.newInputStream(multiVersionClassFile.toPath())) {
                                 byte[] classData = getClassData(classStream);
                                 res.setProtectionDomain(ASURLClassLoader.this, null);
                                 return classData;

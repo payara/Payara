@@ -40,6 +40,7 @@
 
 package org.glassfish.internal.embedded;
 
+import java.nio.file.Files;
 import org.glassfish.api.deployment.archive.ReadableArchiveAdapter;
 
 import java.io.*;
@@ -266,7 +267,7 @@ public class ScatteredArchive extends ReadableArchiveAdapter {
 
     public InputStream getEntry(String arg) throws IOException {
         File f = getFile(arg);
-        if (f!=null && f.exists()) return new FileInputStream(f);
+        if (f!=null && f.exists()) return Files.newInputStream(f.toPath());
         JarFile jar = getJarWithEntry(arg);
         if (jar != null) {
             ZipEntry entry = jar.getEntry(arg);

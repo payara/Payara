@@ -51,6 +51,7 @@ import com.sun.enterprise.server.logging.logviewer.backend.LogFilterForInstance;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.SystemPropertyConstants;
 import fish.payara.enterprise.config.serverbeans.DeploymentGroup;
+import java.io.OutputStream;
 import org.glassfish.admin.payload.PayloadImpl;
 import org.glassfish.api.ActionReport;
 import org.glassfish.api.I18n;
@@ -63,7 +64,6 @@ import org.glassfish.hk2.api.PerLookup;
 import org.glassfish.hk2.api.ServiceLocator;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -514,9 +514,9 @@ public class CollectLogFiles implements AdminCommand {
                 if (!targetLocalFile.getParentFile().exists()) {
                     throw new Exception("Parent directory does not exist");
                 }
-                FileOutputStream targetStream = null;
+                OutputStream targetStream = null;
                 try {
-                targetStream = new FileOutputStream(targetLocalFile);
+                targetStream = Files.newOutputStream(targetLocalFile.toPath());
                 outboundPayload.writeTo(targetStream);
                 targetStream.flush();
                 } finally {

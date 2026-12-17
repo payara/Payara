@@ -200,9 +200,9 @@ class DeferredFileOutputStream
         if (prefix != null) {
             outputFile = File.createTempFile(prefix, suffix, directory);
         }
-        FileOutputStream fos = null;
+        OutputStream fos = null;
         try {
-            fos = new FileOutputStream(outputFile);
+            fos = Files.newOutputStream(outputFile.toPath());
             memoryOutputStream.writeTo(fos);
             currentOutputStream = fos;
             memoryOutputStream = null;

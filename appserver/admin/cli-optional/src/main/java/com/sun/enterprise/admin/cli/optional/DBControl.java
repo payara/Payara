@@ -41,12 +41,14 @@ package com.sun.enterprise.admin.cli.optional;
 
 import com.sun.enterprise.util.i18n.StringManager;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import org.glassfish.api.admin.CommandException;
 
 /**
@@ -85,7 +87,7 @@ public abstract class DBControl {
                 }
 
                 // Redirect stdout and stderr to a file
-                try (PrintStream printStream = new PrintStream(new FileOutputStream(dbLog, true), false, StandardCharsets.UTF_8)) {
+                try (PrintStream printStream = new PrintStream(Files.newOutputStream(Path.of(dbLog), StandardOpenOption.CREATE, StandardOpenOption.APPEND), false, StandardCharsets.UTF_8)) {
                     System.setOut(printStream);
                     System.setErr(printStream);
                 }

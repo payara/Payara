@@ -40,6 +40,7 @@
 
 package com.sun.enterprise.deployment.deploy.shared;
 
+import java.nio.file.Files;
 import org.glassfish.api.deployment.archive.WritableArchive;
 import org.jvnet.hk2.annotations.Service;
 
@@ -119,7 +120,7 @@ public class OutputJarArchive extends JarArchive implements WritableArchive {
                 Logger.getAnonymousLogger().log(Level.WARNING, "Error in deleting file " + file.getAbsolutePath());
             }
         }
-        FileOutputStream fos = new FileOutputStream(file);
+        OutputStream fos = Files.newOutputStream(file.toPath());
         BufferedOutputStream bos = new BufferedOutputStream(fos);
         jos = new ZipOutputStream(bos);
     }

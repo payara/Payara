@@ -44,9 +44,7 @@ import com.sun.enterprise.util.JDK;
 import com.sun.enterprise.util.PropertyPlaceholderHelper;
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -59,6 +57,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.AbstractMap;
 import java.util.ArrayList;
@@ -1857,7 +1856,7 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
             }
 
             System.setProperty("java.util.logging.config.file", runtimeDir.getLoggingProperties().getAbsolutePath());
-            try (InputStream is = new FileInputStream(runtimeDir.getLoggingProperties())) {
+            try (InputStream is = Files.newInputStream(runtimeDir.getLoggingProperties().toPath())) {
                 LogManager.getLogManager().readConfiguration(replaceEnvProperties(is));
 
                 // go through all root handlers and set formatters based on properties
@@ -1879,7 +1878,7 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
                 // we need to reset our logging properties to use the file handler as well
                 // read the default properties and then add the file handler properties
                 Properties currentProps = new Properties();
-                try (InputStream is = new FileInputStream(runtimeDir.getLoggingProperties())) {
+                try (InputStream is = Files.newInputStream(runtimeDir.getLoggingProperties().toPath())) {
                     currentProps.load(is);
 
                     // add file handler properties
@@ -1895,14 +1894,14 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
                 }
 
                 // now write them back
-                try (OutputStream os = new FileOutputStream(runtimeDir.getLoggingProperties())) {
+                try (OutputStream os = Files.newOutputStream(runtimeDir.getLoggingProperties().toPath())) {
                     new SortedLoggingProperties(currentProps).store(os, "Generated Logging properties file from Payara Micro log to file option");
                 } catch (IOException ex) {
                     LOGGER.log(Level.SEVERE, "Unable to load the logging properties from the runtime directory", ex);
                 }
             }
             System.setProperty("java.util.logging.config.file", runtimeDir.getLoggingProperties().getAbsolutePath());
-            try (InputStream is = new FileInputStream(runtimeDir.getLoggingProperties())) {
+            try (InputStream is = Files.newInputStream(runtimeDir.getLoggingProperties().toPath())) {
                 LogManager.getLogManager().readConfiguration(replaceEnvProperties(is));
 
                 // reset the formatters on the two handlers

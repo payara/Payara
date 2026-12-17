@@ -48,6 +48,8 @@ import jakarta.security.auth.message.MessagePolicy;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.glassfish.appclient.client.acc.config.ClientContainer;
 import org.glassfish.appclient.client.acc.config.MessageSecurityConfig;
 import org.glassfish.appclient.client.acc.config.Property;
@@ -60,7 +62,6 @@ import org.glassfish.epicyro.data.AuthModuleConfig;
 import org.glassfish.epicyro.data.AuthModulesLayerConfig;
 import org.glassfish.internal.api.Globals;
 
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -252,7 +253,7 @@ public class ConfigXMLParser implements ConfigParser {
         if (Globals.getDefaultHabitat() == null && sun_acc != null) {
             InputStream is = null;
             try {
-                is = new FileInputStream(sun_acc);
+                is = Files.newInputStream(Path.of(sun_acc));
                 JAXBContext jc = JAXBContext.newInstance(ClientContainer.class);
                 Unmarshaller u = jc.createUnmarshaller();
                 ClientContainer cc = (ClientContainer) u.unmarshal(is);

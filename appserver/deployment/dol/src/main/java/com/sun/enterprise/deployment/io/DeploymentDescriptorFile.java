@@ -48,6 +48,7 @@ import com.sun.enterprise.deployment.node.SaxParserHandlerFactory;
 import com.sun.enterprise.deployment.util.DOLUtils;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
 import org.glassfish.api.deployment.archive.ReadableArchive;
 import org.glassfish.api.deployment.archive.ArchiveType;
 import org.glassfish.deployment.common.Descriptor;
@@ -63,8 +64,6 @@ import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -243,7 +242,7 @@ public abstract class DeploymentDescriptorFile<T extends Descriptor> {
     public T read(T descriptor, File in)
         throws IOException, SAXParseException {
         
-        FileInputStream fis = new FileInputStream(in);
+        InputStream fis = Files.newInputStream(in.toPath());
         try {
             return read(descriptor, fis);
         } finally {
@@ -416,7 +415,7 @@ public abstract class DeploymentDescriptorFile<T extends Descriptor> {
      * @param out the file to use
      */
     public void write(T descriptor, File out) throws IOException {
-        FileOutputStream fos = new FileOutputStream(out);
+        OutputStream fos = Files.newOutputStream(out.toPath());
         try {
             write(descriptor, fos );
         } catch(Exception e) {

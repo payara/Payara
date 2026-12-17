@@ -42,10 +42,12 @@
 package org.glassfish.admin.amx.util;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 
+import java.nio.file.Files;
+import java.nio.file.OpenOption;
+import java.nio.file.StandardOpenOption;
 /**
 Directs output to a file. Lazy initialization; the file
 is not actually opened until output is sent.
@@ -84,7 +86,10 @@ public final class FileOutput implements Output
                                 throw new IOException("cannot delete file: " + mFile);
                         }
 
-                        mOut = new PrintStream(new FileOutputStream(mFile, mAppend));
+                        final OpenOption[] options = mAppend
+                                ? new OpenOption[] { StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND }
+                                : new OpenOption[0];
+                        mOut = new PrintStream(Files.newOutputStream(mFile.toPath(), options));
                     }
                     catch (Exception e)
                     {

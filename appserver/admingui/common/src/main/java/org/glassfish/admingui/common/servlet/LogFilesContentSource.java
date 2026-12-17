@@ -44,7 +44,7 @@ package org.glassfish.admingui.common.servlet;
 import java.io.File;
 import java.io.InputStream;
 
-import java.io.FileInputStream;
+import java.nio.file.Files;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -103,7 +103,7 @@ public class LogFilesContentSource  implements DownloadServlet.ContentSource {
             attrsMap.put("retrieve", "true"); 
             attrsMap.put("target", target); 
             RestUtil.postRestRequestFromServlet(request, endpoint, attrsMap, true, true);
-            tmpFile = new FileInputStream(file);
+            tmpFile = Files.newInputStream(file.toPath());
             file.delete();
         } catch (Exception ex) {
             throw new RuntimeException(ex);

@@ -51,12 +51,13 @@ import static java.nio.charset.Charset.defaultCharset;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.Serial;
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.attribute.UserPrincipal;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -369,7 +370,7 @@ public final class FileRealmStorageManager {
      */
     public void persist() throws IOException {
         synchronized (FileRealmStorageManager.class) {
-            try (FileOutputStream out = new FileOutputStream(keyfile)) {
+            try (OutputStream out = Files.newOutputStream(keyfile.toPath())) {
 
                 for (Entry<String, User> userEntry : userTable.entrySet()) {
                     out.write(encodeUser(userEntry.getKey(), userEntry.getValue(), userEntry.getValue().getAlgo()).getBytes(StandardCharsets.UTF_8));

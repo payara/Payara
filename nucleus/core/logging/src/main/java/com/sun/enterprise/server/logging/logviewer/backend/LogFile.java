@@ -48,6 +48,8 @@ import com.sun.enterprise.server.logging.parser.LogParserFactory;
 import com.sun.enterprise.server.logging.parser.LogParserListener;
 import com.sun.enterprise.server.logging.parser.ParsedLogRecord;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.*;
 import java.util.*;
 import java.util.logging.Level;
@@ -227,9 +229,9 @@ public class LogFile implements java.io.Serializable {
         InputStream file = null;
         try {
             if (LogFormatHelper.isCompressedFile(getLogFileName())) {
-                file = new GZIPInputStream(new FileInputStream(getLogFileName()));
+                file = new GZIPInputStream(Files.newInputStream(Path.of(getLogFileName())));
             } else {
-                file = new FileInputStream(getLogFileName());
+                file = Files.newInputStream(Path.of(getLogFileName()));
             }
             long bytesToSkip = fromFilePosition-1;
             if (bytesToSkip > 0) {

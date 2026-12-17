@@ -43,6 +43,9 @@ package org.glassfish.resources.admin.cli;
 
 import com.sun.enterprise.util.SystemPropertyConstants;
 import com.sun.enterprise.util.i18n.StringManager;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.glassfish.api.I18n;
 import org.glassfish.resources.api.Resource;
 import org.w3c.dom.DOMException;
@@ -70,8 +73,6 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -220,12 +221,12 @@ public class ResourcesXMLParser implements EntityResolver
      */
     public void persist(File to) {
         // now serialize to a file.
-        FileOutputStream out = null;
+        OutputStream out = null;
         try {
             String systemValue = (new File(document.getDoctype().getSystemId())).getName();
             Transformer transformer = TransformerFactory.newInstance().newTransformer();
             transformer.setOutputProperty(OutputKeys.DOCTYPE_SYSTEM, systemValue);
-            out = new FileOutputStream(to);
+            out = Files.newOutputStream(to.toPath());
             transformer.transform(new DOMSource(document), new StreamResult(out));
         } catch (Exception ex) {
             _logger.log(Level.WARNING, ex.getMessage(), ex);
@@ -283,7 +284,7 @@ public class ResourcesXMLParser implements EntityResolver
     private void initProperties() throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         BufferedInputStream bis = null;
-        FileInputStream fis = null;
+        InputStream fis = null;
         try {
             AddResourcesErrorHandler  errorHandler = new AddResourcesErrorHandler();
             factory.setValidating(true);
@@ -297,7 +298,7 @@ public class ResourcesXMLParser implements EntityResolver
                                                         args );
                 throw new Exception( msg );
             }
-            fis = new FileInputStream(resourceFile);
+            fis = Files.newInputStream(resourceFile.toPath());
             InputSource is = new InputSource(fis);
             document = builder.parse(is);
             detectDeprecatedDescriptor();
@@ -319,7 +320,7 @@ public class ResourcesXMLParser implements EntityResolver
                         //ignore
                     }
                 }
-                fis = new FileInputStream(resourceFile);
+                fis = Files.newInputStream(resourceFile.toPath());
                 sp.getXMLReader().parse(new InputSource(fis));
             } catch (ParserConfigurationException ex) {
             } catch (SAXException ex) {
@@ -1937,7 +1938,7 @@ public class ResourcesXMLParser implements EntityResolver
                 if(_logger.isLoggable(Level.FINEST)){
                     _logger.finest("DTD ["+dtd+"] exists");
                 }
-                is = new InputSource(new java.io.FileInputStream(dtd));
+                is = new InputSource(Files.newInputStream(Path.of(dtd)));
             } else {
                 if(_logger.isLoggable(Level.FINEST)){
                     _logger.finest("No DTD ["+dtd+"] found, trying the enclosing jar (uber jar)");

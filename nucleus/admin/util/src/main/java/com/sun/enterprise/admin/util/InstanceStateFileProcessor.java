@@ -41,6 +41,7 @@
 
 package com.sun.enterprise.admin.util;
 
+import java.nio.file.Files;
 import javax.xml.parsers.ParserConfigurationException;
 import org.glassfish.api.admin.InstanceState;
 import org.w3c.dom.*;
@@ -167,7 +168,7 @@ class InstanceStateFileProcessor {
     private void writeDoc() throws Exception {
         OutputStream outputStream = null;
         try {
-            outputStream = new FileOutputStream(stateFile);
+            outputStream = Files.newOutputStream(stateFile.toPath());
             TransformerFactory transformerfactory = TransformerFactory.newInstance();
             Transformer transformer = transformerfactory.newTransformer();
             transformer.setOutputProperty(OutputKeys.METHOD, "xml");

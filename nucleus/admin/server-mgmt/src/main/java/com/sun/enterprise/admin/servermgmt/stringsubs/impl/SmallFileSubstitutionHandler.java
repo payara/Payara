@@ -44,14 +44,13 @@ package com.sun.enterprise.admin.servermgmt.stringsubs.impl;
 import java.io.BufferedWriter;
 import java.io.CharArrayReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.file.Files;
 import java.util.logging.Level;
 
 /**
@@ -76,7 +75,7 @@ public class SmallFileSubstitutionHandler extends FileSubstitutionHandler {
             if (reader == null) {
                 char[] buffer = new char[(int)inputFile.length()];
                 int count = 0;
-                try (InputStreamReader newReader = new InputStreamReader(new FileInputStream(inputFile))) {
+                try (InputStreamReader newReader = new InputStreamReader(Files.newInputStream(inputFile.toPath()))) {
                     count = newReader.read(buffer);
                 }
                 reader = new CharArrayReader(buffer, 0, count);
@@ -90,8 +89,8 @@ public class SmallFileSubstitutionHandler extends FileSubstitutionHandler {
     @Override
     public Writer getWriter() {
         try {
-            writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(inputFile)));
-        } catch (FileNotFoundException e) {
+            writer = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(inputFile.toPath())));
+        } catch (IOException e) {
             LOGGER.log(Level.WARNING, STRINGS.get("invalidFileLocation", inputFile.getAbsolutePath()), e);
         }
         return writer;

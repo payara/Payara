@@ -100,7 +100,7 @@ public class ModuleExploder {
                         out.getParentFile().mkdirs();
                     }
                     try (InputStream is = new BufferedInputStream(jarFile.getInputStream(entry));
-                         FileOutputStream fos = FileUtils.openFileOutputStream(out)) {
+                         OutputStream fos = FileUtils.openFileOutputStream(out)) {
                         FileUtils.copy(is, fos, entry.getSize());
                     }
                 }

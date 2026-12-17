@@ -43,6 +43,8 @@ package com.sun.enterprise.admin.servermgmt.services;
 import com.sun.enterprise.admin.util.LineTokenReplacer;
 import com.sun.enterprise.admin.util.TokenValue;
 import com.sun.enterprise.admin.util.TokenValueSet;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.io.*;
 import java.util.*;
 
@@ -87,7 +89,7 @@ public class ServicesUtils {
 
         PrintWriter pw = null;
         try {
-            pw = new PrintWriter(new FileOutputStream(to, true));
+            pw = new PrintWriter(Files.newOutputStream(to.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND));
             pw.println(SEP);
             pw.println(new Date());
 

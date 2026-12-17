@@ -125,7 +125,7 @@ public class
 //        final File tempFile = File.createTempFile("acc", ".jar");
 //        tempFile.deleteOnExit();
 //        JarOutputStream jos = new JarOutputStream(
-//                new BufferedOutputStream(new FileOutputStream(tempFile)), mf);
+//                new BufferedOutputStream(Files.newOutputStream(tempFile.toPath())), mf);
 //        final String mainClassResourceName = mainClass.getName().replace('.', '/') + ".class";
 //        final ZipEntry mainClassEntry = new ZipEntry(mainClassResourceName);
 //        jos.putNextEntry(mainClassEntry);

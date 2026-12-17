@@ -42,6 +42,7 @@ package org.glassfish.webservices;
 
 import com.sun.enterprise.v3.admin.AdminAdapter;
 import com.sun.enterprise.v3.admin.adapter.AdminConsoleAdapter;
+import java.nio.file.Files;
 import org.glassfish.deployment.common.ModuleDescriptor;
 import org.glassfish.grizzly.config.dom.NetworkListener;
 import com.sun.xml.ws.api.server.SDDocumentSource;
@@ -437,7 +438,7 @@ public class WsUtil {
     public void generateFinalWsdl(URL wsdlFileUrl, WebService webService, WebServerInfo wsi,
                                   File finalWsdlFile) throws Exception {
        OutputStream outputStream =
-            new BufferedOutputStream(new FileOutputStream(finalWsdlFile));
+            new BufferedOutputStream(Files.newOutputStream(finalWsdlFile.toPath()));
         generateFinalWsdl(wsdlFileUrl, webService, wsi, outputStream);
                                       
     }
@@ -1244,14 +1245,14 @@ public class WsUtil {
 
     /*public void downloadFile(URL httpUrl, File toFile) throws Exception {
         InputStream is = null;
-        FileOutputStream os = null;
+        OutputStream os = null;
         try {
             if(!toFile.createNewFile()) {
                 throw new Exception("Unable to create new File " + toFile.getAbsolutePath());
             }
             is = httpUrl.openStream();
 
-            os = new FileOutputStream(toFile, true);
+            os = Files.newOutputStream(toFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             int readCount;
             byte[] buffer = new byte[10240]; // Read 10KB at a time
             while(true) {

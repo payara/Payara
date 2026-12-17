@@ -46,6 +46,7 @@ import com.sun.enterprise.util.CULoggerInfo;
 import com.sun.enterprise.util.SystemPropertyConstants;
 import java.io.*;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
@@ -327,12 +328,12 @@ public class AsadminSecurityUtil {
      * @return stream to the keystore
      * @throws FileNotFoundException
      */
-    private InputStream asadminKeyStoreStream() throws FileNotFoundException {
+    private InputStream asadminKeyStoreStream() throws IOException {
         String location = System.getProperty(SystemPropertyConstants.KEYSTORE_PROPERTY);
         if (location == null) {
             return null;
         }
-        return new BufferedInputStream(new FileInputStream(location));
+        return new BufferedInputStream(Files.newInputStream(Path.of(location)));
     }
 
     private char[] defaultMasterPassword() {

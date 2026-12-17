@@ -43,6 +43,7 @@ package org.glassfish.appclient.client.jws.boot;
 
 import com.sun.enterprise.util.io.FileUtils;
 import jakarta.security.jacc.PolicyFactory;
+import java.nio.file.Files;
 import org.glassfish.appclient.client.acc.AppClientContainer;
 import org.glassfish.appclient.client.acc.JWSACCClassLoader;
 import org.glassfish.appclient.common.Util;
@@ -381,7 +382,7 @@ public class JWSACCMain implements Runnable {
             FileUtils.deleteOnExit(result);
         }
         try (BufferedWriter wtr =
-                 new BufferedWriter(new OutputStreamWriter(new FileOutputStream(result)))){
+                 new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(result.toPath())))){
             wtr.write(content);
         }
         return result;

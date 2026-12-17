@@ -40,6 +40,7 @@
 
 package org.glassfish.resources.custom.factory;
 
+import java.nio.file.Files;
 import javax.naming.spi.ObjectFactory;
 import javax.naming.*;
 import java.io.*;
@@ -75,10 +76,10 @@ public class PropertiesFactory implements Serializable, ObjectFactory {
                 }
                 try{
                     if(file.exists()){
-                        FileInputStream fis = null;
+                        InputStream fis = null;
                         try{
 
-                            fis = new FileInputStream(file);
+                            fis = Files.newInputStream(file.toPath());
                             if(fileName.toUpperCase(Locale.getDefault()).endsWith("XML")){
                                 fileProperties.loadFromXML(fis);
                             }else{

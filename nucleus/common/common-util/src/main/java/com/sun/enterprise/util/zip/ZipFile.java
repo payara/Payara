@@ -47,6 +47,7 @@ package com.sun.enterprise.util.zip;
 import com.sun.enterprise.util.CULoggerInfo;
 import java.io.*;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.util.*;
 import java.util.jar.JarFile;
 import java.util.logging.Level;
@@ -71,7 +72,7 @@ public class ZipFile {
         BufferedInputStream bis = null;
 
         try {
-            bis = new BufferedInputStream(new FileInputStream(zipFile), BUFFER_SIZE);
+            bis = new BufferedInputStream(Files.newInputStream(zipFile.toPath()), BUFFER_SIZE);
             ctor(bis, anExplodeDir);
             this.zipFile = zipFile;
         } catch (Throwable e) {
@@ -105,7 +106,7 @@ public class ZipFile {
         BufferedOutputStream bos = null;
 
         try {
-            zin = zipStream; // new ZipInputStream(new FileInputStream(zipFile));
+            zin = zipStream; // new ZipInputStream(Files.newInputStream(zipFile.toPath()));
             ZipEntry ze;
 
             while ((ze = zin.getNextEntry()) != null) {
@@ -319,10 +320,10 @@ public class ZipFile {
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////
-    private FileOutputStream getOutputStream(File f) throws ZipFileException {
+    private OutputStream getOutputStream(File f) throws ZipFileException {
         try {
-            return new FileOutputStream(f);
-        } catch (FileNotFoundException e) {
+            return Files.newOutputStream(f.toPath());
+        } catch (NoSuchFileException e) {
             throw new ZipFileException("filename: " + f.getPath() + "  " + e);
         } catch (IOException e) {
             throw new ZipFileException(e);

@@ -43,10 +43,11 @@ package org.glassfish.persistence.common.database;
 
 import com.sun.logging.LogDomains;
 import java.io.BufferedInputStream;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
@@ -139,8 +140,8 @@ public class PropertyHelper {
     /**
      * Open fileName as input stream inside doPriviledged block
      */
-    private static InputStream openFileInputStream(final String fileName) throws java.io.FileNotFoundException {
-        return new FileInputStream(fileName);
+    private static InputStream openFileInputStream(final String fileName) throws IOException {
+        return Files.newInputStream(Path.of(fileName));
     }
 
     /**
