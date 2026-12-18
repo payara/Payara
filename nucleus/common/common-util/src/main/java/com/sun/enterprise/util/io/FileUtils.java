@@ -52,7 +52,6 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileFilter;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
@@ -1187,7 +1186,7 @@ public class FileUtils  {
     public static String readSmallFile(final File file)
             throws IOException {
         final StringBuilder sb = new StringBuilder();
-        try (final BufferedReader bf = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
+        try (final BufferedReader bf = Files.newBufferedReader(file.toPath())) {
             String line;
             while ( (line = bf.readLine()) != null ) {
                 sb.append(line);

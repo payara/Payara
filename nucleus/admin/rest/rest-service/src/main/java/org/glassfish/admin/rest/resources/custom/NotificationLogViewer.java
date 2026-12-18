@@ -44,7 +44,6 @@ import com.sun.enterprise.server.logging.logviewer.backend.LogFilter;
 import java.io.BufferedReader;
 
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
@@ -221,7 +220,7 @@ public class NotificationLogViewer extends LogViewerResource {
 
     public void readServerLogFile(String file) {
 
-        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader br = Files.newBufferedReader(java.nio.file.Path.of(file))) {
             String sCurrentLine;
             while ((sCurrentLine = br.readLine()) != null) {
                 if (sCurrentLine.contains("LogNotifier") || sCurrentLine.contains("RequestEvent")

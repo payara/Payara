@@ -42,10 +42,10 @@ package org.glassfish.appclient.client.acc.agent;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.LineNumberReader;
 import java.lang.instrument.Instrumentation;
+import java.nio.file.Files;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.glassfish.appclient.client.AppClientFacade;
@@ -101,7 +101,7 @@ public class AppClientContainerAgent {
             return agentArgsText;
         }
         final File argsFile = new File(agentArgsText.substring(CLIBootstrap.FILE_OPTIONS_INTRODUCER.length()));
-        final LineNumberReader reader = new LineNumberReader(new FileReader(argsFile));
+        final LineNumberReader reader = new LineNumberReader(Files.newBufferedReader(argsFile.toPath()));
         final String result;
         try {
             result = reader.readLine();

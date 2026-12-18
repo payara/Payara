@@ -50,6 +50,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.nio.file.Files;
 
 /** A {@link LoginInfoStore} that reads the information from the default file ".gfclient/pass"
  * and stores it as a map in the memory. It is not guaranteed that the concurrent
@@ -83,7 +84,7 @@ public class MemoryHashLoginInfoStore implements LoginInfoStore {
                 state = new HashMap<> ();
             }
             else {
-                try (BufferedReader br = new BufferedReader(new FileReader(store, StandardCharsets.UTF_8))) {
+                try (BufferedReader br = Files.newBufferedReader(store.toPath())) {
                     state = FileMapTransform.readAll(br);
                 }
             }

@@ -40,12 +40,10 @@
 
 package com.sun.enterprise.admin.servermgmt.stringsubs.impl;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
@@ -73,7 +71,7 @@ public class LargeFileSubstitutionHandler extends FileSubstitutionHandler {
     @Override
     public Reader getReader() {
         try {
-            reader = new BufferedReader(new InputStreamReader(Files.newInputStream(inputFile.toPath())));
+            reader = Files.newBufferedReader(inputFile.toPath());
         } catch (IOException e) {
             LOGGER.log(Level.INFO, STRINGS.get("invalidFileLocation", inputFile.getAbsolutePath()) 
                     , e);

@@ -440,7 +440,7 @@ public class ProcessExecutor {
      */
     protected String getFileBuffer(File file) {
         final StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
+        try (BufferedReader reader = Files.newBufferedReader(file.toPath())) {
             String line;
             while ((line = reader.readLine()) != null) {
                 sb.append(line);

@@ -1027,7 +1027,7 @@ public class FileArchive extends AbstractReadableArchive implements WritableArch
             if ( ! markerFile.exists()) {
                 return result;
             }
-            try (LineNumberReader reader = new LineNumberReader(new FileReader(markerFile))) {
+            try (LineNumberReader reader = new LineNumberReader(Files.newBufferedReader(markerFile.toPath()))) {
 
                 // Avoid some work if logging is coarser than FINE.
                 final boolean isShowEntriesToBeSkipped = deplLogger.isLoggable(DEBUG_LEVEL);

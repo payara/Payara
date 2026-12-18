@@ -43,7 +43,6 @@ package com.sun.enterprise.admin.cli.remote;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.PrintWriter;
 import java.io.IOException;
@@ -52,6 +51,7 @@ import java.net.CookieStore;
 import java.net.URISyntaxException;
 import java.net.HttpCookie;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.List;
 
 /* 
@@ -140,7 +140,7 @@ public class ClientCookieStore implements CookieStore {
             throw new IOException("File does not exist: " + cookieStoreFile.toString());
         }
 
-        try (BufferedReader in = new BufferedReader(new FileReader(cookieStoreFile))) {
+        try (BufferedReader in = Files.newBufferedReader(cookieStoreFile.toPath())) {
             String str;
             while ((str = in.readLine()) != null) {
 

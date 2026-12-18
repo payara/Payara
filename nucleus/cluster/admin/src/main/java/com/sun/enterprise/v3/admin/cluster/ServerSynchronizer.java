@@ -234,7 +234,7 @@ public final class ServerSynchronizer implements PostConstruct {
             File configDir = env.getConfigDirPath();
             File configFiles = new File(configDir, "config-files");
             if (configFiles.exists()) {
-                in = new BufferedReader(new InputStreamReader(Files.newInputStream(configFiles.toPath())));
+                in = Files.newBufferedReader(configFiles.toPath());
             } else {
                 InputStream res = getClass().getResourceAsStream("/META-INF/config-files");
                 if (res != null) {

@@ -204,7 +204,7 @@ public class GFFileHandler extends StreamHandler implements
         int otherFormatter = 0;
         boolean mustRotate = false;
 
-        try (BufferedReader br = new BufferedReader(new FileReader(logFile))) {
+        try (BufferedReader br = Files.newBufferedReader(logFile.toPath())) {
             while ((strLine = br.readLine()) != null) {
                 strLine = strLine.trim();
                 if (!strLine.equals("")) {

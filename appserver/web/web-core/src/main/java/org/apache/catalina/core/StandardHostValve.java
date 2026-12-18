@@ -571,7 +571,7 @@ final class StandardHostValve
 
         ServletOutputStream ostream = null;
         PrintWriter writer = null;
-        FileReader reader = null;
+        BufferedReader reader = null;
         BufferedInputStream istream = null;
         IOException ioe = null;
 
@@ -592,7 +592,7 @@ final class StandardHostValve
         }
 
         if (writer != null) {
-            reader = new FileReader(errorPage.getLocation());
+            reader = Files.newBufferedReader(Path.of(errorPage.getLocation()));
             ioe = ResponseUtil.copy(reader, writer);
             try {
                 reader.close();

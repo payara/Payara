@@ -49,7 +49,6 @@ import com.sun.enterprise.module.bootstrap.Which;
 import com.sun.enterprise.util.JDK;
 
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.LineNumberReader;
@@ -122,7 +121,7 @@ public class MainHelper {
         }
         LineNumberReader lnReader = null;
         try {
-            lnReader = new LineNumberReader(new FileReader(asenv));
+            lnReader = new LineNumberReader(Files.newBufferedReader(asenv.toPath()));
             String line = lnReader.readLine();
             // most of the asenv.conf values have surrounding "", remove them
             // and on Windows, they start with SET XXX=YYY

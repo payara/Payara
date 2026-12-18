@@ -51,7 +51,6 @@ import static java.nio.charset.Charset.defaultCharset;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Serial;
@@ -557,7 +556,7 @@ public final class FileRealmStorageManager {
      *
      */
     private void loadKeyFile() throws IOException {
-        try (BufferedReader input = new BufferedReader(new FileReader(keyfile, StandardCharsets.UTF_8))) {
+        try (BufferedReader input = Files.newBufferedReader(keyfile.toPath())) {
             while (input.ready()) {
                 String line = input.readLine();
                 

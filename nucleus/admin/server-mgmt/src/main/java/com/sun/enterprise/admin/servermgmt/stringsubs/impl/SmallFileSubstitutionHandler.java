@@ -41,12 +41,12 @@
 
 package com.sun.enterprise.admin.servermgmt.stringsubs.impl;
 
+import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.CharArrayReader;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
@@ -75,7 +75,7 @@ public class SmallFileSubstitutionHandler extends FileSubstitutionHandler {
             if (reader == null) {
                 char[] buffer = new char[(int)inputFile.length()];
                 int count = 0;
-                try (InputStreamReader newReader = new InputStreamReader(Files.newInputStream(inputFile.toPath()))) {
+                try (BufferedReader newReader = Files.newBufferedReader(inputFile.toPath())) {
                     count = newReader.read(buffer);
                 }
                 reader = new CharArrayReader(buffer, 0, count);

@@ -43,7 +43,6 @@ package com.sun.enterprise.admin.util;
 
 import java.io.File;
 import java.io.Reader;
-import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -117,7 +116,7 @@ public final class LineTokenReplacer {
     }
 
     public void replace(File inputFile, File outputFile) {        
-        try (BufferedReader reader = new BufferedReader(new FileReader(inputFile))) {
+        try (BufferedReader reader = Files.newBufferedReader(inputFile.toPath())) {
             BufferedWriter writer = null;
             OutputStream outputStream = null;
             try {

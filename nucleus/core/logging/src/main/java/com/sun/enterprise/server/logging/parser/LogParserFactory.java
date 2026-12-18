@@ -43,7 +43,6 @@ package com.sun.enterprise.server.logging.parser;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.regex.Matcher;
@@ -92,7 +91,7 @@ public class LogParserFactory {
             if (LogFormatHelper.isCompressedFile(logFile.getName())) {
                 reader = new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(logFile.toPath()))));
             } else {
-                reader = new BufferedReader(new FileReader(logFile));
+                reader = Files.newBufferedReader(logFile.toPath());
             }
             String line = reader.readLine();
             LogFormat format = detectLogFormat(line);

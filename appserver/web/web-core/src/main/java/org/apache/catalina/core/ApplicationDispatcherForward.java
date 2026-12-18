@@ -305,7 +305,7 @@ class ApplicationDispatcherForward {
 
         ServletOutputStream ostream = null;
         PrintWriter writer = null;
-        FileReader reader;
+        BufferedReader reader;
         BufferedInputStream istream;
         IOException ioe;
 
@@ -323,7 +323,7 @@ class ApplicationDispatcherForward {
         }
 
         if (writer != null) {
-            reader = new FileReader(errorPage.getLocation());
+            reader = Files.newBufferedReader(Path.of(errorPage.getLocation()));
             ioe = ResponseUtil.copy(reader, writer);
             try {
                 reader.close();

@@ -42,10 +42,10 @@ package fish.payara.micro.impl;
 
 import com.sun.enterprise.util.JDK;
 import com.sun.enterprise.util.PropertyPlaceholderHelper;
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -1554,7 +1554,7 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
             for (String string : propertiesoption) {
                 File propertiesFile = new File(string);
                 Properties tempProperties = new Properties();
-                try (FileReader reader = new FileReader(propertiesFile)) {
+                try (BufferedReader reader = Files.newBufferedReader(propertiesFile.toPath())) {
                     tempProperties.load(reader);
                     Enumeration<String> names = (Enumeration<String>) tempProperties.propertyNames();
                     while (names.hasMoreElements()) {
