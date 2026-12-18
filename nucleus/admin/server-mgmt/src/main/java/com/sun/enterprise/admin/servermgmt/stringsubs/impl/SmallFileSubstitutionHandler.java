@@ -42,12 +42,10 @@
 package com.sun.enterprise.admin.servermgmt.stringsubs.impl;
 
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.CharArrayReader;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
@@ -89,7 +87,7 @@ public class SmallFileSubstitutionHandler extends FileSubstitutionHandler {
     @Override
     public Writer getWriter() {
         try {
-            writer = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(inputFile.toPath())));
+            writer = Files.newBufferedWriter(inputFile.toPath());
         } catch (IOException e) {
             LOGGER.log(Level.WARNING, STRINGS.get("invalidFileLocation", inputFile.getAbsolutePath()), e);
         }

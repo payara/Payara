@@ -90,7 +90,7 @@ class InstanceStateFileProcessor {
     public static InstanceStateFileProcessor createNew(HashMap<String, InstanceState> st, File xmlFileObject)
             throws IOException {
 
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(xmlFileObject))) {
+        try (BufferedWriter writer = Files.newBufferedWriter(xmlFileObject.toPath())) {
 
             writer.write("<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"no\"?>");
             writer.newLine();

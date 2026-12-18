@@ -42,6 +42,7 @@ package fish.payara.samples;
 
 import static java.util.logging.Level.FINEST;
 
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -74,7 +75,6 @@ import static fish.payara.samples.SecurityUtils.getHostFromCertificate;
 import static fish.payara.samples.ServerOperations.RuntimeType.CLIENT;
 import static fish.payara.samples.ServerOperations.ServerType.MICRO;
 
-import java.io.FileWriter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.URISyntaxException;
@@ -609,7 +609,7 @@ public class ServerOperations {
         logger.info("Generating Encryption Key");
         File passwordfile = new File("datagrid-passwordfile.txt");
         passwordfile.delete();
-        try (FileWriter fw = new FileWriter(passwordfile)) {
+        try (BufferedWriter fw = Files.newBufferedWriter(passwordfile.toPath())) {
             fw.append("AS_ADMIN_MASTERPASSWORD=changeit");
         }
         success &= CliCommands.payaraGlassFish("-W", passwordfile.getAbsolutePath(),

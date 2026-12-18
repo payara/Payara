@@ -48,7 +48,6 @@ import org.glassfish.security.common.FileProtectionUtility;
 import java.io.*;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.nio.file.Files;
 
@@ -78,7 +77,7 @@ public class MemoryHashLoginInfoStore implements LoginInfoStore {
             store = new File(dir, DEFAULT_STORE_NAME);
 
             if (store.createNewFile()) {
-                try (BufferedWriter bw = new BufferedWriter(new FileWriter(store, StandardCharsets.UTF_8))) {
+                try (BufferedWriter bw = Files.newBufferedWriter(store.toPath())) {
                     FileMapTransform.writePreamble(bw);
                 }
                 state = new HashMap<> ();
@@ -151,12 +150,12 @@ public class MemoryHashLoginInfoStore implements LoginInfoStore {
 
     ///// PRIVATE METHODS /////
     private void commit(final HostPortKey key, LoginInfo old) {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(store, StandardCharsets.UTF_8))) {
+        try (BufferedWriter writer = Files.newBufferedWriter(store.toPath())) {
             FileMapTransform.writeAll(state.values(), writer);
         } catch(final Exception e) {
             state.put(key, old); //try to roll back, first memory
             if (old != null) {
-                try (BufferedWriter writer = new BufferedWriter(new FileWriter(store, StandardCharsets.UTF_8))) { // then disk, if the old value is not null
+                try (BufferedWriter writer = Files.newBufferedWriter(store.toPath())) { // then disk, if the old value is not null
                     FileMapTransform.writeAll(state.values(), writer);
                 } catch (final Exception ae) {
                     throw new RuntimeException("catastrophe, can't write it to file");

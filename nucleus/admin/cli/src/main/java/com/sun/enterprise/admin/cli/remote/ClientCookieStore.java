@@ -41,9 +41,7 @@
 package com.sun.enterprise.admin.cli.remote;
 
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.PrintWriter;
 import java.io.IOException;
 
@@ -170,7 +168,7 @@ public class ClientCookieStore implements CookieStore {
             throw new IOException("Unable to create directory: " + cookieStoreFile.toString());
         }
 
-        out = new PrintWriter(new BufferedWriter(new FileWriter(cookieStoreFile)));
+        out = new PrintWriter(Files.newBufferedWriter(cookieStoreFile.toPath()));
 
         // Write comment at top of cache file.
         out.println(CACHE_COMMENT);

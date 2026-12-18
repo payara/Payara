@@ -138,8 +138,7 @@ public class Util {
         if ( ! retainTempFiles) {
             FileUtils.deleteOnExit(result);
         }
-        try (BufferedWriter writer =
-                 new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(result.toPath())))) {
+        try (BufferedWriter writer = Files.newBufferedWriter(result.toPath())) {
             writer.write(content);
         }
         return result;

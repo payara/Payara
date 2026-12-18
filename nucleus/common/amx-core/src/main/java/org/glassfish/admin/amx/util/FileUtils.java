@@ -42,9 +42,9 @@
 package org.glassfish.admin.amx.util;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 
@@ -88,7 +88,7 @@ public final class FileUtils
     }
 
     public static void stringToFile(final String s, final File dest) throws IOException {
-        try (FileWriter out = new FileWriter(dest)) {
+        try (BufferedWriter out = Files.newBufferedWriter(dest.toPath())) {
             out.write(s);
         }
     }

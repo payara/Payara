@@ -158,8 +158,7 @@ public class Util {
         if ( ! retainFile) {
             FileUtils.deleteOnExit(result);
         }
-        try (BufferedWriter wtr =
-                 new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(result.toPath())))) {
+        try (BufferedWriter wtr = Files.newBufferedWriter(result.toPath())) {
             wtr.write(content);
         }
         return result;

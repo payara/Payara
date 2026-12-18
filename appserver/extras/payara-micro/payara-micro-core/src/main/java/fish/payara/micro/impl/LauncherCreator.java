@@ -42,7 +42,6 @@ package fish.payara.micro.impl;
 
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
@@ -110,7 +109,7 @@ class LauncherCreator {
      * @throws IOException
      */
     private void buildEnvFile() throws IOException {
-        try (PrintWriter envOut = new PrintWriter(new FileWriter(new File(rootDir, ".env")))) {
+        try (PrintWriter envOut = new PrintWriter(Files.newBufferedWriter(rootDir.toPath().resolve(".env")))) {
             envOut.print("MICRO_CLASSPATH=");
             envOut.println(
                     Stream.concat(Stream.of(LAUNCHER_JAR),Stream.of(classpath))

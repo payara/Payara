@@ -40,11 +40,9 @@
 
 package com.sun.enterprise.admin.servermgmt.stringsubs.impl;
 
-import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
@@ -88,7 +86,7 @@ public class LargeFileSubstitutionHandler extends FileSubstitutionHandler {
                     throw new IOException();
                 }
             }
-            writer = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(outputFile.toPath())));
+            writer = Files.newBufferedWriter(outputFile.toPath());
         } catch (IOException e) {
             LOGGER.log(Level.INFO, STRINGS.get("failureTempFileCreation",
                     outputFile.getAbsolutePath(), e));

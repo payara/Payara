@@ -42,8 +42,8 @@
 package org.glassfish.admin.rest.generator.client;
 
 import java.io.BufferedInputStream;
+import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -180,13 +180,13 @@ public class JavaClientGenerator extends ClientGenerator {
     }
 
     private void addPom(String versionString)  {
-        FileWriter writer = null;
+        BufferedWriter writer = null;
         try {
             String pom = new Scanner(Thread.currentThread().getContextClassLoader().getResourceAsStream("/client/pom.template.xml")).useDelimiter("\\Z").next();
             pom = pom.replace("{{glassfish.version}}", versionString);
             File out = File.createTempFile("pom", "xml");
             FileUtils.deleteOnExit(out);
-            writer = new FileWriter(out);
+            writer = Files.newBufferedWriter(out.toPath());
             writer.write(pom);
             writer.close();
 

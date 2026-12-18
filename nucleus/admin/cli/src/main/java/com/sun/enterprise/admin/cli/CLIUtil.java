@@ -48,6 +48,7 @@ import java.nio.file.Path;
 import java.io.*;
 import java.text.*;
 import java.util.*;
+import java.nio.file.StandardOpenOption;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.glassfish.api.ActionReport;
@@ -287,7 +288,7 @@ public class CLIUtil {
             return;
         }
         
-        try (BufferedWriter out = new BufferedWriter(new FileWriter(log, true))) {
+        try (BufferedWriter out = Files.newBufferedWriter(log.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
             DateFormat dateFormat = new SimpleDateFormat("MM/dd/yyyy HH:mm:ss");
             Date date = new Date();
             out.write(dateFormat.format(date));
