@@ -75,6 +75,7 @@ import org.jvnet.hk2.annotations.Service;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
@@ -395,12 +396,14 @@ public class OpenTelemetryService implements EventListener {
     /**
      * Set up SDK to be used by application. The SDK instance will be configured using auto-configuration using contents of provided
      * Map, system properties and environment variables (in this precedence) if
+     * {@link #isApplicationTelemetryEnabled(Config)} says so, that is if
      * <ul>
-     *     <li>Request tracing is enabled, additionally passing spans onto Payara Reuest Tracing; or</li>
-     *     <li>Config properties contain {@code otel.sdk.disabled=false}; or</li>
-     *     <li>System properties contain that property, or environment contains key {@code OTEL_SDK_DISABLED=false}</li>
+     *     <li>Config properties contain {@code otel.sdk.disabled=false}, also through system properties or the
+     *     environment key {@code OTEL_SDK_DISABLED=false}; or</li>
+     *     <li>they do not say anything about {@code otel.sdk.disabled} and Payara Request Tracing is enabled,
+     *     additionally passing spans onto Payara Request Tracing</li>
      * </ul>
-     * Otherwise a Noop instance is configured.
+     * An explicit {@code otel.sdk.disabled=true} wins over Request Tracing. Otherwise a Noop instance is configured.
      * <p>
      * SDK instances are local to the app, global tracing is not installed.
      *
@@ -411,7 +414,7 @@ public class OpenTelemetryService implements EventListener {
      * <a href="https://github.com/open-telemetry/opentelemetry-java/blob/main/sdk-extensions/autoconfigure/README.md">Autoconfigure documentation</a>
      */
     private OpenTelemetrySdk createSdk(String applicationName, Config configProperties) {
-        if (isOtelEnabled(configProperties) || isPayaraTracingEnabled()) {
+        if (isApplicationTelemetryEnabled(configProperties)) {
             try {
                 return openTelemetryBootstrap.buildApplicationSdk(applicationName, configProperties, null);
             } catch (ConfigurationException ce) {
@@ -423,8 +426,21 @@ public class OpenTelemetryService implements EventListener {
         return null;
     }
 
-    private boolean isOtelEnabled(Config configProperties) {
-        return configProperties != null && !configProperties.getOptionalValue(PayaraTelemetryConstants.OTEL_SDK_DISABLED, Boolean.class).orElse(true);
+    /**
+     * Whether an application gets its own OpenTelemetry SDK. The application decides with {@code otel.sdk.disabled};
+     * an application that does not say anything gets one when Request Tracing is enabled, because Request Tracing is
+     * fed from OpenTelemetry through the bridge.
+     *
+     * @param configProperties the application's MicroProfile Config, may be null
+     */
+    public boolean isApplicationTelemetryEnabled(Config configProperties) {
+        if (configProperties != null) {
+            Optional<Boolean> disabled = configProperties.getOptionalValue(PayaraTelemetryConstants.OTEL_SDK_DISABLED, Boolean.class);
+            if (disabled.isPresent()) {
+                return !disabled.get();
+            }
+        }
+        return isPayaraTracingEnabled();
     }
 
     /**

@@ -91,4 +91,13 @@ public final class InstrumentationAttributes {
 
     /** EJB timer callback: the calendar expression, calendar timers only. */
     public static final AttributeKey<String> EJB_TIMER_SCHEDULE = AttributeKey.stringKey("payara.ejb.timer.schedule");
+
+    /** Jakarta Batch job execution: the job name. */
+    public static final AttributeKey<String> BATCH_JOB_NAME = AttributeKey.stringKey("payara.batch.job.name");
+
+    /** Jakarta Batch job execution: the execution id, as listed by {@code list-batch-job-executions} and {@code JobOperator}. */
+    public static final AttributeKey<Long> BATCH_JOB_EXECUTION_ID = AttributeKey.longKey("payara.batch.job.execution_id");
+
+    /** Jakarta Batch job execution: the final batch status, lowercase. Set when the job ends. */
+    public static final AttributeKey<String> BATCH_STATUS = AttributeKey.stringKey("payara.batch.status");
 }
