@@ -43,8 +43,8 @@ package org.glassfish.admin.rest.generator;
 
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Date;
 import java.util.logging.Level;
 import org.glassfish.admin.rest.RestLogging;
@@ -86,7 +86,7 @@ public class TextResourcesGenerator extends ResourcesGeneratorBase {
         File file = new File(generationDir+ "/codegeneration.properties");
         try {
             if (file.createNewFile()) {
-                try (BufferedWriter out = new BufferedWriter(new FileWriter(file))) {
+                try (BufferedWriter out = Files.newBufferedWriter(file.toPath())) {
                     out.write("generation_date=" + new Date() + "\n");
                 }
             } else {

@@ -60,6 +60,8 @@
 
 package org.apache.catalina.core;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.apache.catalina.*;
 import org.apache.catalina.connector.ClientAbortException;
 import org.apache.catalina.deploy.ErrorPage;
@@ -569,7 +571,7 @@ final class StandardHostValve
 
         ServletOutputStream ostream = null;
         PrintWriter writer = null;
-        FileReader reader = null;
+        BufferedReader reader = null;
         BufferedInputStream istream = null;
         IOException ioe = null;
 
@@ -590,7 +592,7 @@ final class StandardHostValve
         }
 
         if (writer != null) {
-            reader = new FileReader(errorPage.getLocation());
+            reader = Files.newBufferedReader(Path.of(errorPage.getLocation()));
             ioe = ResponseUtil.copy(reader, writer);
             try {
                 reader.close();
@@ -599,7 +601,7 @@ final class StandardHostValve
             }
         } else {
             istream = new BufferedInputStream(
-                new FileInputStream(errorPage.getLocation()));
+                Files.newInputStream(Path.of(errorPage.getLocation())));
             ioe = ResponseUtil.copy(istream, ostream);
             try {
                 istream.close();

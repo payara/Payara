@@ -60,9 +60,9 @@ import com.sun.enterprise.util.SystemPropertyConstants;
 import com.sun.enterprise.util.io.FileUtils;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.InputStream;
 import java.util.Enumeration;
 import java.util.HashSet;
@@ -276,8 +276,7 @@ public class DomainBuilder {
                 BufferedOutputStream outputStream = null;
                 try {
                     in = templateJar.getInputStream(jarEntry);
-                    outputStream = new BufferedOutputStream(new FileOutputStream(new File(domainDir.getAbsolutePath(),
-                            jarEntry.getName())));
+                    outputStream = new BufferedOutputStream(Files.newOutputStream(domainDir.toPath().resolve(jarEntry.getName())));
                     in.transferTo(outputStream);
                 } finally {
                     if (in != null) {
@@ -366,9 +365,9 @@ public class DomainBuilder {
 
         File mpFile = new File(configDir, DomainConstants.MASTERPASSWORD_FILE);
         if (mpLocation != null) {
-            File mpLocationFile = new File(configDir, DomainConstants.MASTERPASSWORD_LOCATION_FILE);
+            Path mpLocationFile = configDir.toPath().resolve(DomainConstants.MASTERPASSWORD_LOCATION_FILE);
             try {
-                Files.writeString(mpLocationFile.toPath(), mpLocation);
+                Files.writeString(mpLocationFile, mpLocation);
                 mpFile = new File(mpLocation);
             } catch (IOException e) {
                 throw new IOException(STRINGS.get("masterPasswordNotSaved"), e);
@@ -383,8 +382,8 @@ public class DomainBuilder {
         } catch (Exception e) {
             LOGGER.log(Level.SEVERE, STRINGS.getString("SomeProblemWithKeytool", e.getMessage()));
             try {
-                File keystoreFile = new File(configDir, DomainConstants.KEYSTORE_FILE);
-                Files.write(keystoreFile.toPath(), keystoreBytes);
+                Path keystoreFile = configDir.toPath().resolve(DomainConstants.KEYSTORE_FILE);
+                Files.write(keystoreFile, keystoreBytes);
             } catch (Exception ex) {
                 getLogger().log(Level.SEVERE, UNHANDLED_EXCEPTION, ex);
             }

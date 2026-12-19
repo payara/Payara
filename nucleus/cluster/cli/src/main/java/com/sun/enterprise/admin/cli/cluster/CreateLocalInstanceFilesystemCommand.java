@@ -42,13 +42,14 @@
 package com.sun.enterprise.admin.cli.cluster;
 
 import com.sun.enterprise.util.net.NetUtils;
+import java.io.OutputStream;
+import java.nio.file.Files;
 import org.glassfish.api.Param;
 import org.glassfish.api.admin.CommandException;
 import org.glassfish.hk2.api.PerLookup;
 import org.jvnet.hk2.annotations.Service;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -193,7 +194,7 @@ public class CreateLocalInstanceFilesystemCommand extends LocalInstanceCommand {
             dasProperties.setProperty(K_DAS_PORT, String.valueOf(DASPort));
             dasProperties.setProperty(K_DAS_IS_SECURE, String.valueOf(dasIsSecure));
             dasProperties.setProperty(K_DAS_PROTOCOL, DASProtocol);
-            try (FileOutputStream fos = new FileOutputStream(dasPropsFile)) {
+            try (OutputStream fos = Files.newOutputStream(dasPropsFile.toPath())) {
                 dasProperties.store(fos, Strings.get("Instance.dasPropertyComment"));
             }
         }
@@ -203,7 +204,7 @@ public class CreateLocalInstanceFilesystemCommand extends LocalInstanceCommand {
         if (nodePropsFile.createNewFile()) {
             nodeProperties = new Properties();
             nodeProperties.setProperty(K_DOCKER_NODE, dockerNode.toString());
-            try (FileOutputStream fos = new FileOutputStream(nodePropsFile)) {
+            try (OutputStream fos = Files.newOutputStream(nodePropsFile.toPath())) {
                 nodeProperties.store(fos, Strings.get("Instance.nodePropertyComment"));
             }
         }

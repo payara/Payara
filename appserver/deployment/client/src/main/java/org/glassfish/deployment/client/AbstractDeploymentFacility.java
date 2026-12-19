@@ -44,8 +44,8 @@ import com.sun.enterprise.deployment.deploy.shared.MemoryMappedArchive;
 import com.sun.enterprise.util.HostAndPort;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -354,9 +354,7 @@ public abstract class AbstractDeploymentFacility implements DeploymentFacility, 
 
     private File writeMemoryMappedArchiveToTempFile(MemoryMappedArchive mma, String fileSuffix) throws IOException {
         final File tempFile = File.createTempFile("jsr88-", fileSuffix);
-        try (FileOutputStream bos = new FileOutputStream(tempFile)) {
-            bos.write(mma.getByteArray());
-        }
+        Files.write(tempFile.toPath(), mma.getByteArray());
         return tempFile;
     }
 

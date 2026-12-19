@@ -50,6 +50,7 @@ import com.sun.enterprise.util.io.FileUtils;
 import java.io.*;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -137,8 +138,7 @@ public class Util {
         if ( ! retainTempFiles) {
             FileUtils.deleteOnExit(result);
         }
-        try (BufferedWriter writer =
-                 new BufferedWriter(new OutputStreamWriter(new FileOutputStream(result)))) {
+        try (BufferedWriter writer = Files.newBufferedWriter(result.toPath())) {
             writer.write(content);
         }
         return result;

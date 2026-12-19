@@ -44,8 +44,8 @@ package com.sun.enterprise.universal.glassfish;
 import com.sun.enterprise.universal.io.SmartFile;
 import com.sun.enterprise.util.net.NetUtils;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.nio.file.Files;
 
 import static com.sun.enterprise.util.SystemPropertyConstants.*;
 
@@ -242,7 +242,7 @@ public class ASenvPropertyReader {
             File asenv = new File(configDir,
                     GFLauncherUtils.isWindows() ? WINDOWS_ASENV_FILENAME : UNIX_ASENV_FILENAME);
 
-            try (BufferedReader reader = new BufferedReader(new FileReader(asenv, StandardCharsets.UTF_8))) {
+            try (BufferedReader reader = Files.newBufferedReader(asenv.toPath())) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     setProperty(line);

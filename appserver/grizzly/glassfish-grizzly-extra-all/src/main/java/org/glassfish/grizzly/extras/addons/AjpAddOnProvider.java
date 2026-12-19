@@ -43,9 +43,9 @@ package org.glassfish.grizzly.extras.addons;
 
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -122,7 +122,7 @@ public class AjpAddOnProvider extends AjpAddOn implements ConfigAwareElement<Htt
 
             InputStream is = null;
             try {
-                is = new BufferedInputStream(new FileInputStream(propertiesFile));
+                is = new BufferedInputStream(Files.newInputStream(propertiesFile.toPath()));
                 properties = new Properties();
                 properties.load(is);
 

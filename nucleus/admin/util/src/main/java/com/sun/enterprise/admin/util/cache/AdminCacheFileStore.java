@@ -44,6 +44,8 @@ package com.sun.enterprise.admin.util.cache;
 import com.sun.enterprise.admin.util.AdminLoggerInfo;
 import com.sun.enterprise.security.store.AsadminSecurityUtil;
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.io.*;
 import java.util.Date;
 import java.util.logging.Level;
@@ -81,7 +83,7 @@ public class AdminCacheFileStore implements AdminCache {
         
         try (InputStream is = getInputStream(key)) {
             return (A) provider.toInstance(is, clazz);
-        } catch (FileNotFoundException ex) {
+        } catch (NoSuchFileException ex) {
             return null;
         } catch (IOException ex) {
             if (logger.isLoggable(Level.WARNING)) {
@@ -101,7 +103,7 @@ public class AdminCacheFileStore implements AdminCache {
             throw new IllegalArgumentException("Attribute key must be in form (([-_.a-zA-Z0-9]+/?)+)");
         }
         File f = getCacheFile(key);
-        return new BufferedInputStream(new FileInputStream(f));
+        return new BufferedInputStream(Files.newInputStream(f.toPath()));
     }
 
     private File getCacheFile(String key) throws IOException{
@@ -146,7 +148,7 @@ public class AdminCacheFileStore implements AdminCache {
         try {
             File tempFile = File.createTempFile("temp", "cache", cacheFile.getParentFile());
             
-            try (OutputStream os = new BufferedOutputStream(new FileOutputStream(tempFile))) {
+            try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(tempFile.toPath()))) {
                 provider.writeToStream(data, os);
             }
 

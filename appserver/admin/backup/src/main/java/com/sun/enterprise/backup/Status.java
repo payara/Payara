@@ -50,6 +50,7 @@ package com.sun.enterprise.backup;
 import com.sun.appserv.server.util.Version;
 import com.sun.enterprise.util.io.FileUtils;
 
+import java.nio.file.Files;
 import java.io.*;
 import java.util.Date;
 import java.util.Locale;
@@ -73,11 +74,11 @@ class Status {
         }
         statusFile = new File(backupFileDir, Constants.PROPS_FILENAME);
 
-        FileOutputStream out = null;
+        OutputStream out = null;
         try {
             setProps(request);
 
-            out = new FileOutputStream(statusFile);
+            out = Files.newOutputStream(statusFile.toPath());
             props.store(out, Constants.PROPS_HEADER);
             return propsToString(false);
         } catch(Exception e) {
@@ -238,7 +239,7 @@ class Status {
         }
 
         try {
-            zis = new ZipInputStream(new FileInputStream(file));
+            zis = new ZipInputStream(Files.newInputStream(file.toPath()));
             ZipEntry ze;
 
             while( (ze = zis.getNextEntry()) != null ) {
@@ -269,7 +270,7 @@ class Status {
 
         BufferedInputStream in = null;
         try {
-            in = new BufferedInputStream(new FileInputStream(propsFile));
+            in = new BufferedInputStream(Files.newInputStream(propsFile.toPath()));
             props = new Properties();
             props.load(in);
         } catch(IOException ioe) {

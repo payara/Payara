@@ -40,17 +40,12 @@
 
 package com.sun.enterprise.admin.servermgmt.stringsubs.impl;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.file.Files;
 import java.util.logging.Level;
 
 /**
@@ -74,8 +69,8 @@ public class LargeFileSubstitutionHandler extends FileSubstitutionHandler {
     @Override
     public Reader getReader() {
         try {
-            reader = new BufferedReader(new InputStreamReader(new FileInputStream(inputFile)));
-        } catch (FileNotFoundException e) {
+            reader = Files.newBufferedReader(inputFile.toPath());
+        } catch (IOException e) {
             LOGGER.log(Level.INFO, STRINGS.get("invalidFileLocation", inputFile.getAbsolutePath()) 
                     , e);
         }
@@ -91,7 +86,7 @@ public class LargeFileSubstitutionHandler extends FileSubstitutionHandler {
                     throw new IOException();
                 }
             }
-            writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(outputFile)));
+            writer = Files.newBufferedWriter(outputFile.toPath());
         } catch (IOException e) {
             LOGGER.log(Level.INFO, STRINGS.get("failureTempFileCreation",
                     outputFile.getAbsolutePath(), e));

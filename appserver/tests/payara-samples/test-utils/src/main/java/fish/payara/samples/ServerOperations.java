@@ -42,14 +42,15 @@ package fish.payara.samples;
 
 import static java.util.logging.Level.FINEST;
 
+import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyPair;
@@ -74,7 +75,6 @@ import static fish.payara.samples.SecurityUtils.getHostFromCertificate;
 import static fish.payara.samples.ServerOperations.RuntimeType.CLIENT;
 import static fish.payara.samples.ServerOperations.ServerType.MICRO;
 
-import java.io.FileWriter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.URISyntaxException;
@@ -214,13 +214,13 @@ public class ServerOperations {
         logger.info("*** Adding certificate to container trust store: " + cacertsPath.toAbsolutePath());
 
         KeyStore keyStore;
-        try (InputStream in = new FileInputStream(cacertsPath.toAbsolutePath().toFile())) {
+        try (InputStream in = Files.newInputStream(cacertsPath.toAbsolutePath())) {
             keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
             keyStore.load(in, "changeit".toCharArray());
 
             keyStore.setCertificateEntry(alias, clientCertificate);
 
-            keyStore.store(new FileOutputStream(cacertsPath.toAbsolutePath().toFile()), "changeit".toCharArray());
+            keyStore.store(Files.newOutputStream(cacertsPath.toAbsolutePath()), "changeit".toCharArray());
         } catch (KeyStoreException | NoSuchAlgorithmException | CertificateException | IOException e) {
             throw new IllegalStateException(e);
         }
@@ -229,7 +229,7 @@ public class ServerOperations {
         downloadPath.toFile().mkdirs();
         downloadPath = downloadPath.resolve(CLIENT_CERTIFICATE_FILE);
         downloadPath.toFile().delete();
-        try (FileOutputStream fw = new FileOutputStream(downloadPath.toFile())) {
+        try (OutputStream fw = Files.newOutputStream(downloadPath)) {
             ObjectOutputStream ostrm = new ObjectOutputStream(fw);
             ostrm.writeObject(clientCertificate);
             ostrm.writeObject(clientKeyPair);
@@ -609,7 +609,7 @@ public class ServerOperations {
         logger.info("Generating Encryption Key");
         File passwordfile = new File("datagrid-passwordfile.txt");
         passwordfile.delete();
-        try (FileWriter fw = new FileWriter(passwordfile)) {
+        try (BufferedWriter fw = Files.newBufferedWriter(passwordfile.toPath())) {
             fw.append("AS_ADMIN_MASTERPASSWORD=changeit");
         }
         success &= CliCommands.payaraGlassFish("-W", passwordfile.getAbsolutePath(),

@@ -42,10 +42,9 @@ package com.sun.enterprise.v3.admin;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -247,9 +246,9 @@ public class CheckpointHelper {
     public void save(JobManager.Checkpoint checkpoint) throws IOException {
         CheckpointFilename cf = CheckpointFilename.createBasic(checkpoint.getJob());
         ObjectOutputStream oos = null;
-        FileOutputStream fos = null;
+        OutputStream fos = null;
         try {
-            fos = new FileOutputStream(cf.getFile());
+            fos = Files.newOutputStream(cf.getFile().toPath());
             oos = factory.createObjectOutputStream(fos);
             oos.writeObject(checkpoint);
             oos.close();
@@ -284,10 +283,10 @@ public class CheckpointHelper {
 
     public void saveAttachment(Serializable data, Job job, String attachmentId) throws IOException {
         ObjectOutputStream oos = null;
-        FileOutputStream fos = null;
+        OutputStream fos = null;
         CheckpointFilename cf = CheckpointFilename.createAttachment(job, attachmentId);
         try {
-            fos = new FileOutputStream(cf.getFile());
+            fos = Files.newOutputStream(cf.getFile().toPath());
             oos = factory.createObjectOutputStream(fos);
             oos.writeObject(data);
         } finally {
@@ -299,11 +298,11 @@ public class CheckpointHelper {
     }
 
     public JobManager.Checkpoint load(CheckpointFilename cf, Outbound outbound) throws IOException, ClassNotFoundException {
-        FileInputStream fis = null;
+        InputStream fis = null;
         ObjectInputStream ois = null;
         JobManager.Checkpoint checkpoint;
         try {
-            fis = new FileInputStream(cf.getFile());
+            fis = Files.newInputStream(cf.getFile().toPath());
             ois = factory.createObjectInputStream(fis);
             checkpoint = (JobManager.Checkpoint) ois.readObject();
         } finally {
@@ -335,9 +334,9 @@ public class CheckpointHelper {
             return null;
         }
         ObjectInputStream ois = null;
-        FileInputStream fis = null;
+        InputStream fis = null;
         try {
-            fis = new FileInputStream(cf.getFile());
+            fis = Files.newInputStream(cf.getFile().toPath());
             ois = factory.createObjectInputStream(fis);
             return (T) ois.readObject();
         } finally {
@@ -435,7 +434,7 @@ public class CheckpointHelper {
 */
 
     private void saveOutbound(Payload.Outbound outbound, File outboundFile) throws IOException {
-        FileOutputStream os = new FileOutputStream(outboundFile);
+        OutputStream os = Files.newOutputStream(outboundFile.toPath());
         // Outbound saves text/plain with one part as text with no any details, force zip
         writePartsTo(outbound.parts(), os);
         outbound.resetDirty();
@@ -452,15 +451,18 @@ public class CheckpointHelper {
         while (parts.hasNext()) {
             Part part = parts.next();
             File sourceFile = File.createTempFile("source", "", topDir);
-            FileUtils.copy(part.getInputStream(), new FileOutputStream(sourceFile), Long.MAX_VALUE);
-            outbound.addPart(part.getContentType(), part.getName(), part.getProperties(), new FileInputStream(sourceFile));
+            try (InputStream in = part.getInputStream();
+                 OutputStream os = Files.newOutputStream(sourceFile.toPath())) {
+                FileUtils.copy(in, os, 0);
+            }
+            outbound.addPart(part.getContentType(), part.getName(), part.getProperties(), Files.newInputStream(sourceFile.toPath()));
         }
         outbound.resetDirty();
     }
 
     private void saveInbound(Payload.Inbound inbound, File inboundFile) throws IOException {
         if (!inboundFile.exists()) { // not saved yet
-            FileOutputStream os = new FileOutputStream(inboundFile);
+            OutputStream os = Files.newOutputStream(inboundFile.toPath());
             writePartsTo(inbound.parts(), os);
         }
     }
@@ -469,7 +471,7 @@ public class CheckpointHelper {
         if (inboundFile == null || !inboundFile.exists()) {
             return null;
         }
-        FileInputStream is = new FileInputStream(inboundFile);
+        InputStream is = Files.newInputStream(inboundFile.toPath());
         Inbound inboundSource = PayloadImpl.Inbound.newInstance("application/zip", is);
         return inboundSource;
     }

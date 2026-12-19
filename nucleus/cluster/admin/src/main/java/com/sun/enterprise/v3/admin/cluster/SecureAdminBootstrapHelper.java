@@ -44,12 +44,13 @@ package com.sun.enterprise.v3.admin.cluster;
 import com.sun.enterprise.util.cluster.RemoteType;
 import com.sun.enterprise.config.serverbeans.Node;
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import org.apache.sshd.sftp.client.SftpClient;
 import java.io.BufferedInputStream;
 import java.nio.file.attribute.FileTime;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -157,7 +158,7 @@ public abstract class SecureAdminBootstrapHelper {
      * @throws FileNotFoundException
      * @throws IOException
      */
-    protected abstract void copyBootstrapFiles() throws FileNotFoundException, IOException;
+    protected abstract void copyBootstrapFiles() throws IOException;
 
     /**
      * Adjusts the date on the new instance's domain.xml so it looks older
@@ -273,15 +274,15 @@ public abstract class SecureAdminBootstrapHelper {
         }
 
         @Override
-        protected void copyBootstrapFiles() throws FileNotFoundException, IOException {
+        protected void copyBootstrapFiles() throws IOException {
             for (String[] fileRelativePathAlternative : SECURE_ADMIN_FILE_REL_URIS_TO_COPY_ALTERNATIVES) {
                 InputStream is = null;
                 String remoteFilePath = null;
                 try {
                     String fileRelativePath = resolveAlternative(dasInstanceDir.toURI(), fileRelativePathAlternative);
                     is = new BufferedInputStream(
-                            new FileInputStream(
-                            new File(dasInstanceDir.toURI().resolve(fileRelativePath))));
+                            Files.newInputStream(
+                            Path.of(dasInstanceDir.toURI().resolve(fileRelativePath))));
                     remoteFilePath = remoteInstanceDir + fileRelativePath;
                     writeToFile(remoteFilePath, is);
                     logger.log(Level.FINE, "Copied bootstrap file to {0}", remoteFilePath);

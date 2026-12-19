@@ -47,6 +47,7 @@ import com.sun.enterprise.util.io.FileUtils;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -393,7 +394,7 @@ public class ProcessExecutor {
             // Redirect stderr for verbose mode
             out = mVerboseMode
                 ? System.err
-                : new FileOutputStream(mOutFile);
+                : Files.newOutputStream(mOutFile.toPath());
             new FlusherThread(in, out).start();
         }
         catch (Exception e) {
@@ -409,7 +410,7 @@ public class ProcessExecutor {
             // Redirect stderr for verbose mode
             out = mVerboseMode
                 ? System.err
-                : new FileOutputStream(mErrFile);
+                : Files.newOutputStream(mErrFile.toPath());
             new FlusherThread(in, out).start();
         }
         catch (Exception e) {
@@ -439,7 +440,7 @@ public class ProcessExecutor {
      */
     protected String getFileBuffer(File file) {
         final StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
+        try (BufferedReader reader = Files.newBufferedReader(file.toPath())) {
             String line;
             while ((line = reader.readLine()) != null) {
                 sb.append(line);

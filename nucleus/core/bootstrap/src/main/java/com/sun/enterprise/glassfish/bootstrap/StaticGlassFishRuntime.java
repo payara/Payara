@@ -41,10 +41,11 @@
 package com.sun.enterprise.glassfish.bootstrap;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.text.MessageFormat;
 import java.util.*;
 import java.util.logging.Level;
@@ -272,9 +273,8 @@ public class StaticGlassFishRuntime extends GlassFishRuntime {
             if (!destFile.exists() || overwrite) {
                 if (!destFile.toURI().equals(u.toURI())) {
                     destFile.getParentFile().mkdirs();
-                    try (InputStream inputStream = u.openStream();
-                         FileOutputStream outputStream = new FileOutputStream(destFile)) {
-                        Util.copy(inputStream, outputStream, inputStream.available());
+                    try (InputStream inputStream = u.openStream()) {
+                        Files.copy(inputStream, destFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     }
                     if (logger.isLoggable(Level.FINER)) {
                         logger.finer("Copied " + u.toURI() + " to " + destFile.toURI());

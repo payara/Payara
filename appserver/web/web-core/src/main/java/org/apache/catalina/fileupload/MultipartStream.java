@@ -1053,10 +1053,10 @@ public class MultipartStream {
         File boundaryFile = new File("boundary.dat");
         int boundarySize = (int)boundaryFile.length();
         byte[] boundary = new byte[boundarySize];
-        FileInputStream input = new FileInputStream(boundaryFile);
+        InputStream input = Files.newInputStream(boundaryFile.toPath());
         input.read(boundary,0,boundarySize);
 
-        input = new FileInputStream("multipart.dat");
+        input = Files.newInputStream(Path.of("multipart.dat"));
         MultipartStream chunks = new MultipartStream(input, boundary);
 
         int i = 0;
@@ -1068,7 +1068,7 @@ public class MultipartStream {
             header = chunks.readHeaders();
             System.out.println("!"+header+"!");
             System.out.println("wrote part"+i+".dat");
-            output = new FileOutputStream("part"+(i++)+".dat");
+            output = Files.newOutputStream(Path.of("part"+(i++)+".dat"));
             chunks.readBodyData(output);
             nextChunk = chunks.readBoundary();
         }

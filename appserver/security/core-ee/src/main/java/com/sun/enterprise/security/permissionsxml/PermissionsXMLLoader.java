@@ -44,10 +44,10 @@ import static com.sun.enterprise.security.permissionsxml.PermissionsXMLParser.PE
 import static java.util.logging.Level.FINE;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.security.PermissionCollection;
 import java.util.logging.Logger;
 
@@ -109,7 +109,7 @@ public class PermissionsXMLLoader {
         File permissionsXml = new File(base.getAbsolutePath(), PERMISSIONS_XML);
 
         if (permissionsXml.exists()) {
-            try (FileInputStream permissionsXmlStream = new FileInputStream(permissionsXml)) {
+            try (InputStream permissionsXmlStream = Files.newInputStream(permissionsXml.toPath())) {
                 // This one uses the Node approach
                 PermissionsDeploymentDescriptorFile pddf = getPermissionsDeploymentDescriptorFile();
 

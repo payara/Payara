@@ -59,6 +59,8 @@
 
 package org.apache.catalina.core;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.apache.catalina.Context;
 import org.apache.catalina.Globals;
 import org.apache.catalina.LogFacade;
@@ -303,7 +305,7 @@ class ApplicationDispatcherForward {
 
         ServletOutputStream ostream = null;
         PrintWriter writer = null;
-        FileReader reader;
+        BufferedReader reader;
         BufferedInputStream istream;
         IOException ioe;
 
@@ -321,7 +323,7 @@ class ApplicationDispatcherForward {
         }
 
         if (writer != null) {
-            reader = new FileReader(errorPage.getLocation());
+            reader = Files.newBufferedReader(Path.of(errorPage.getLocation()));
             ioe = ResponseUtil.copy(reader, writer);
             try {
                 reader.close();
@@ -330,7 +332,7 @@ class ApplicationDispatcherForward {
             }
         } else {
             istream = new BufferedInputStream(
-                new FileInputStream(errorPage.getLocation()));
+                Files.newInputStream(Path.of(errorPage.getLocation())));
             ioe = ResponseUtil.copy(istream, ostream);
             try {
                 istream.close();

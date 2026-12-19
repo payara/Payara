@@ -42,9 +42,9 @@ package org.glassfish.appclient.server.core.jws.servedcontent;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Level;
@@ -142,7 +142,7 @@ public class StreamedAutoSignedStaticContent extends AutoSignedContent {
              */
             if (logger.isLoggable(Level.FINEST)) {
                 final File debugSignedJARFile = new File(unsignedFile().getAbsolutePath()+".debug");
-                final ZipOutputStream dbgZos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(debugSignedJARFile)));
+                final ZipOutputStream dbgZos = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(debugSignedJARFile.toPath())));
                 try {
                     jarSigner().signJar(unsignedFile(), dbgZos, userProvidedAlias(), createJWSAttrs(AppClientHTTPAdapter.requestURI(gReq), appName()), addedContent);
                 } finally {

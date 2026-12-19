@@ -43,6 +43,7 @@ package com.sun.enterprise.v3.server;
 import com.sun.enterprise.config.modularity.ConfigModularityUtils;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
 import java.io.*;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.Lock;
@@ -246,7 +247,7 @@ public class DomainXmlPersistence implements ConfigurationPersistence, Configura
     }
 
     protected OutputStream getOutputStream(File destination) throws IOException {
-        return new FileOutputStream(destination);
+        return Files.newOutputStream(destination.toPath());
     }
     
     /* 

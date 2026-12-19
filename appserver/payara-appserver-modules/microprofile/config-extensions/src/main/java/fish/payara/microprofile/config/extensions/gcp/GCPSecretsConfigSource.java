@@ -42,7 +42,7 @@ package fish.payara.microprofile.config.extensions.gcp;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyVetoException;
 import java.io.File;
-import java.io.FileInputStream;
+import java.nio.file.Files;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
@@ -119,7 +119,7 @@ public class GCPSecretsConfigSource extends ConfiguredExtensionConfigSource<GCPS
             if (tokenFile == null) {
                 LOGGER.warning("Couldn't find token file, make sure it's configured.");
             } else {
-                try (JsonParser parser = Json.createParser(new FileInputStream(getTokenFile()))) {
+                try (JsonParser parser = Json.createParser(Files.newInputStream(getTokenFile().toPath()))) {
                     while (parser.hasNext()) {
                         JsonParser.Event parseEvent = parser.next();
                         if (parseEvent == Event.KEY_NAME) {

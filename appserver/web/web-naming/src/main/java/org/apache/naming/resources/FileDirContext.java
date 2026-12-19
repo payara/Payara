@@ -59,15 +59,15 @@
 
 package org.apache.naming.resources;
 
+import java.io.OutputStream;
+import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.text.MessageFormat;
 import java.util.*;
 import java.util.logging.Logger;
 import java.util.logging.Level;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.InputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 
 import javax.naming.Binding;
@@ -659,9 +659,9 @@ public class FileDirContext extends BaseDirContext {
         // Open os
 
         try {
-            FileOutputStream os = null;
+            OutputStream os = null;
             try {
-                os = new FileOutputStream(file);
+                os = Files.newOutputStream(file.toPath());
                 is.transferTo(os);
             } finally {
                 if (os != null)
@@ -1113,7 +1113,7 @@ public class FileDirContext extends BaseDirContext {
         public InputStream streamContent()
                 throws IOException {
             if (binaryContent == null) {
-                FileInputStream fin = new FileInputStream(file);
+                InputStream fin = Files.newInputStream(file.toPath());
                 inputStream = fin;
                 return fin;
             }

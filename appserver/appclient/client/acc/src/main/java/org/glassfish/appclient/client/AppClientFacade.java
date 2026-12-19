@@ -82,7 +82,6 @@ import java.io.BufferedReader;
 import java.io.CharArrayWriter;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -95,6 +94,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
@@ -547,7 +547,7 @@ public class AppClientFacade {
                  */
                 File configFile = checkXMLFile(configPath);
                 checkXMLFile(appClientCommandArgs.getConfigFilePath());
-                configReader = new FileReader(configFile);
+                configReader = Files.newBufferedReader(configFile.toPath());
                 configFileLocationForErrorMessage = configFile.getAbsolutePath();
             }
 

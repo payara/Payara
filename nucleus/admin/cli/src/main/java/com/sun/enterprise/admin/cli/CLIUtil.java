@@ -43,9 +43,12 @@ package com.sun.enterprise.admin.cli;
 
 import com.sun.enterprise.admin.cli.remote.RemoteCLICommand;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.*;
 import java.text.*;
 import java.util.*;
+import java.nio.file.StandardOpenOption;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.glassfish.api.ActionReport;
@@ -76,7 +79,7 @@ public class CLIUtil {
         boolean readStdin = passwordFileName.equals("-");
         InputStream is = null;
         try {
-            is = new BufferedInputStream(readStdin ? System.in : new FileInputStream(passwordFileName));
+            is = new BufferedInputStream(readStdin ? System.in : Files.newInputStream(Path.of(passwordFileName)));
             final Properties prop = new Properties();
             prop.load(is);
             for (Object key : prop.keySet()) {
@@ -285,7 +288,7 @@ public class CLIUtil {
             return;
         }
         
-        try (BufferedWriter out = new BufferedWriter(new FileWriter(log, true))) {
+        try (BufferedWriter out = Files.newBufferedWriter(log.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
             DateFormat dateFormat = new SimpleDateFormat("MM/dd/yyyy HH:mm:ss");
             Date date = new Date();
             out.write(dateFormat.format(date));

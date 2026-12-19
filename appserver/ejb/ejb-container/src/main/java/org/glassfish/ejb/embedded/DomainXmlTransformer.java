@@ -41,9 +41,10 @@
 package org.glassfish.ejb.embedded;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.EOFException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.HashSet;
@@ -116,15 +117,15 @@ public class DomainXmlTransformer {
     }
 
     public File transform(boolean keepPorts) {
-        FileInputStream fis = null;
-        FileOutputStream fos = null;
+        InputStream fis = null;
+        OutputStream fos = null;
         XMLEventReader parser = null;
         XMLEventWriter writer = null;
         XMLInputFactory xif =XMLInputFactory.newInstance();
 
         Set<String> empty_elements = (keepPorts)? EMPTY_ELEMENTS_KEEP_PORTS : EMPTY_ELEMENTS;
         try {
-            fis = new FileInputStream(in);
+            fis = Files.newInputStream(in.toPath());
             out = File.createTempFile("domain", "xml");
             if (_logger.isLoggable(Level.FINE)) {
                 _logger.fine("[DomainXmlTransformer] Creating temp domain file: " + out);
@@ -134,7 +135,7 @@ public class DomainXmlTransformer {
                 FileUtils.deleteOnExit(out);
             }
 
-            fos = new FileOutputStream(out);
+            fos = Files.newOutputStream(out.toPath());
             parser = xif.createXMLEventReader(fis);
 
             writer = xof.createXMLEventWriter(fos);

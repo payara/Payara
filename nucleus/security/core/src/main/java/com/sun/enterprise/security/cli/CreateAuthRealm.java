@@ -53,8 +53,11 @@ import static org.glassfish.config.support.CommandTarget.DAS;
 import static org.glassfish.config.support.CommandTarget.STANDALONE_INSTANCE;
 
 import java.beans.PropertyVetoException;
-import java.io.FileWriter;
+import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Properties;
 
 import jakarta.inject.Inject;
@@ -243,7 +246,7 @@ public class CreateAuthRealm implements AdminCommand, AdminCommandSecurity.Preau
             // Login Context will throw when initialized with unknown jaas context, which is exactly what we need.
         }
 
-        try (FileWriter fw = new FileWriter(loginConfLocation, true)) {
+        try (BufferedWriter fw = Files.newBufferedWriter(Path.of(loginConfLocation), StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
             fw.append("\n")
                 .append(jaasContext).append(" {\n")
                 .append("\t").append(loginModule).append(" required;\n")

@@ -45,14 +45,13 @@ import fish.payara.deployment.util.URIUtils;
 
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.JarURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
@@ -187,7 +186,7 @@ public class UberJarCreator {
         long start = System.currentTimeMillis();
         LOGGER.info("Building Uber Jar... " + outputFile.getName());
         String entryString;
-        try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(outputFile));) {
+        try (JarOutputStream jos = new JarOutputStream(Files.newOutputStream(outputFile.toPath()));) {
             // get the current payara micro jar
             URL url = this.getClass().getClassLoader().getResource("MICRO-INF/payara-boot.properties");
             JarURLConnection urlcon = (JarURLConnection) url.openConnection();
@@ -225,7 +224,7 @@ public class UberJarCreator {
                     libEntry.setMethod(JarEntry.STORED);
                     libEntry.setSize(lib.length());
 
-                    try (CheckedInputStream check = new CheckedInputStream(new FileInputStream(lib), new CRC32());
+                    try (CheckedInputStream check = new CheckedInputStream(Files.newInputStream(lib.toPath()), new CRC32());
                          BufferedInputStream in = new BufferedInputStream(check)) {
                         while (in.read(new byte[3000]) != -1) {
                             // read in file completely
@@ -330,7 +329,7 @@ public class UberJarCreator {
                         if (JavaArchiveUtils.hasJavaArchiveExtension(path, false)){
                             JarEntry appEntry = new JarEntry("MICRO-INF/deploy/" + app.getName());
                             appEntry.setSize(app.length());
-                            try (CheckedInputStream check = new CheckedInputStream(new FileInputStream(app), new CRC32());
+                            try (CheckedInputStream check = new CheckedInputStream(Files.newInputStream(app.toPath()), new CRC32());
                                  BufferedInputStream in = new BufferedInputStream(check)) {
                                 while (in.read(new byte[300]) != -1) {
                                     // read in file completely
@@ -353,19 +352,19 @@ public class UberJarCreator {
 
     private InputStream getInputStream(JarFile jFile, JarEntry entry) throws IOException {
         if (entry.toString().contains("MICRO-INF/domain/logging.properties") && (loggingPropertiesFile != null)) {
-            return new FileInputStream(loggingPropertiesFile);
+            return Files.newInputStream(loggingPropertiesFile.toPath());
         } else if (entry.toString().contains("MICRO-INF/post-boot-commands.txt") && (postBootCommands != null)) {
-            return new FileInputStream(postBootCommands);
+            return Files.newInputStream(postBootCommands.toPath());
         } else if (entry.toString().contains("MICRO-INF/pre-boot-commands.txt") && (preBootCommands != null)) {
-            return new FileInputStream(preBootCommands);
+            return Files.newInputStream(preBootCommands.toPath());
         } else if (entry.toString().contains("MICRO-INF/post-deploy-commands.txt") && (postDeployCommands != null)) {
-            return new FileInputStream(postDeployCommands);
+            return Files.newInputStream(postDeployCommands.toPath());
         } else if (entry.toString().contains("MICRO-INF/domain/domain.xml") && (domainXML != null)) {
-            return new FileInputStream(domainXML);
+            return Files.newInputStream(domainXML.toPath());
         } else if (entry.toString().contains("MICRO-INF/domain/keystore.p12") && (System.getProperty("javax.net.ssl.keyStore") != null)) {
-            return new FileInputStream(System.getProperty("javax.net.ssl.keyStore"));
+            return Files.newInputStream(Path.of(System.getProperty("javax.net.ssl.keyStore")));
         } else if (entry.toString().contains("MICRO-INF/domain/cacerts.p12") && (System.getProperty("javax.net.ssl.trustStore") != null)) {
-            return new FileInputStream(System.getProperty("javax.net.ssl.trustStore"));
+            return Files.newInputStream(Path.of(System.getProperty("javax.net.ssl.trustStore")));
         } else {
             return jFile.getInputStream(entry);
         }

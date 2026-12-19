@@ -41,6 +41,8 @@ package fish.payara.admin.servermgmt.cli;
 
 import com.sun.enterprise.admin.servermgmt.KeystoreManager;
 import com.sun.enterprise.admin.servermgmt.cli.LocalDomainCommand;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.glassfish.api.Param;
 import org.glassfish.api.admin.CommandException;
 import org.glassfish.api.admin.CommandValidationException;
@@ -48,7 +50,6 @@ import org.glassfish.hk2.api.PerLookup;
 import org.jvnet.hk2.annotations.Service;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.KeyStoreException;
@@ -95,10 +96,10 @@ public class AddKeypairCommand extends LocalDomainCommand {
 	@Override
 	protected int executeCommand() throws CommandException, CommandValidationException {
 
-		File privKeyFile = new File(pkcs8PrivateKeyPath);
+		Path privKeyFile = Path.of(pkcs8PrivateKeyPath);
 		try {
 			File destKeyStore = getKeyStoreFile();
-			try (InputStream privIn = new FileInputStream(privKeyFile)) {
+			try (InputStream privIn = Files.newInputStream(privKeyFile)) {
 				PrivateKey privKey = keyManager.readPlainPKCS8PrivateKey(privIn, "RSA");
 				Collection<? extends Certificate> certChain = keyManager.readPemCertificateChain(new File(certPath));
 				String mp = getMasterPassword();

@@ -49,10 +49,10 @@ import static org.glassfish.api.admin.RestEndpoint.OpType.POST;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Properties;
 import java.util.logging.Logger;
@@ -230,7 +230,7 @@ public class ExportSyncBundle implements AdminCommand {
     private void write() {
         OutputStream out = null;
         try {
-            out = new BufferedOutputStream(new FileOutputStream(syncBundleExport));
+            out = new BufferedOutputStream(Files.newOutputStream(syncBundleExport.toPath()));
             payload.writeTo(out);
         } catch (IOException ex) {
             setError(Strings.get("export.sync.bundle.exportFailed", syncBundleExport.getAbsolutePath(), ex.getLocalizedMessage()));

@@ -60,10 +60,10 @@ import org.jvnet.hk2.annotations.Service;
 import jakarta.inject.Inject;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.lang.annotation.Annotation;
 import java.util.*;
+import java.nio.file.Files;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -192,7 +192,7 @@ public class GenerateBashAutoCompletionCommand implements AdminCommand {
      * @return true if written to file successfully, false otherwise
      */
     private boolean writeCommands(List<String> commands) {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
+        try (BufferedWriter writer = Files.newBufferedWriter(file.toPath())) {
             //Write the opening to the list of commands
             writer.write(VARNAME);
             //Write all the commands to the list

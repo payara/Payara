@@ -48,12 +48,12 @@ import static org.glassfish.deployment.versioning.VersioningUtils.getRepositoryN
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -234,7 +234,7 @@ public final class ServerSynchronizer implements PostConstruct {
             File configDir = env.getConfigDirPath();
             File configFiles = new File(configDir, "config-files");
             if (configFiles.exists()) {
-                in = new BufferedReader(new InputStreamReader(new FileInputStream(configFiles)));
+                in = Files.newBufferedReader(configFiles.toPath());
             } else {
                 InputStream res = getClass().getResourceAsStream("/META-INF/config-files");
                 if (res != null) {

@@ -451,14 +451,14 @@ public class FileArchive extends AbstractReadableArchive implements WritableArch
             || ! isEntryValid(input)) { // If name corresponds to directory, return null as it can not be opened
             return null;
         }
-        FileInputStream fis = new FileInputStream(input);
+        InputStream fis = Files.newInputStream(input.toPath());
         try {
             return new BufferedInputStream(fis);
         } catch (Throwable tx) {
             try {
                 fis.close();
             } catch (Throwable thr) {
-                throw new IOException("Error closing FileInputStream after error opening BufferedInputStream for entry " + name, thr);
+                throw new IOException("Error closing stream after error opening BufferedInputStream for entry " + name, thr);
             }
             throw new IOException("Error opening BufferedInputStream for entry " + name, tx);
         }
@@ -762,7 +762,7 @@ public class FileArchive extends AbstractReadableArchive implements WritableArch
             }
         }
         staleFileManager().ifPresent(sfm -> sfm.recordValidEntry(newFile));
-        os = new BufferedOutputStream(new FileOutputStream(newFile));
+        os = new BufferedOutputStream(Files.newOutputStream(newFile.toPath()));
         return os;
     }
 
@@ -1027,7 +1027,7 @@ public class FileArchive extends AbstractReadableArchive implements WritableArch
             if ( ! markerFile.exists()) {
                 return result;
             }
-            try (LineNumberReader reader = new LineNumberReader(new FileReader(markerFile))) {
+            try (LineNumberReader reader = new LineNumberReader(Files.newBufferedReader(markerFile.toPath()))) {
 
                 // Avoid some work if logging is coarser than FINE.
                 final boolean isShowEntriesToBeSkipped = deplLogger.isLoggable(DEBUG_LEVEL);

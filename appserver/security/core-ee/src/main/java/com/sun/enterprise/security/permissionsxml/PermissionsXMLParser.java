@@ -48,11 +48,11 @@ import static javax.xml.stream.XMLStreamConstants.START_ELEMENT;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.file.Files;
 import java.security.Permission;
 import java.security.PermissionCollection;
 import java.security.Permissions;
@@ -95,7 +95,7 @@ public class PermissionsXMLParser {
     }
 
     public PermissionsXMLParser(File permissionsXmlFile, PermissionCollection permissionCollectionToBeRestricted) throws XMLStreamException, FileNotFoundException {
-        try (FileInputStream inputStream = new FileInputStream(permissionsXmlFile)) {
+        try (InputStream inputStream = Files.newInputStream(permissionsXmlFile.toPath())) {
             this.permissionCollectionToBeRestricted = permissionCollectionToBeRestricted;
             init(inputStream);
         } catch (IOException e) {

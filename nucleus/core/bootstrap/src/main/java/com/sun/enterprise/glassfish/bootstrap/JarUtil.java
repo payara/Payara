@@ -42,10 +42,11 @@
 package com.sun.enterprise.glassfish.bootstrap;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.io.InputStream;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -140,9 +141,8 @@ public class JarUtil {
                 getResourceAsStream(rarName + RAR_EXTENSION);
         if (is != null) {
             String fileName = installDir + File.separator + rarName + RAR_EXTENSION;
-            try (InputStream inputStream = is;
-                 FileOutputStream outputStream = new FileOutputStream(fileName)) {
-                Util.copy(inputStream, outputStream, inputStream.available());
+            try (InputStream inputStream = is) {
+                Files.copy(inputStream, Path.of(fileName), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 LogFacade.log(logger,
                         Level.WARNING,

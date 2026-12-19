@@ -46,6 +46,7 @@ import java.io.*;
 import java.net.URI;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -258,7 +259,7 @@ public class PayloadImpl implements Payload {
                 } else {
                     String contentType = URLConnection.guessContentTypeFromName(f.getName());
                     if (contentType == null) {
-                        try (InputStream is = new BufferedInputStream(new FileInputStream(f))) {
+                        try (InputStream is = new BufferedInputStream(Files.newInputStream(f.toPath()))) {
                             contentType = URLConnection.guessContentTypeFromStream(is);
                             if (contentType == null) {
                                 contentType = APPLICATION_OCTETSTREAM;
@@ -544,8 +545,8 @@ public class PayloadImpl implements Payload {
             File file = getExtracted();
             if (file != null) {
                 try {
-                    return new FileInputStream(file);
-                } catch (FileNotFoundException ex) {
+                    return Files.newInputStream(file.toPath());
+                } catch (IOException ex) {
                     return null;
                 }
             } else {
@@ -715,9 +716,9 @@ public class PayloadImpl implements Payload {
                     return (file != null
                             ? new SelfClosingInputStream(
                                 new BufferedInputStream(
-                                    new FileInputStream(file)))
+                                    Files.newInputStream(file.toPath())))
                             : dummyStream());
-                } catch (FileNotFoundException ex) {
+                } catch (IOException ex) {
                     /*
                      * Silently return null; validateFile has already logged a message
                      * when the original caller tried to add this file to

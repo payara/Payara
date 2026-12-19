@@ -60,6 +60,7 @@
 package org.apache.tomcat.util.digester;
 
 
+import java.nio.file.Files;
 import org.apache.catalina.LogFacade;
 import org.glassfish.web.util.IntrospectionUtils;
 import org.xml.sax.*;
@@ -1658,7 +1659,7 @@ public class Digester extends DefaultHandler {
     public Object parse(File file) throws IOException, SAXException {
 
         configure();
-        try (FileInputStream fis = new FileInputStream(file)) {
+        try (InputStream fis = Files.newInputStream(file.toPath())) {
           InputSource input = new InputSource(fis);
           input.setSystemId("file://" + file.getAbsolutePath());
           getXMLReader().parse(input);

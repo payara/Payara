@@ -75,7 +75,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.events.Attribute;
 import javax.xml.stream.events.XMLEvent;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -637,7 +636,7 @@ public abstract class LocalServerCommand extends CLICommand {
         // executing against a running server. This means we need to read directly from
         // the domain.xml.
         XMLEventReader xmlReader = XMLInputFactory.newInstance()
-                .createXMLEventReader(new FileInputStream(getDomainXml()));
+                .createXMLEventReader(Files.newInputStream(getDomainXml().toPath()));
         while (xmlReader.hasNext()) {
             XMLEvent event = xmlReader.nextEvent();
 

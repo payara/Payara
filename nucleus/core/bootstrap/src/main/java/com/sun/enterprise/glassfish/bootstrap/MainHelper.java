@@ -49,14 +49,13 @@ import com.sun.enterprise.module.bootstrap.Which;
 import com.sun.enterprise.util.JDK;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.LineNumberReader;
 import java.lang.reflect.Field;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -122,7 +121,7 @@ public class MainHelper {
         }
         LineNumberReader lnReader = null;
         try {
-            lnReader = new LineNumberReader(new FileReader(asenv));
+            lnReader = new LineNumberReader(Files.newBufferedReader(asenv.toPath()));
             String line = lnReader.readLine();
             // most of the asenv.conf values have surrounding "", remove them
             // and on Windows, they start with SET XXX=YYY
@@ -672,7 +671,7 @@ public class MainHelper {
             Properties platformConfig = new Properties();
             final File configFile = getFrameworkConfigFile();
             if (configFile == null) return platformConfig;
-            InputStream in = new FileInputStream(configFile);
+            InputStream in = Files.newInputStream(configFile.toPath());
             try {
                 platformConfig.load(in);
             } finally {

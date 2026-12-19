@@ -49,9 +49,10 @@ import static java.util.logging.Level.WARNING;
 
 import java.io.File;
 import java.io.BufferedInputStream;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.security.AccessControlException;
 import java.security.AccessController;
 import java.security.Key;
@@ -464,7 +465,7 @@ public class SecuritySupportImpl extends SecuritySupport {
                     _logger.fine("No additional truststores set");
                 }
             }
-            catch (FileNotFoundException fnfe){
+            catch (NoSuchFileException fnfe){
                 _logger.warning("Additional keystore or truststore file not found "+fnfe.getMessage());
             }
 
@@ -537,7 +538,7 @@ public class SecuritySupportImpl extends SecuritySupport {
         }
 
         if (keyStoreFile != null) {
-            try (BufferedInputStream stream = new BufferedInputStream(new FileInputStream(keyStoreFile))) {
+            try (BufferedInputStream stream = new BufferedInputStream(Files.newInputStream(Path.of(keyStoreFile)))) {
 
                 if (_logger.isLoggable(FINE)) {
                     _logger.log(FINE, "Loading keystoreFile = {0}, keystorePass = {1}", new Object[] { keyStoreFile, keyStorePass });

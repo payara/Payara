@@ -44,10 +44,11 @@ package com.sun.enterprise.security.store;
 import com.sun.enterprise.util.SystemPropertyConstants;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.Key;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
@@ -134,7 +135,7 @@ public final class PasswordAdapter {
 
         if (keyStoreFile.exists()) {
             try ( // don't buffer keystore; it's tiny anyway
-                    FileInputStream input = new FileInputStream(keyStoreFile)) {
+                    InputStream input = Files.newInputStream(keyStoreFile.toPath())) {
                 keyStore.load(input, masterPassword);
             }
         } else {
@@ -292,7 +293,7 @@ public final class PasswordAdapter {
     private static void writeKeyStoreToFile(final KeyStore keyStore, final File file, final char[] masterPassword)
             throws KeyStoreException, IOException, NoSuchAlgorithmException, CertificateException {
         
-        try (FileOutputStream out = new FileOutputStream(file)) {
+        try (OutputStream out = Files.newOutputStream(file.toPath())) {
             keyStore.store(out, masterPassword);
         }
     }

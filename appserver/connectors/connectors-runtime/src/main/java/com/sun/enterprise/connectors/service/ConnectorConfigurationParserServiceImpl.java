@@ -47,7 +47,7 @@ import com.sun.appserv.connectors.internal.api.ConnectorRuntimeException;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
+import java.nio.file.Files;
 import java.util.Set;
 import java.util.Iterator;
 import java.util.Properties;
@@ -131,7 +131,7 @@ public class ConnectorConfigurationParserServiceImpl extends ConnectorService {
         StringBuilder contents = new StringBuilder();
         BufferedReader input = null;
         try {
-            input = new BufferedReader(new FileReader(file));
+            input = Files.newBufferedReader(file.toPath());
             try {
                 String line = null;
                 while ((line = input.readLine()) != null) {

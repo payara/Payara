@@ -42,7 +42,9 @@
 package com.sun.enterprise.connectors.jms.util;
 
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
@@ -443,7 +445,7 @@ public class JmsRaUtil {
        String manifestFile = deployed_dir + File.separator +
                              MQ_RAR_MANIFEST;
        _logger.log(Level.FINE,"Deployed MQ version Manifest file" + manifestFile);
-       try (FileInputStream fis = new FileInputStream(manifestFile)) {
+       try (InputStream fis = Files.newInputStream(Path.of(manifestFile))) {
            Manifest mf = new Manifest(fis);
            ver = mf.getMainAttributes().getValue(MANIFEST_TAG);
            return ver;
