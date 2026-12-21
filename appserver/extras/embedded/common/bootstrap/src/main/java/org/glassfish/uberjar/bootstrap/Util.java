@@ -37,24 +37,35 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.uberjar.bootstrap;
 
-import java.nio.ByteBuffer;
-iableByteChannel;
-import org.o.File;
+import org.glassfish.embeddable.GlassFish;
+
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.JarURLConnection;
-import java.n
-import java.net.URLConnecti.Channels;
+import java.net.URI;
+import java.net.URL;
+import java.net.URLConnection;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.channels.ReadableByteChannel;
 import java.util.*;
 import java.util.jar.JarEntry;
-import java.util.jar.JarFil
+import java.util.jar.JarFile;
+import java.util.logging.Logger;
 
 /**
- * @author bhavanishankar@deve static Logger logger = Logger.getLogger("embedded-glassfish");
+ * @author bhavanishankar@dev.java.net
+ */
+
+public class Util {
+
+    private static Logger logger = Logger.getLogger("embedded-glassfish");
 
     public static Logger getLogger() {
         return logger;
@@ -132,5 +143,24 @@ import java.util.jar.JarFil
         return moduleJarURLs;
     }
 
+    static void copyWithoutClose(InputStream in, FileOutputStream out, long size) throws IOException {
+
+        ReadableByteChannel inChannel = Channels.newChannel(in);
+        FileChannel outChannel = out.getChannel();
+        outChannel.transferFrom(inChannel, 0, size);
+
+    }
+
+    static void copy(InputStream in, FileOutputStream out, long size) throws IOException {
+
+        try {
+            copyWithoutClose(in, out, size);
+        } finally {
+            if (in != null)
+                in.close();
+            if (out != null)
+                out.close();
+        }
+    }
     
 }

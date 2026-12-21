@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright 2016-2024 Payara Foundation and/or affiliates
+// Portions Copyright 2016-2026 Payara Foundation and/or affiliates
 
 package com.sun.appserv.server.util;
 
