@@ -43,6 +43,8 @@ package com.sun.enterprise.admin.cli.cluster;
 
 import com.sun.enterprise.util.SystemPropertyConstants;
 import jakarta.inject.Inject;
+import java.io.InputStream;
+import java.nio.file.Files;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.glassfish.api.Param;
 import org.glassfish.api.admin.CommandException;
@@ -57,7 +59,6 @@ import org.jvnet.hk2.annotations.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -168,7 +169,7 @@ public class InstallNodeSshCommand extends InstallNodeBaseCommand {
                 try {
                     logger.log(Level.INFO, "Copying {0} ({1} bytes) to {2}:{3}",
                             new Object[]{zipFile.getCanonicalPath(), zipFile.length(), host, sshInstallDir});
-                    try (OutputStream out = sftpClient.writeToFile(remoteZipPath); FileInputStream fis = new FileInputStream(zipFile)) {
+                    try (OutputStream out = sftpClient.writeToFile(remoteZipPath); InputStream fis = Files.newInputStream(zipFile.toPath())) {
                         fis.transferTo(out);
                     }
                     if (logger.isLoggable(Level.FINER)) {

@@ -42,6 +42,7 @@
 package org.glassfish.admin.rest.generator.client;
 
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
 import org.glassfish.admin.rest.utils.Util;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.jvnet.hk2.config.ConfigModel;
@@ -50,8 +51,6 @@ import com.sun.appserv.server.util.Version;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -89,7 +88,7 @@ public class PythonClientGenerator extends ClientGenerator {
                 throw new RuntimeException("Unable to create new file"); //i18n
             }
             FileUtils.deleteOnExit(zipFile);
-            zip = new ZipOutputStream(new FileOutputStream(zipFile));
+            zip = new ZipOutputStream(Files.newOutputStream(zipFile.toPath()));
 
             add(ZIP_GF_PACKAGE_DIR, "__init__.py", new ByteArrayInputStream("".getBytes()), zip);
             //add(ZIP_BASE_DIR, "PKG-INFO", new ByteArrayInputStream(getFileContents("PKG-INFO").getBytes()), zip);
@@ -152,6 +151,6 @@ public class PythonClientGenerator extends ClientGenerator {
     }
 
     private void add(String dirInZip, File source, ZipOutputStream target) throws IOException {
-        add(dirInZip, source.getName(), new BufferedInputStream(new FileInputStream(source)), target);
+        add(dirInZip, source.getName(), new BufferedInputStream(Files.newInputStream(source.toPath())), target);
     }
 }

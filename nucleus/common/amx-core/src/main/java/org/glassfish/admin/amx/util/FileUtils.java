@@ -37,15 +37,16 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.glassfish.admin.amx.util;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.Files;
 
 /**
 The API that should be used to output from a Cmd running within the framework.
@@ -70,7 +71,7 @@ public final class FileUtils
         final char[] readBuffer = new char[readBufferSize];
 
         final StringBuilder result = new StringBuilder((int) length);
-        try (FileReader in = new FileReader(src)) {
+        try (BufferedReader in = Files.newBufferedReader(src.toPath())) {
             while (true)
             {
                 final int numRead = in.read(readBuffer, 0, readBufferSize);
@@ -87,7 +88,7 @@ public final class FileUtils
     }
 
     public static void stringToFile(final String s, final File dest) throws IOException {
-        try (FileWriter out = new FileWriter(dest)) {
+        try (BufferedWriter out = Files.newBufferedWriter(dest.toPath())) {
             out.write(s);
         }
     }

@@ -37,11 +37,11 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2024 Payara Foundation and/or affiliates
+// Portions Copyright 2024-2026 Payara Foundation and/or affiliates
 package com.sun.enterprise.universal.xml;
 
 import java.io.*;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import javax.xml.stream.*;
 
 /**
@@ -50,8 +50,8 @@ import javax.xml.stream.*;
  */
 public final class XmlParserHelper {
 
-    public XmlParserHelper(final File f) throws FileNotFoundException, XMLStreamException {
-        reader = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8);
+    public XmlParserHelper(final File f) throws IOException, XMLStreamException {
+        reader = Files.newBufferedReader(f.toPath());
         parser = XMLInputFactory.newInstance().createXMLStreamReader(
                 f.toURI().toString(), reader);
     }
@@ -85,5 +85,5 @@ public final class XmlParserHelper {
     }
 
     private final XMLStreamReader parser;
-    private final InputStreamReader reader;
+    private final BufferedReader reader;
 }

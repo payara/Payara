@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2020-2021] Payara Foundation and/or affiliates
+// Portions Copyright [2020-2026] Payara Foundation and/or affiliates
 
 package com.sun.enterprise.deployment.archivist;
 
@@ -47,12 +47,12 @@ import static com.sun.enterprise.deployment.util.DOLUtils.setExtensionArchivistF
 import static java.util.logging.Level.FINE;
 import static java.util.logging.Level.SEVERE;
 
-import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -88,7 +88,6 @@ import com.sun.enterprise.deployment.util.ApplicationVisitor;
 import com.sun.enterprise.deployment.util.DOLUtils;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.io.FileUtils;
-import com.sun.enterprise.util.shared.ArchivistUtils;
 
 /**
  * This class is responsible for handling application archive files
@@ -157,14 +156,12 @@ public class ApplicationArchivist extends Archivist<Application> {
             // we need to copy the old archive to a temp file so
             // the save method can copy its original contents from
             File tmpFile=null;
-            BufferedOutputStream bos = null;
             try (InputStream is = in.getEntry(aModule.getArchiveUri())){
                 if (in instanceof WritableArchive) {
                     subArchivist.setArchiveUri(internalJar.getURI().getSchemeSpecificPart());
                 } else {
                     tmpFile = getTempFile(path);
-                    bos = new BufferedOutputStream(new FileOutputStream(tmpFile));
-                    ArchivistUtils.copy(is, bos);
+                    Files.copy(is, tmpFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
 
                     // configure archivist
                     subArchivist.setArchiveUri(tmpFile.getAbsolutePath());
@@ -177,13 +174,6 @@ public class ApplicationArchivist extends Archivist<Application> {
                     if (!ok) {
                         logger.log(Level.WARNING, localStrings.getLocalString("enterprise.deployment.cantDelete", "Error deleting file {0}",
                                 new Object[] { tmpFile.getAbsolutePath() }));
-                    }
-                }
-                if ( bos != null) {
-                    try {
-                        bos.close();
-                    } catch (IOException ioe) {
-                        //ignore
                     }
                 }
             }

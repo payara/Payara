@@ -45,8 +45,10 @@
 package com.sun.enterprise.util.zip;
 
 import com.sun.enterprise.util.CULoggerInfo;
-import com.sun.enterprise.util.io.FileUtils;
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.jar.JarFile;
 import java.util.logging.Level;
@@ -71,7 +73,7 @@ public class ZipFile {
         BufferedInputStream bis = null;
 
         try {
-            bis = new BufferedInputStream(new FileInputStream(zipFile), BUFFER_SIZE);
+            bis = new BufferedInputStream(Files.newInputStream(zipFile.toPath()), BUFFER_SIZE);
             ctor(bis, anExplodeDir);
             this.zipFile = zipFile;
         } catch (Throwable e) {
@@ -208,11 +210,9 @@ public class ZipFile {
                         + " not found in " + earFile.getName());
             }
 
-            InputStream is = earFile.getInputStream(jarEntry);
-            FileOutputStream fos = new FileOutputStream(jarFile);
-            // the FileUtils.copy will buffer the streams, 
-            // so we won't buffer them here.
-            FileUtils.copy(is, fos, jarEntry.getSize());
+            try (InputStream is = earFile.getInputStream(jarEntry)) {
+                Files.copy(is, jarFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             throw new ZipFileException(e);
         }
@@ -323,10 +323,10 @@ public class ZipFile {
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////
-    private FileOutputStream getOutputStream(File f) throws ZipFileException {
+    private OutputStream getOutputStream(File f) throws ZipFileException {
         try {
-            return new FileOutputStream(f);
-        } catch (FileNotFoundException e) {
+            return Files.newOutputStream(f.toPath());
+        } catch (NoSuchFileException e) {
             throw new ZipFileException("filename: " + f.getPath() + "  " + e);
         } catch (IOException e) {
             throw new ZipFileException(e);

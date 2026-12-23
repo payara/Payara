@@ -37,12 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2024] Payara Foundation and/or affiliates
+// Portions Copyright [2024-2026] Payara Foundation and/or affiliates
 
 package org.glassfish.appclient.client.jws.boot;
 
 import com.sun.enterprise.util.io.FileUtils;
 import jakarta.security.jacc.PolicyFactory;
+import java.nio.file.Files;
 import org.glassfish.appclient.client.acc.AppClientContainer;
 import org.glassfish.appclient.client.acc.JWSACCClassLoader;
 import org.glassfish.appclient.common.Util;
@@ -380,8 +381,7 @@ public class JWSACCMain implements Runnable {
         if ( ! retainTempFiles) {
             FileUtils.deleteOnExit(result);
         }
-        try (BufferedWriter wtr =
-                 new BufferedWriter(new OutputStreamWriter(new FileOutputStream(result)))){
+        try (BufferedWriter wtr = Files.newBufferedWriter(result.toPath())){
             wtr.write(content);
         }
         return result;

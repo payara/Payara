@@ -37,15 +37,16 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.admin.servermgmt.pe;
 
 import com.sun.enterprise.util.i18n.StringManager;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -103,7 +104,7 @@ final class ProfileTransformer {
                     doc = builder.parse(baseXml);
                 src             = new DOMSource(doc);
                 rfn             = new File(destDir, fn + "transformed" + cnt);
-                bos             = new BufferedOutputStream(new FileOutputStream(rfn));
+                bos             = new BufferedOutputStream(Files.newOutputStream(rfn.toPath()));
                 final StreamResult result = new StreamResult(bos);
                 final StreamSource sss    = new StreamSource(ss);
                 final Transformer xf      = tf.newTransformer(sss);

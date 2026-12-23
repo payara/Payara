@@ -37,12 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2022] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2022-2026] [Payara Foundation and/or its affiliates]
 package org.glassfish.webservices;
 
 import com.sun.enterprise.deployment.*;
 import com.sun.xml.ws.api.server.*;
 import com.sun.xml.ws.transport.http.servlet.ServletAdapter;
+import java.nio.file.Files;
 import org.glassfish.api.admin.ServerEnvironment;
 import org.glassfish.deployment.versioning.VersioningUtils;
 import org.jvnet.hk2.annotations.Service;
@@ -369,7 +370,7 @@ public class WebServiceReferenceManagerImpl implements WebServiceReferenceManage
 
         OutputStream outputStream = null;
         try {
-            outputStream = new BufferedOutputStream(new FileOutputStream(optionalWsdl));
+            outputStream = new BufferedOutputStream(Files.newOutputStream(optionalWsdl.toPath()));
             PortAddressResolver portAddressResolver = targetEndpoint
                     .getPortAddressResolver(getBaseAddress(desc.getWsdlFileUrl()));
             DocumentAddressResolver resolver = targetEndpoint.getDocumentAddressResolver(portAddressResolver);

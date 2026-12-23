@@ -44,16 +44,10 @@ import com.sun.enterprise.server.logging.logviewer.backend.LogFilter;
 import java.io.BufferedReader;
 
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.io.Writer;
-import java.nio.charset.Charset;
-
 import com.sun.enterprise.server.logging.logviewer.backend.LogViewingNotSupportedException;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
@@ -62,9 +56,11 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.*;
 
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -207,7 +203,7 @@ public class NotificationLogViewer extends LogViewerResource {
     }
 
     public void writeToNotificationLogFile(String fileName) {
-        try (PrintWriter pw = new PrintWriter(new FileOutputStream(fileName))) {
+        try (PrintWriter pw = new PrintWriter(Files.newOutputStream(java.nio.file.Path.of(fileName)))) {
             for (String text : fileBody) {
                 if (text.contains("WARNING") || text.contains("SEVERE") || text.contains("FINE")
                         || text.contains("CONFIG") || text.contains("INFO")) {
@@ -216,7 +212,7 @@ public class NotificationLogViewer extends LogViewerResource {
                     pw.println(text);
                 }
             }
-        } catch (FileNotFoundException ex) {
+        } catch (IOException ex) {
             logger.log(Level.SEVERE, null, ex);
         }
 
@@ -224,7 +220,7 @@ public class NotificationLogViewer extends LogViewerResource {
 
     public void readServerLogFile(String file) {
 
-        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader br = Files.newBufferedReader(java.nio.file.Path.of(file))) {
             String sCurrentLine;
             while ((sCurrentLine = br.readLine()) != null) {
                 if (sCurrentLine.contains("LogNotifier") || sCurrentLine.contains("RequestEvent")

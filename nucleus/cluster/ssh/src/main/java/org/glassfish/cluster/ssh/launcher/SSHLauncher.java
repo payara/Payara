@@ -51,6 +51,7 @@ import com.sun.enterprise.util.ExceptionUtil;
 import com.sun.enterprise.util.OS;
 import com.sun.enterprise.util.StringUtils;
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.channel.ChannelExec;
 import org.apache.sshd.client.channel.ClientChannelEvent;
@@ -73,7 +74,6 @@ import org.jvnet.hk2.annotations.Service;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -817,7 +817,7 @@ public class SSHLauncher {
             }
 
             try (OutputStream out = sftp.writeToFile(".ssh/key.tmp");
-                 FileInputStream fis = new FileInputStream(pubKey)) {
+                 InputStream fis = Files.newInputStream(pubKey.toPath())) {
                 fis.transferTo(out);
             }
 

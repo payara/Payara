@@ -59,6 +59,7 @@
 
 package org.apache.catalina.startup;
 
+import java.nio.file.Files;
 import org.apache.catalina.Container;
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleException;
@@ -407,11 +408,11 @@ public class Catalina extends Embedded {
             Digester digester = createStopDigester();
             digester.setClassLoader(Thread.currentThread().getContextClassLoader());
             File file = configFile();
-            FileInputStream fis = null;
+            InputStream fis = null;
             try {
                 InputSource is =
                     new InputSource("file://" + file.getAbsolutePath());
-                fis = new FileInputStream(file);
+                fis = Files.newInputStream(file.toPath());
                 is.setByteStream(fis);
                 digester.push(this);
                 digester.parse(is);
@@ -501,7 +502,7 @@ public class Catalina extends Embedded {
         InputStream inputStream = null;
         File file = configFile();
         try {
-            inputStream = new FileInputStream(file);
+            inputStream = Files.newInputStream(file.toPath());
             inputSource = new InputSource("file://" + file.getAbsolutePath());
         } catch (Exception e) {
             ;

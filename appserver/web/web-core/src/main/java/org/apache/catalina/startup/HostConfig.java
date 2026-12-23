@@ -60,6 +60,7 @@
 package org.apache.catalina.startup;
 
 
+import java.nio.file.Files;
 import org.apache.catalina.*;
 import org.apache.catalina.core.StandardHost;
 import org.apache.naming.resources.ResourceAttributes;
@@ -565,7 +566,7 @@ public class HostConfig
                             istream = jar.getInputStream(entry);
                             ostream =
                                     new BufferedOutputStream
-                                        (new FileOutputStream(xml), 1024);
+                                        (Files.newOutputStream(xml.toPath()), 1024);
                             istream.transferTo(ostream);
                             ostream.flush();
                             ostream.close();

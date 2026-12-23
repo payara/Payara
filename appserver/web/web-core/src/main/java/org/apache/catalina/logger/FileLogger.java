@@ -55,7 +55,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.apache.catalina.logger;
 
@@ -64,9 +64,11 @@ import org.apache.catalina.LifecycleException;
 import org.apache.catalina.LogFacade;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.sql.Timestamp;
 
 
@@ -311,7 +313,7 @@ public class FileLogger extends LoggerBase {
         try {
             String pathname = dir.getAbsolutePath() + File.separator +
                 prefix + date + suffix;
-            writer = new PrintWriter(new FileWriter(pathname, true), true);
+            writer = new PrintWriter(Files.newBufferedWriter(Path.of(pathname), StandardOpenOption.CREATE, StandardOpenOption.APPEND), true);
         } catch (IOException e) {
             writer = null;
         }

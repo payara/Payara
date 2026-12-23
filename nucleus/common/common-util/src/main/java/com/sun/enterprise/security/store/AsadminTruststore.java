@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package com.sun.enterprise.security.store;
 
@@ -45,11 +45,10 @@ import com.sun.enterprise.util.CULoggerInfo;
 import com.sun.enterprise.util.SystemPropertyConstants;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
@@ -111,7 +110,7 @@ public class AsadminTruststore {
         this.password = password;
         BufferedInputStream bInput = null;        
         if (keyFile.exists()) {
-            bInput = new BufferedInputStream(new FileInputStream(keyFile));
+            bInput = new BufferedInputStream(Files.newInputStream(keyFile.toPath()));
         }
         try {            
             //load must be called with null to initialize an empty keystore
@@ -150,7 +149,7 @@ public class AsadminTruststore {
     }
     
     public void writeStore() throws KeyStoreException, IOException, NoSuchAlgorithmException, CertificateException {
-        try (BufferedOutputStream boutput = new BufferedOutputStream(new FileOutputStream(keyFile))) {
+        try (BufferedOutputStream boutput = new BufferedOutputStream(Files.newOutputStream(keyFile.toPath()))) {
              this.keyStore.store(boutput, password);
          }
     }    

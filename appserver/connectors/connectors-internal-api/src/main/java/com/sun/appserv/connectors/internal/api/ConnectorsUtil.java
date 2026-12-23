@@ -46,7 +46,6 @@ import com.sun.enterprise.deploy.shared.FileArchive;
 import com.sun.enterprise.deployment.EjbDescriptor;
 import com.sun.enterprise.deployment.EjbMessageBeanDescriptor;
 import com.sun.enterprise.deployment.EnvironmentProperty;
-import com.sun.enterprise.util.io.FileUtils;
 import com.sun.logging.LogDomains;
 import org.glassfish.api.admin.ServerEnvironment;
 import org.glassfish.api.admin.config.ApplicationName;
@@ -796,7 +795,7 @@ public class ConnectorsUtil {
             try {
                 os = fa.putNextEntry(fileName);
 
-                FileUtils.copy(is, os, 0);
+                is.transferTo(os);
             } catch (IOException e) {
                 Object args[] = new Object[]{rarName, e};
                 _logger.log(Level.WARNING, "error.extracting.archive", args);

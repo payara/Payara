@@ -37,12 +37,15 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.portable;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
-import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 
 import javax.naming.InitialContext;
 import javax.naming.NamingException;
@@ -153,13 +156,13 @@ public class HandleDelegateUtil
     {
         synchronized(HandleDelegateUtil.class) {
             if( !checkedJndiProperties ) {
-                FileInputStream fis = null;
+                InputStream fis = null;
                 try {
                     String jndiPropertyFileName = 
                         System.getProperty(JNDI_PROPERTY_FILE_NAME);
                     
                     if( jndiPropertyFileName != null ) {
-                        fis = new FileInputStream(jndiPropertyFileName);
+                        fis = Files.newInputStream(Path.of(jndiPropertyFileName));
                         jndiProperties = new Properties();
                         jndiProperties.load(fis);
                         // Let an exception encountered here bubble up, so

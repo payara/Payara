@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2020] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
 
 package com.sun.enterprise.deployment.node;
 
@@ -46,6 +46,7 @@ import com.sun.enterprise.deployment.util.DOLUtils;
 import com.sun.enterprise.deployment.xml.DTDRegistry;
 import com.sun.enterprise.deployment.xml.TagNames;
 import com.sun.enterprise.util.LocalStringManagerImpl;
+import java.nio.file.Files;
 import org.glassfish.config.support.TranslatedConfigView;
 import org.glassfish.hk2.api.PerLookup;
 import org.jvnet.hk2.annotations.Service;
@@ -294,8 +295,8 @@ public class SaxParserHandler extends DefaultHandler {
         File f = new File(dtdLoc + File.separatorChar + dtdFileName);
 
         try {
-            return new BufferedInputStream(new FileInputStream(f));
-        } catch (FileNotFoundException fnfe) {
+            return new BufferedInputStream(Files.newInputStream(f.toPath()));
+        } catch (IOException fnfe) {
             DOLUtils.getDefaultLogger().fine("Cannot find DTD " + dtdFileName);
             return null;
         }

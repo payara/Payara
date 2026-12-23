@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019-2021] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.glassfish.ejb.embedded;
 
@@ -47,6 +47,7 @@ import com.sun.enterprise.module.bootstrap.Which;
 import com.sun.enterprise.security.EmbeddedSecurity;
 import com.sun.enterprise.util.i18n.StringManager;
 import com.sun.logging.LogDomains;
+import java.nio.file.Files;
 import org.glassfish.api.container.Sniffer;
 import org.glassfish.api.deployment.archive.ReadableArchive;
 import org.glassfish.deployment.common.DeploymentUtils;
@@ -63,7 +64,6 @@ import jakarta.ejb.EJBException;
 import jakarta.ejb.embeddable.EJBContainer;
 import jakarta.ejb.spi.EJBContainerProvider;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
@@ -411,7 +411,7 @@ public class EJBContainerProviderImpl implements EJBContainerProvider {
             }
             InputStream is = null;
             try {
-                is = new FileInputStream(m_file);
+                is = Files.newInputStream(m_file.toPath());
                 if(containsMainClass(new Manifest(is))) {
                     // Ignore dirs with a Manifest file with a Main-Class attribute
                     _logger.info("... skipping entry with a Manifest file with a Main-Class attribute: " + file.getName());

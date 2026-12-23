@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2020-2024] [Payara Foundation and/or its affiliates.]
+// Portions Copyright [2020-2026] [Payara Foundation and/or its affiliates.]
 
 package com.sun.enterprise.deployment.archivist;
 
@@ -72,6 +72,8 @@ import org.jvnet.hk2.annotations.Contract;
 import org.xml.sax.SAXParseException;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
@@ -701,7 +703,7 @@ public abstract class Archivist<T extends BundleDescriptor> {
             File altDDFile = archive.getArchiveMetaData(
                     DeploymentProperties.ALT_DD, File.class);
             if (altDDFile != null && altDDFile.exists() && altDDFile.isFile()) {
-                is = new FileInputStream(altDDFile);
+                is = Files.newInputStream(altDDFile.toPath());
             } else {
                 is = archive.getEntry(standardDD.getDeploymentDescriptorPath());
             }
@@ -1387,21 +1389,13 @@ public abstract class Archivist<T extends BundleDescriptor> {
     protected static void addFileToArchive(WritableArchive archive, String filePath, String entryName)
             throws IOException {
 
-        FileInputStream is = null;
-        try {
-            is = new FileInputStream(new File(filePath));
+        try (InputStream is = Files.newInputStream(Path.of(filePath))) {
             OutputStream os = archive.putNextEntry(entryName);
-            ArchivistUtils.copyWithoutClose(is, os);
-        } finally {
             try {
-                if (is != null) {
-                    is.close();
-                }
-            } catch (IOException e) {
+                is.transferTo(os);
+            } finally {
                 archive.closeEntry();
-                throw e;
             }
-            archive.closeEntry();
         }
     }
 

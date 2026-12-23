@@ -37,13 +37,15 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2024 Payara Foundation and/or its affiliates
+// Portions Copyright 2024-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.uberjar.bootstrap;
 
 import com.sun.enterprise.glassfish.bootstrap.OSGiFrameworkLauncher;
 import java.net.URISyntaxException;
 
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import org.glassfish.embeddable.BootstrapProperties;
 import org.glassfish.embeddable.GlassFishProperties;
 import org.glassfish.embeddable.GlassFishRuntime;
@@ -55,7 +57,6 @@ import org.osgi.framework.launch.Framework;
 import org.osgi.util.tracker.ServiceTracker;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.URI;
 import java.util.Properties;
@@ -252,15 +253,16 @@ public class UberJarOSGiGlassFishRuntimeBuilder implements RuntimeBuilder {
     private void copyConfigFile(String configFileURI, String instanceRoot) throws Exception {
         if (configFileURI != null && instanceRoot != null) {
             URI configFile = URI.create(configFileURI);
-            InputStream stream = configFile.toURL().openConnection().getInputStream();
             File domainXml = new File(instanceRoot, "config/domain.xml");
-            logger.finer("domainXML uri = " + configFileURI + ", size = " + stream.available());
-            if (!domainXml.toURI().equals(configFile)) {
-                domainXml.getParentFile().mkdirs();
-                Util.copy(stream, new FileOutputStream(domainXml), stream.available());
-                logger.finer("Created " + domainXml);
-            } else {
-                logger.finer("Skipped creation of " + domainXml);
+            try (InputStream stream = configFile.toURL().openConnection().getInputStream()) {
+                logger.finer("domainXML uri = " + configFileURI + ", size = " + stream.available());
+                if (!domainXml.toURI().equals(configFile)) {
+                    domainXml.getParentFile().mkdirs();
+                    Files.copy(stream, domainXml.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    logger.finer("Created " + domainXml);
+                } else {
+                    logger.finer("Skipped creation of " + domainXml);
+                }
             }
 
         }

@@ -37,14 +37,14 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.admin.rest.generator;
 
-import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.logging.Level;
 import org.glassfish.admin.rest.RestLogging;
@@ -73,8 +73,7 @@ public class TextClassWriter implements ClassWriter {
             RestLogging.restLogger.log(Level.FINE, "Error creating file: {0} in {1}", 
                     new String[] { className+".java", generationDir.getAbsolutePath() });
         }
-        FileWriter fstream = new FileWriter(file);
-        writer = new BufferedWriter(fstream);
+        writer = Files.newBufferedWriter(file.toPath());
 
         writeCopyRightHeader();
         writePackageHeader();

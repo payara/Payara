@@ -55,19 +55,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2021] [Payara Foundation and/or affiliates]
+// Portions Copyright [2021-2026] [Payara Foundation and/or affiliates]
 
 package org.glassfish.grizzly.config.ssl;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.List;
@@ -339,10 +339,10 @@ public abstract class JSSESocketFactory extends ServerSocketFactory {
                     keyStoreFile = new File(System.getProperty("catalina.base"),
                         path);
                 }
-                istream = new FileInputStream(keyStoreFile);
+                istream = Files.newInputStream(keyStoreFile.toPath());
             }
             ks.load(istream, pass.toCharArray());
-        } catch (FileNotFoundException fnfe) {
+        } catch (NoSuchFileException fnfe) {
             logger.log(Level.SEVERE, sm.getString("jsse.keystore_load_failed", type, path, fnfe.getMessage()), fnfe);
             throw fnfe;
         } catch (IOException ioe) {

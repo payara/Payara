@@ -37,20 +37,18 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] Payara Foundation and/or affiliates
+// Portions Copyright [2018-2026] Payara Foundation and/or affiliates
 
 package com.sun.enterprise.admin.util;
 
 import java.io.File;
 import java.io.Reader;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.Charset;
 
+import java.nio.file.Files;
 import java.io.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -117,16 +115,16 @@ public final class LineTokenReplacer {
     }
 
     public void replace(File inputFile, File outputFile) {        
-        try (BufferedReader reader = new BufferedReader(new FileReader(inputFile))) {
+        try (BufferedReader reader = Files.newBufferedReader(inputFile.toPath())) {
             BufferedWriter writer = null;
-            FileOutputStream outputStream = null;
+            OutputStream outputStream = null;
             try {
                 if (charsetName != null) {
-                    outputStream = new FileOutputStream(outputFile);
+                    outputStream = Files.newOutputStream(outputFile.toPath());
                     Charset charset = Charset.forName(charsetName);
                     writer = new BufferedWriter(new OutputStreamWriter(outputStream, charset));
                 } else {
-                    writer = new BufferedWriter(new FileWriter(outputFile));
+                    writer = Files.newBufferedWriter(outputFile.toPath());
                 }
                 String lineContents;
                 while ((lineContents = reader.readLine()) != null) {

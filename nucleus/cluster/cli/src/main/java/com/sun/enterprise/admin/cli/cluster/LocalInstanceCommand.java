@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 // Portios Copyright [2019-2025] [Payara Foundation and/or its affiliates]
 
 package com.sun.enterprise.admin.cli.cluster;
@@ -47,9 +48,8 @@ import static com.sun.enterprise.admin.servermgmt.domain.DomainConstants.MASTERP
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -340,9 +340,9 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
 
     protected final Properties getDasProperties(File propfile) throws CommandException {
         Properties dasprops = new Properties();
-        FileInputStream fis = null;
+        InputStream fis = null;
         try {
-            fis = new FileInputStream(propfile);
+            fis = Files.newInputStream(propfile.toPath());
             dasprops.load(fis);
             fis.close();
             fis = null;
@@ -362,7 +362,7 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
 
     protected final Properties getNodeProperties(File propertyFile) throws CommandException {
         Properties nodeProps = new Properties();
-        try (FileInputStream fis = new FileInputStream(propertyFile)) {
+        try (InputStream fis = Files.newInputStream(propertyFile.toPath())) {
             nodeProps.load(fis);
         } catch (IOException ioe) {
             throw new CommandException(Strings.get("Instance.cantReadNodeProperties", propertyFile.getPath()));
@@ -544,7 +544,7 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         dasprops.setProperty("agent.das.port", Integer.toString(port));
         BufferedOutputStream bos = null;
         try {
-            bos = new BufferedOutputStream(new FileOutputStream(propfile));
+            bos = new BufferedOutputStream(Files.newOutputStream(propfile.toPath()));
             dasprops.store(bos, "Domain Administration Server Connection Properties");
             bos.close();
             bos = null;

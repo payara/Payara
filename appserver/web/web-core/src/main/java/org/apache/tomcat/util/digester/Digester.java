@@ -55,11 +55,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.apache.tomcat.util.digester;
 
 
+import java.nio.file.Files;
 import org.apache.catalina.LogFacade;
 import org.glassfish.web.util.IntrospectionUtils;
 import org.xml.sax.*;
@@ -1658,7 +1659,7 @@ public class Digester extends DefaultHandler {
     public Object parse(File file) throws IOException, SAXException {
 
         configure();
-        try (FileInputStream fis = new FileInputStream(file)) {
+        try (InputStream fis = Files.newInputStream(file.toPath())) {
           InputSource input = new InputSource(fis);
           input.setSystemId("file://" + file.getAbsolutePath());
           getXMLReader().parse(input);

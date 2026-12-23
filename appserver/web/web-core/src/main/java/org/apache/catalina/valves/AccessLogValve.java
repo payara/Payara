@@ -55,7 +55,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2019-2021] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.apache.catalina.valves;
 
@@ -70,10 +70,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -850,7 +852,7 @@ public final class AccessLogValve
                 pathname = dir.getAbsolutePath() + File.separator +
                             prefix + suffix;
             }
-            writer = new PrintWriter(new FileWriter(pathname, true), true);
+            writer = new PrintWriter(Files.newBufferedWriter(Path.of(pathname), StandardOpenOption.CREATE, StandardOpenOption.APPEND), true);
         } catch (IOException e) {
             writer = null;
         }

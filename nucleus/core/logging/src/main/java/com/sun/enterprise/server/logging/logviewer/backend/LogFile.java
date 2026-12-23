@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
 
 package com.sun.enterprise.server.logging.logviewer.backend;
 
@@ -48,6 +48,8 @@ import com.sun.enterprise.server.logging.parser.LogParserFactory;
 import com.sun.enterprise.server.logging.parser.LogParserListener;
 import com.sun.enterprise.server.logging.parser.ParsedLogRecord;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.*;
 import java.util.*;
 import java.util.logging.Level;
@@ -224,28 +226,33 @@ public class LogFile implements java.io.Serializable {
      * the specified filePosition.
      */
     private Optional<BufferedReader> getLogFileReader(long fromFilePosition) {
-        InputStream file = null;
+        BufferedReader reader = null;
         try {
             if (LogFormatHelper.isCompressedFile(getLogFileName())) {
-                file = new GZIPInputStream(new FileInputStream(getLogFileName()));
+                reader = new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(Path.of(getLogFileName())))));
             } else {
-                file = new FileInputStream(getLogFileName());
+                reader = Files.newBufferedReader(Path.of(getLogFileName()));
             }
-            long bytesToSkip = fromFilePosition-1;
-            if (bytesToSkip > 0) {
-                long bytesSkipped = file.skip(bytesToSkip);
-                if (bytesSkipped != fromFilePosition) {
-                    if (LogFacade.LOGGING_LOGGER.isLoggable(Level.FINE)) {
-                        LogFacade.LOGGING_LOGGER.log(Level.FINE, "Did not skip exact bytes while positioning reader in " + getLogFileName());
+            long charsToSkip = fromFilePosition - 1;
+            while (charsToSkip > 0) {
+                long charsSkipped = reader.skip(charsToSkip);
+                if (charsSkipped == 0) {
+                    if (reader.read() == -1) {
+                        if (LogFacade.LOGGING_LOGGER.isLoggable(Level.FINE)) {
+                            LogFacade.LOGGING_LOGGER.log(Level.FINE, "Did not skip exact characters while positioning reader in " + getLogFileName());
+                        }
+                        break;
                     }
+                    charsSkipped = 1;
                 }
+                charsToSkip -= charsSkipped;
             }
-            return Optional.of(new BufferedReader(new InputStreamReader(file)));
+            return Optional.of(reader);
         } catch (Exception ex) {
             if (LogFacade.LOGGING_LOGGER.isLoggable(Level.FINE)) {
                 LogFacade.LOGGING_LOGGER.log(Level.FINE, "Error reading from file: " + getLogFileName(), ex);
             }
-            if (file != null) try { file.close(); } catch (Exception ex2) {
+            if (reader != null) try { reader.close(); } catch (Exception ex2) {
                 if (LogFacade.LOGGING_LOGGER.isLoggable(Level.FINE)) {
                     LogFacade.LOGGING_LOGGER.log(Level.FINE, "Error closing file: " + getLogFileName(), ex2);
                 }

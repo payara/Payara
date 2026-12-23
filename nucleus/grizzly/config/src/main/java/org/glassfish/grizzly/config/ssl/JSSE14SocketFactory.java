@@ -55,15 +55,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2018-2022] [Payara Foundation and/or affiliates]
+// Portions Copyright [2018-2026] [Payara Foundation and/or affiliates]
 
 package org.glassfish.grizzly.config.ssl;
 
+import java.nio.file.Files;
 import org.glassfish.grizzly.http.util.StringManager;
 
 import javax.net.ssl.*;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.ServerSocket;
@@ -248,7 +248,7 @@ public class JSSE14SocketFactory extends JSSESocketFactory {
         InputStream is = null;
         try {
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
-            is = new FileInputStream(crlFile);
+            is = Files.newInputStream(crlFile.toPath());
             crls = cf.generateCRLs(is);
         } finally {
             if (is != null) {

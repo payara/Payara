@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package org.glassfish.deployment.common;
 
 import com.sun.enterprise.deployment.deploy.shared.InputJarArchive;
@@ -45,6 +46,8 @@ import com.sun.enterprise.util.io.FileUtils;
 import java.io.*;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Enumeration;
@@ -232,7 +235,7 @@ public class ClientJarWriter {
 
     private void addManifest(final Collection<Artifacts.FullAndPartURIs> artifacts) throws IOException {
         final File mfFile = File.createTempFile("clientmf", ".MF");
-        final OutputStream mfOS = new BufferedOutputStream(new FileOutputStream(mfFile));
+        final OutputStream mfOS = new BufferedOutputStream(Files.newOutputStream(mfFile.toPath()));
         try {
             final Manifest mf = new Manifest();
             mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
@@ -279,7 +282,7 @@ public class ClientJarWriter {
                 final URI fullURI = artifact.getFull();
                 final String scheme = fullURI.getScheme();
                 if (scheme.equals("file")) {
-                    is = new BufferedInputStream(new FileInputStream(new File(artifact.getFull())));
+                    is = new BufferedInputStream(Files.newInputStream(Path.of(artifact.getFull())));
                 } else if (scheme.equals("jar")) {
                     final String ssp = fullURI.getSchemeSpecificPart();
                     URI jarURI = new URI(ssp.substring(0, ssp.indexOf("!/")));

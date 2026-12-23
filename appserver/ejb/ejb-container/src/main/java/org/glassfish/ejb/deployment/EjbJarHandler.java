@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
 package org.glassfish.ejb.deployment;
 
 import static java.security.AccessController.doPrivileged;
@@ -47,11 +47,11 @@ import static javax.xml.stream.XMLStreamConstants.START_ELEMENT;
 import static org.glassfish.deployment.common.DeploymentProperties.COMPATIBILITY;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.file.Files;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
 import java.security.PrivilegedActionException;
@@ -186,7 +186,7 @@ public class EjbJarHandler extends AbstractArchiveHandler {
             if (runtimeAltDDFile != null && runtimeAltDDFile.getPath().indexOf(DescriptorConstants.GF_PREFIX) != -1 && runtimeAltDDFile.exists()
                     && runtimeAltDDFile.isFile()) {
                 DOLUtils.validateRuntimeAltDDPath(runtimeAltDDFile.getPath());
-                input = new FileInputStream(runtimeAltDDFile);
+                input = Files.newInputStream(runtimeAltDDFile.toPath());
             } else {
                 input = archive.getEntry("META-INF/glassfish-ejb-jar.xml");
             }
@@ -225,7 +225,7 @@ public class EjbJarHandler extends AbstractArchiveHandler {
                 if (runtimeAltDDFile != null && runtimeAltDDFile.getPath().indexOf(DescriptorConstants.GF_PREFIX) != -1 && runtimeAltDDFile.exists()
                         && runtimeAltDDFile.isFile()) {
                     DOLUtils.validateRuntimeAltDDPath(runtimeAltDDFile.getPath());
-                    input = new FileInputStream(runtimeAltDDFile);
+                    input = Files.newInputStream(runtimeAltDDFile.toPath());
                 } else {
                     input = archive.getEntry("META-INF/glassfish-ejb-jar.xml");
                 }
@@ -323,11 +323,11 @@ public class EjbJarHandler extends AbstractArchiveHandler {
         private XMLStreamReader parser = null;
         private String compatValue = null;
 
-        SunEjbJarXMLParser(File baseDir) throws XMLStreamException, FileNotFoundException {
+        SunEjbJarXMLParser(File baseDir) throws XMLStreamException, IOException {
             InputStream input = null;
             File f = new File(baseDir, "META-INF/sun-ejb-jar.xml");
             if (f.exists()) {
-                input = new FileInputStream(f);
+                input = Files.newInputStream(f.toPath());
                 try {
                     read(input);
                 } catch (Throwable t) {

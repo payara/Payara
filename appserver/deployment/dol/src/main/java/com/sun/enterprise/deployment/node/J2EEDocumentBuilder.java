@@ -37,9 +37,11 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.deployment.node;
 
+import java.nio.file.Files;
 import org.glassfish.deployment.common.Descriptor;
 import com.sun.enterprise.deployment.io.DeploymentDescriptorFile;
 import com.sun.enterprise.deployment.util.DOLUtils;
@@ -53,7 +55,6 @@ import javax.xml.transform.*;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.logging.Level;
@@ -134,7 +135,7 @@ public class J2EEDocumentBuilder {
             if (!f.isDirectory() && !f.mkdirs())
                 throw new IOException("Cannot create parent directory " + f.getAbsolutePath());
         }
-        FileOutputStream out = new FileOutputStream(resultFile);
+        OutputStream out = Files.newOutputStream(resultFile.toPath());
         try {
             write(descriptor, node, out);
         } finally {

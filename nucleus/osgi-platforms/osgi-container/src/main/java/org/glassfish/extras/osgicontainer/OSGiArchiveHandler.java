@@ -40,7 +40,6 @@
 
 package org.glassfish.extras.osgicontainer;
 
-import com.sun.enterprise.util.io.FileUtils;
 import org.glassfish.api.deployment.DeployCommandParameters;
 import org.glassfish.api.deployment.DeploymentContext;
 import org.glassfish.api.deployment.archive.CompositeHandler;
@@ -233,7 +232,7 @@ public class OSGiArchiveHandler extends GenericHandler implements CompositeHandl
                     logger.logp(Level.FINER, "OSGiArchiveHandler", "expandJar", "Writing jar entry name = {0}, size = {1}",
                             new Object[]{entryName, entrySize});
                     os = target.putNextEntry(entryName);
-                    FileUtils.copy(jis, os, entrySize < 0 ? 0 : entrySize); // passing 0 will force it to read until EOS
+                    jis.transferTo(os);
                 } finally {
                     if (os != null) {
                         target.closeEntry();

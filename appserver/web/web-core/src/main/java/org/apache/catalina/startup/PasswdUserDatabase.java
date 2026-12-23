@@ -55,13 +55,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.apache.catalina.startup;
 
 
 import java.io.BufferedReader;
-import java.io.FileReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.Hashtable;
 import java.util.logging.Level;
@@ -172,7 +173,7 @@ public final class PasswdUserDatabase
      */
     private void init() {
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(PASSWORD_FILE))) {
+        try (BufferedReader reader = Files.newBufferedReader(Path.of(PASSWORD_FILE))) {
 
             while (true) {
 

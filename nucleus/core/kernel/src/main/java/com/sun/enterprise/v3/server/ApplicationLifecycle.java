@@ -126,7 +126,6 @@ import jakarta.inject.Singleton;
 import java.beans.PropertyVetoException;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.net.URI;
@@ -2351,7 +2350,7 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
         if (genDir.isDirectory()) {
             if (zipOS == null) {
                 zipOS = new ZipOutputStream(
-                    new BufferedOutputStream(new FileOutputStream(generatedContentZip)));
+                    new BufferedOutputStream(Files.newOutputStream(generatedContentZip.toPath())));
             }
             addFileToZip(zipOS, baseDir, genDir);
         }

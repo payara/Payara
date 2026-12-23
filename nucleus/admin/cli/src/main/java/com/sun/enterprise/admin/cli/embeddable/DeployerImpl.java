@@ -37,12 +37,15 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-//Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
+
 
 package com.sun.enterprise.admin.cli.embeddable;
 
 import com.sun.enterprise.util.io.FileUtils;
 import fish.payara.deployment.util.URIUtils;
+import java.io.OutputStream;
+import java.nio.file.Files;
 import org.glassfish.admin.payload.PayloadFilesManager;
 import org.glassfish.admin.payload.PayloadImpl;
 import org.glassfish.api.ActionReport;
@@ -61,8 +64,6 @@ import jakarta.inject.Inject;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -188,8 +189,8 @@ public class DeployerImpl implements Deployer {
     static void extractPayload(Payload.Outbound outboundPayload,
                                 ActionReport actionReport, File retrieveDir) {
         File payloadZip = null;
-        FileOutputStream payloadOutputStream = null;
-        FileInputStream payloadInputStream = null;
+        OutputStream payloadOutputStream = null;
+        InputStream payloadInputStream = null;
         try {
             /*
             * Add the report to the payload to mimic what the normal
@@ -208,7 +209,7 @@ public class DeployerImpl implements Deployer {
             * then reading from that file.
             */
             payloadZip = File.createTempFile("appclient", ".zip");
-            payloadOutputStream = new FileOutputStream(payloadZip);
+            payloadOutputStream = Files.newOutputStream(payloadZip.toPath());
             outboundPayload.writeTo(payloadOutputStream);
             payloadOutputStream.flush();
             payloadOutputStream.close();
@@ -219,7 +220,7 @@ public class DeployerImpl implements Deployer {
             */
             final PayloadFilesManager pfm = PayloadFilesManager.Perm.unconfined(
                     retrieveDir, null /* no action report to record extraction results */, logger, null);
-            payloadInputStream = new FileInputStream(payloadZip);
+            payloadInputStream = Files.newInputStream(payloadZip.toPath());
             final PayloadImpl.Inbound inboundPayload = PayloadImpl.Inbound.newInstance(
                     "application/zip", payloadInputStream);
             pfm.processParts(inboundPayload); // explodes the payloadZip.

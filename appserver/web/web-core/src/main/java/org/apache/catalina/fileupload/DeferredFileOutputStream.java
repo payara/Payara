@@ -56,11 +56,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.apache.catalina.fileupload;
 
 import java.io.*;
+import java.nio.file.Files;
 
 /**
  * An output stream which will retain data in memory until a specified
@@ -199,9 +200,9 @@ class DeferredFileOutputStream
         if (prefix != null) {
             outputFile = File.createTempFile(prefix, suffix, directory);
         }
-        FileOutputStream fos = null;
+        OutputStream fos = null;
         try {
-            fos = new FileOutputStream(outputFile);
+            fos = Files.newOutputStream(outputFile.toPath());
             memoryOutputStream.writeTo(fos);
             currentOutputStream = fos;
             memoryOutputStream = null;
@@ -303,8 +304,7 @@ class DeferredFileOutputStream
         }
         else
         {
-            FileInputStream fis = new FileInputStream(outputFile);
-            Streams.copy(fis, out, false);
+            Files.copy(outputFile.toPath(), out);
         }
     }
 }

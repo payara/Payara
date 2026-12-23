@@ -49,10 +49,11 @@ import com.sun.enterprise.deploy.shared.FileArchive;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import fish.payara.enterprise.config.serverbeans.DeploymentGroup;
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.text.DateFormat;
 import java.util.*;
 import java.util.logging.Level;
@@ -896,7 +897,7 @@ public class DeployCommand extends DeployCommandParameters implements AdminComma
         }
 
         Logger logger = context.getLogger();
-        FileOutputStream targetStream = null;
+        OutputStream targetStream = null;
         try {
             Payload.Outbound outboundPayload = context.getOutboundPayload();
             // GLASSFISH-17554: pass to DownloadServlet
@@ -932,7 +933,7 @@ public class DeployCommand extends DeployCommandParameters implements AdminComma
                             "Unable to generate files. Directory [{0}] does not exist.", targetLocalFile.getParent());
                     throw new Exception(msg);
                 }
-                targetStream = new FileOutputStream(targetLocalFile);
+                targetStream = Files.newOutputStream(targetLocalFile.toPath());
                 outboundPayload.writeTo(targetStream);
                 targetStream.flush();
             }

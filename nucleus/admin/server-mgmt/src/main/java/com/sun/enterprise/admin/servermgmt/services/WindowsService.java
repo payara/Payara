@@ -48,6 +48,7 @@ import com.sun.enterprise.util.ObjectAnalyzer;
 import com.sun.enterprise.util.StringUtils;
 import com.sun.enterprise.util.io.FileUtils;
 import com.sun.enterprise.util.io.ServerDirs;
+import java.nio.file.Files;
 import java.io.*;
 import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
 
@@ -255,10 +256,10 @@ public class WindowsService extends NonSMFServiceAdapter {
         if (!sourceWin32Exe.isFile()) {
             // copy it from inside this jar to the file system
             InputStream in = null;
-            FileOutputStream out = null;
+            OutputStream out = null;
             try {
                 in = WindowsService.class.getResourceAsStream("/lib/" + SOURCE_WIN32_EXE_FILENAME);
-                out = new FileOutputStream(sourceWin32Exe);
+                out = Files.newOutputStream(sourceWin32Exe.toPath());
                 copyStream(in, out);
                 trace("Copied from inside the jar to " + sourceWin32Exe);
             }

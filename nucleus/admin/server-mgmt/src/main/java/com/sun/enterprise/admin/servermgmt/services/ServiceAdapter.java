@@ -37,13 +37,14 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] Payara Foundation and/or affiliates
+// Portions Copyright [2018-2026] Payara Foundation and/or affiliates
 
 package com.sun.enterprise.admin.servermgmt.services;
 
 import com.sun.enterprise.util.OS;
 import com.sun.enterprise.util.StringUtils;
 import com.sun.enterprise.util.io.ServerDirs;
+import java.nio.file.Files;
 import java.io.*;
 import java.util.*;
 import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
@@ -216,7 +217,7 @@ public abstract class ServiceAdapter implements Service {
         BufferedInputStream bis = null;
 
         try {
-            bis = new BufferedInputStream(new FileInputStream(f));
+            bis = new BufferedInputStream(Files.newInputStream(f.toPath()));
             final Properties p = new Properties();
             p.load(bis);
             return p;

@@ -37,11 +37,14 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018-2021] Payara Foundation and/or affiliates
+// Portions Copyright [2018-2026] Payara Foundation and/or affiliates
 
 package org.glassfish.admin.monitor;
 
 import java.beans.PropertyChangeEvent;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -70,7 +73,6 @@ import com.sun.enterprise.module.ModulesRegistry;
 import com.sun.enterprise.module.ModuleLifecycleListener;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.util.jar.Manifest;
@@ -296,12 +298,12 @@ public class MonitoringBootstrap implements PostConstruct, PreDestroy, EventList
 
     private void addProvider(File appDir, ClassLoader classLoader) {
         //get manifest entries and process
-        File manifestFile = new File(appDir, "META-INF" + File.separator + "MANIFEST.MF");
+        Path manifestFile = appDir.toPath().resolve("META-INF" + File.separator + "MANIFEST.MF");
         String appDirPath = "";
         Manifest mf;
             try {
                 appDirPath = appDir.getCanonicalPath();
-                FileInputStream fis = new FileInputStream(manifestFile);
+                InputStream fis = Files.newInputStream(manifestFile);
                 mf = new Manifest(fis);
             } catch (IOException ex) {
                 if (LOGGER.isLoggable(Level.FINE)) {

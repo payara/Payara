@@ -37,20 +37,19 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
 
 package com.sun.enterprise.server.logging.parser;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.sun.enterprise.server.logging.LogFormatHelper;
 import com.sun.enterprise.util.LocalStringManagerImpl;
-import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.util.zip.GZIPInputStream;
 
@@ -90,9 +89,9 @@ public class LogParserFactory {
         BufferedReader reader=null;
         try {
             if (LogFormatHelper.isCompressedFile(logFile.getName())) {
-                reader = new BufferedReader(new InputStreamReader(new GZIPInputStream(new FileInputStream(logFile))));
+                reader = new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(logFile.toPath()))));
             } else {
-                reader = new BufferedReader(new FileReader(logFile));
+                reader = Files.newBufferedReader(logFile.toPath());
             }
             String line = reader.readLine();
             LogFormat format = detectLogFormat(line);

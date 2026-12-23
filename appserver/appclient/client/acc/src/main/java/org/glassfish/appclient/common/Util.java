@@ -43,6 +43,7 @@ package org.glassfish.appclient.common;
 
 import com.sun.enterprise.deployment.ApplicationClientDescriptor;
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
 import org.glassfish.deployment.common.ModuleDescriptor;
 import org.glassfish.deployment.common.RootDeploymentDescriptor;
 
@@ -157,8 +158,7 @@ public class Util {
         if ( ! retainFile) {
             FileUtils.deleteOnExit(result);
         }
-        try (BufferedWriter wtr =
-                 new BufferedWriter(new OutputStreamWriter(new FileOutputStream(result)))) {
+        try (BufferedWriter wtr = Files.newBufferedWriter(result.toPath())) {
             wtr.write(content);
         }
         return result;
@@ -240,8 +240,8 @@ public class Util {
             if ( ! retainFile) {
                 FileUtils.deleteOnExit(result);
             }
-            os = new BufferedOutputStream(new FileOutputStream(result));
-            is = new BufferedInputStream(new FileInputStream(inputFile));
+            os = new BufferedOutputStream(Files.newOutputStream(result.toPath()));
+            is = new BufferedInputStream(Files.newInputStream(inputFile.toPath()));
             is.transferTo(os);
 
             return result;

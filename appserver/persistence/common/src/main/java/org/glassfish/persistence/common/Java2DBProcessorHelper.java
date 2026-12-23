@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.glassfish.persistence.common;
 
@@ -57,8 +57,8 @@ import org.glassfish.persistence.common.database.DBVendorTypeHelper;
 import javax.sql.DataSource;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
@@ -274,7 +274,7 @@ public class Java2DBProcessorHelper {
         StringBuilder warningBuf = new StringBuilder();
 
         try {
-            reader = new BufferedReader(new FileReader(f));
+            reader = Files.newBufferedReader(f.toPath());
             String s;
             while ((s = reader.readLine()) != null) {
                 try {

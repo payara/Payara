@@ -55,10 +55,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2019-2021] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.apache.catalina.startup;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.apache.catalina.*;
 import org.apache.catalina.authenticator.*;
 import org.apache.catalina.core.*;
@@ -370,8 +372,8 @@ public class ContextConfig
                     Globals.ALT_DD_ATTR);
             if (altDDName != null) {
                 try {
-                    stream = new FileInputStream(altDDName);
-                } catch (FileNotFoundException e) {
+                    stream = Files.newInputStream(Path.of(altDDName));
+                } catch (IOException e) {
                     String msg = MessageFormat.format(rb.getString(LogFacade.ALT_DD_FILE_NOT_FOUND_EXCEPTION),
                                                       altDDName);
                     throw new LifecycleException(msg);
@@ -710,7 +712,7 @@ public class ContextConfig
             } else {
                 source =
                     new InputSource("file://" + file.getAbsolutePath());
-                stream = new FileInputStream(file);
+                stream = Files.newInputStream(file.toPath());
             }
         } catch (Exception e) {
             String msg = MessageFormat.format(rb.getString(LogFacade.MISSING_DEFAULT_WEB_XML_EXCEPTION),
@@ -802,7 +804,7 @@ public class ContextConfig
             } else {
                 source =
                     new InputSource("file://" + file.getAbsolutePath());
-                stream = new FileInputStream(file);
+                stream = Files.newInputStream(file.toPath());
                 // Add as watched resource so that cascade reload occurs if a default
                 // config file is modified/added/removed
                 context.addWatchedResource(file.getAbsolutePath());
