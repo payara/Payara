@@ -41,7 +41,6 @@
 
 package com.sun.enterprise.util.io;
 
-import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import com.sun.enterprise.universal.io.SmartFile;
 import com.sun.enterprise.util.CULoggerInfo;
 import com.sun.enterprise.util.OS;
@@ -52,7 +51,6 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileFilter;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,14 +58,9 @@ import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.RandomAccessFile;
 import java.io.Writer;
-import java.nio.Buffer;
-import java.nio.ByteBuffer;
-import java.nio.channels.Channels;
-import java.nio.channels.FileChannel;
-import java.nio.channels.ReadableByteChannel;
-import java.nio.channels.WritableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -82,7 +75,6 @@ import java.util.regex.Pattern;
 public class FileUtils  {
 
     private final static Logger _utillogger = CULoggerInfo.getLogger();
-    private final static LocalStringsImpl messages = new LocalStringsImpl(FileUtils.class);
 
     private static final FileDeletionThread FILE_DELETION_ON_EXIT = new FileDeletionThread();
 
@@ -658,10 +650,10 @@ public class FileUtils  {
      * Opens a stream to the specified output file, retrying if necessary.
      *
      * @param out the output File for which a stream is needed
-     * @return the FileOutputStream
+     * @return the OutputStream
      * @throws IOException for any errors opening the stream
      */
-    public static FileOutputStream openFileOutputStream(File out) throws IOException {
+    public static OutputStream openFileOutputStream(File out) throws IOException {
         FileOutputStreamWork work = new FileOutputStreamWork(out);
         int retries = doWithRetry(work);
         if (retries > 0) {
@@ -832,8 +824,8 @@ public class FileUtils  {
 
         deleteOnExit(file);
 
-        try (FileOutputStream out = new FileOutputStream(file)) {
-            copy(in, out, Long.MAX_VALUE);
+        try {
+            Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         } finally {
             if (in != null) {
                 try {
@@ -1039,65 +1031,9 @@ public class FileUtils  {
      * @param fout the destination file
      */
     public static void copyFile(File fin, File fout) throws IOException {
-        try (InputStream inStream = new BufferedInputStream(Files.newInputStream(fin.toPath()));
-             FileOutputStream fos = FileUtils.openFileOutputStream(fout)) {
-            copy(inStream, fos, fin.length());
-        }
+        Files.copy(fin.toPath(), fout.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
-
-    public static void copy(InputStream in, FileOutputStream out, long size) throws IOException {
-        try (InputStream inputStream = in;
-             FileOutputStream fileOutputStream = out) {
-            copyWithoutClose(inputStream, fileOutputStream, size);
-        }
-    }
-
-    public static void copyWithoutClose(InputStream in, FileOutputStream out, long size) throws IOException {
-        ReadableByteChannel inChannel = Channels.newChannel(in);
-        FileChannel outChannel = out.getChannel();
-        outChannel.transferFrom(inChannel, 0, size);
-    }
-
-    /**
-     * Copies from InputStream to OutputStream and does not close the streams intentionally.
-     * @param in Stream to read from.
-     * @param os Stream to write to.
-     * @param size Buffersize for copying
-     * @throws IOException Problem when copying
-     */
-    public static void copy(InputStream in, OutputStream os, long size) throws IOException {
-        if (os instanceof FileOutputStream) {
-            copy(in, (FileOutputStream) os, size);
-        } else {
-        ReadableByteChannel inChannel = Channels.newChannel(in);
-        WritableByteChannel outChannel = Channels.newChannel(os);
-        if (size==0) {
-            ByteBuffer byteBuffer = ByteBuffer.allocate(10240);
-            int read;
-            do {
-                read = inChannel.read(byteBuffer);
-                if (read>0) {
-                    Buffer buffer = (Buffer) byteBuffer;
-                    buffer.limit(byteBuffer.position());
-                    buffer.rewind();
-                    outChannel.write(byteBuffer);
-                    buffer.clear();
-                }
-            } while (read!=-1);
-        } else {
-            ByteBuffer byteBuffer;
-            try{
-                byteBuffer = ByteBuffer.allocate(Long.valueOf(size).intValue());
-            }catch(Throwable err){
-                throw new IOException(messages.get("allocate.more.than.java.heap.space", err));
-            }
-            inChannel.read(byteBuffer);
-            byteBuffer.rewind();
-            outChannel.write(byteBuffer);
-        }
-        }
-    }
 
         /**
          *Rename, running gc on Windows if needed to try to force open streams to close.
@@ -1414,11 +1350,11 @@ public class FileUtils  {
     }
 
     /**
-     * Retriable work for opening a FileOutputStream.
+     * Retriable work for opening an OutputStream for a file.
      */
     private static class FileOutputStreamWork implements RetriableWork {
 
-        private FileOutputStream fos = null;
+        private OutputStream fos = null;
         private Throwable lastError = null;
         private final File out;
 
@@ -1434,14 +1370,14 @@ public class FileUtils  {
         @Override
         public void run() {
             try {
-                fos = new FileOutputStream(out);
+                fos = Files.newOutputStream(out.toPath());
                 lastError = null;
             } catch (IOException ioe) {
                 lastError = ioe;
             }
         }
 
-        public FileOutputStream getStream() {
+        public OutputStream getStream() {
             return fos;
         }
 

@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) 2016-2021 Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2016-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -37,10 +37,8 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package fish.payara.micro.impl;
 
-import com.sun.enterprise.util.io.FileUtils;
 import fish.payara.deployment.util.JavaArchiveUtils;
 import fish.payara.deployment.util.URIUtils;
 
@@ -212,7 +210,7 @@ public class UberJarCreator {
                     }
                     jos.putNextEntry(newEntry);
                     try (InputStream is = getInputStream(jFile, entry)) {
-                        FileUtils.copy(is, jos, 0L);
+                        is.transferTo(jos);
                     }
                 }
                 jos.flush();
@@ -244,7 +242,7 @@ public class UberJarCreator {
                 jos.putNextEntry(deploymentEntry);
                 URI deploymentURI = deployment.getValue();
                 try (InputStream is = URIUtils.openStream(deploymentURI)) {
-                    FileUtils.copy(is, jos, 0L);
+                    is.transferTo(jos);
                 }
                 jos.flush();
                 jos.closeEntry();

@@ -48,10 +48,10 @@ import com.sun.enterprise.module.bootstrap.StartupContext;
 import com.sun.enterprise.module.bootstrap.Which;
 import com.sun.enterprise.util.JDK;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.LineNumberReader;
 import java.lang.reflect.Field;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -119,9 +119,9 @@ public class MainHelper {
             }
             return asenvProps;
         }
-        LineNumberReader lnReader = null;
+        BufferedReader lnReader = null;
         try {
-            lnReader = new LineNumberReader(Files.newBufferedReader(asenv.toPath()));
+            lnReader = Files.newBufferedReader(asenv.toPath());
             String line = lnReader.readLine();
             // most of the asenv.conf values have surrounding "", remove them
             // and on Windows, they start with SET XXX=YYY

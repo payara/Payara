@@ -56,7 +56,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
+// Portions Copyright [2019] Payara Foundation and/or affiliates
 
 package org.apache.catalina.fileupload;
 
@@ -1053,10 +1053,10 @@ public class MultipartStream {
         File boundaryFile = new File("boundary.dat");
         int boundarySize = (int)boundaryFile.length();
         byte[] boundary = new byte[boundarySize];
-        InputStream input = Files.newInputStream(boundaryFile.toPath());
+        FileInputStream input = new FileInputStream(boundaryFile);
         input.read(boundary,0,boundarySize);
 
-        input = Files.newInputStream(Path.of("multipart.dat"));
+        input = new FileInputStream("multipart.dat");
         MultipartStream chunks = new MultipartStream(input, boundary);
 
         int i = 0;
@@ -1068,7 +1068,7 @@ public class MultipartStream {
             header = chunks.readHeaders();
             System.out.println("!"+header+"!");
             System.out.println("wrote part"+i+".dat");
-            output = Files.newOutputStream(Path.of("part"+(i++)+".dat"));
+            output = new FileOutputStream("part"+(i++)+".dat");
             chunks.readBodyData(output);
             nextChunk = chunks.readBoundary();
         }

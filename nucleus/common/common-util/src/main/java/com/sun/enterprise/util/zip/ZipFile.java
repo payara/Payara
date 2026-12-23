@@ -48,6 +48,7 @@ import com.sun.enterprise.util.CULoggerInfo;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.jar.JarFile;
 import java.util.logging.Level;
@@ -106,7 +107,7 @@ public class ZipFile {
         BufferedOutputStream bos = null;
 
         try {
-            zin = zipStream; // new ZipInputStream(Files.newInputStream(zipFile.toPath()));
+            zin = zipStream; // new ZipInputStream(new FileInputStream(zipFile));
             ZipEntry ze;
 
             while ((ze = zin.getNextEntry()) != null) {
@@ -209,7 +210,9 @@ public class ZipFile {
                         + " not found in " + earFile.getName());
             }
 
-            Files.copy(earFile.getInputStream(jarEntry), jarFile.toPath());
+            try (InputStream is = earFile.getInputStream(jarEntry)) {
+                Files.copy(is, jarFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             throw new ZipFileException(e);
         }

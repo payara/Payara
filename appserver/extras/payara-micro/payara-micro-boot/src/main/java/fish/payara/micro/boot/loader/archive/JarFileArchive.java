@@ -20,8 +20,8 @@ package fish.payara.micro.boot.loader.archive;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
@@ -140,7 +140,7 @@ public class JarFileArchive implements Archive {
 
 	private void unpack(JarEntry entry, File file) throws IOException {
 		try (InputStream inputStream = this.jarFile.getInputStream(entry, ResourceAccess.ONCE)) {
-                    Files.copy(inputStream, file.toPath());
+			Files.copy(inputStream, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
 		}
 	}
 

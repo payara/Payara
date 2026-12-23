@@ -1246,14 +1246,14 @@ public class WsUtil {
 
     /*public void downloadFile(URL httpUrl, File toFile) throws Exception {
         InputStream is = null;
-        OutputStream os = null;
+        FileOutputStream os = null;
         try {
             if(!toFile.createNewFile()) {
                 throw new Exception("Unable to create new File " + toFile.getAbsolutePath());
             }
             is = httpUrl.openStream();
 
-            os = Files.newOutputStream(toFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            os = new FileOutputStream(toFile, true);
             int readCount;
             byte[] buffer = new byte[10240]; // Read 10KB at a time
             while(true) {

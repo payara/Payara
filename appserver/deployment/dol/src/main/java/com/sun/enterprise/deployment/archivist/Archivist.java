@@ -1389,11 +1389,13 @@ public abstract class Archivist<T extends BundleDescriptor> {
     protected static void addFileToArchive(WritableArchive archive, String filePath, String entryName)
             throws IOException {
 
-        OutputStream os = archive.putNextEntry(entryName);
-        try {
-            Files.copy(Path.of(filePath), os);
-        } finally {
-            archive.closeEntry();
+        try (InputStream is = Files.newInputStream(Path.of(filePath))) {
+            OutputStream os = archive.putNextEntry(entryName);
+            try {
+                is.transferTo(os);
+            } finally {
+                archive.closeEntry();
+            }
         }
     }
 

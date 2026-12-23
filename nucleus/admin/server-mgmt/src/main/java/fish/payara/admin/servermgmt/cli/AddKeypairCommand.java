@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  * 
- *    Copyright (c) 2018-2023 Payara Foundation and/or its affiliates. All rights reserved.
+ *    Copyright (c) 2018-2026 Payara Foundation and/or its affiliates. All rights reserved.
  * 
  *     The contents of this file are subject to the terms of either the GNU
  *     General Public License Version 2 only ("GPL") or the Common Development
@@ -37,7 +37,6 @@
  *     only if the new code is made subject to such option by the copyright
  *     holder.
  */
-// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package fish.payara.admin.servermgmt.cli;
 
 import com.sun.enterprise.admin.servermgmt.KeystoreManager;

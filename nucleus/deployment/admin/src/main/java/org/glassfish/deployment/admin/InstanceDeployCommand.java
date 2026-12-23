@@ -43,7 +43,9 @@ package org.glassfish.deployment.admin;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -324,7 +326,9 @@ public class InstanceDeployCommand extends InstanceDeployCommandParameters
                             "Error creating directory {0}.  No further information about the failure is available.", baseDir.getAbsolutePath()));
                     }
                 } else {
-                    Files.copy(zipFile.getInputStream(zipEntry), outputFile.toPath());
+                    try (InputStream in = zipFile.getInputStream(zipEntry)) {
+                        Files.copy(in, outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    }
                 }
             }
         }

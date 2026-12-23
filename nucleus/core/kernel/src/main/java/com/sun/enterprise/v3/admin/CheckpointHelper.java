@@ -454,7 +454,7 @@ public class CheckpointHelper {
             File sourceFile = File.createTempFile("source", "", topDir);
             try (InputStream in = part.getInputStream();
                  OutputStream os = Files.newOutputStream(sourceFile.toPath())) {
-                FileUtils.copy(in, os, 0);
+                in.transferTo(os);
             }
             outbound.addPart(part.getContentType(), part.getName(), part.getProperties(), Files.newInputStream(sourceFile.toPath()));
         }
