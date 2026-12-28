@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.web.reconfig;
 
@@ -77,6 +78,11 @@ import org.glassfish.grizzly.http.server.util.Mapper;
  */
 public class WebConfigListener implements ConfigListener, MapperUpdateListener {
 
+    private static final String DEFAULT_WEB_MODULE_PROPERTY = "default-web-module";
+
+    private static final String DEFAULT_WEB_MODULE_RESTART_REASON =
+            "Changing the default-web-module of a virtual server requires a restart";
+
     @Inject @Named(ServerEnvironment.DEFAULT_INSTANCE_NAME)
     public HttpService httpService;
     
@@ -116,8 +122,33 @@ public class WebConfigListener implements ConfigListener, MapperUpdateListener {
      * @param events the PropertyChangeEvent
      */
     @Override
-    public synchronized UnprocessedChangeEvents changed(PropertyChangeEvent[] events) {
-        return ConfigSupport.sortAndDispatch(events, new Changed() {         
+    public synchronized UnprocessedChangeEvents changed(PropertyChangeEvent[] allEvents) {
+        // The default web module is the one serving "/", and the server level endpoints (MicroProfile Metrics,
+        // Health, OpenAPI) are registered in it while it starts. Swapping it on a running server would leave
+        // those endpoints unregistered, so the change only takes effect on restart.
+        final List<UnprocessedChangeEvent> deferred = new ArrayList<>();
+        final List<PropertyChangeEvent> remaining = new ArrayList<>();
+        for (PropertyChangeEvent event : allEvents) {
+            if (event.getSource() instanceof VirtualServer && DEFAULT_WEB_MODULE_PROPERTY.equals(event.getPropertyName())) {
+                deferred.add(new UnprocessedChangeEvent(event, DEFAULT_WEB_MODULE_RESTART_REASON));
+            } else {
+                remaining.add(event);
+            }
+        }
+        final PropertyChangeEvent[] events = remaining.toArray(new PropertyChangeEvent[0]);
+
+        final UnprocessedChangeEvents dispatched = dispatch(events);
+        if (deferred.isEmpty()) {
+            return dispatched;
+        }
+        if (dispatched != null && dispatched.getUnprocessed() != null) {
+            deferred.addAll(dispatched.getUnprocessed());
+        }
+        return new UnprocessedChangeEvents(deferred);
+    }
+
+    private UnprocessedChangeEvents dispatch(PropertyChangeEvent[] events) {
+        return ConfigSupport.sortAndDispatch(events, new Changed() {
             @Override
             public <T extends ConfigBeanProxy> NotProcessed changed(TYPE type, Class<T> tClass, T t) {
                 if (logger.isLoggable(Level.FINE)) {

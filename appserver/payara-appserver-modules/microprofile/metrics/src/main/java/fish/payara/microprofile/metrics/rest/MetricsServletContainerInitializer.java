@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) [2018-2021] Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2018-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -52,6 +52,7 @@ import jakarta.servlet.ServletRegistration;
 import jakarta.servlet.ServletSecurityElement;
 import static jakarta.servlet.annotation.ServletSecurity.TransportGuarantee.CONFIDENTIAL;
 import static org.glassfish.common.util.StringHelper.isEmpty;
+import org.glassfish.internal.api.DefaultWebModule;
 import org.glassfish.internal.api.Globals;
 
 public class MetricsServletContainerInitializer implements ServletContainerInitializer {
@@ -61,7 +62,8 @@ public class MetricsServletContainerInitializer implements ServletContainerIniti
 
         MetricsServiceConfiguration configuration = Globals.getDefaultBaseServiceLocator()
                 .getService(MetricsServiceConfiguration.class);
-        if (!"".equals(ctx.getContextPath())) {
+        // Only the root context and the default web module (which is served at "/") expose the endpoint
+        if (!"".equals(ctx.getContextPath()) && !Boolean.TRUE.equals(ctx.getAttribute(DefaultWebModule.ATTRIBUTE))) {
             return;
         }
 

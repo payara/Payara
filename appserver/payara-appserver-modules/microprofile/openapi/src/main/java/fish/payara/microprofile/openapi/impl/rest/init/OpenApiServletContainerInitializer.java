@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) [2018-2021] Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2018-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -42,7 +42,7 @@ package fish.payara.microprofile.openapi.impl.rest.init;
 import fish.payara.microprofile.openapi.impl.admin.OpenApiServiceConfiguration;
 import fish.payara.microprofile.openapi.rest.app.OpenApiApplication;
 import static java.util.Arrays.asList;
-import java.util.HashSet;
+
 import java.util.Map;
 import java.util.Set;
 import jakarta.servlet.HttpConstraintElement;
@@ -53,9 +53,9 @@ import jakarta.servlet.ServletRegistration;
 import jakarta.servlet.ServletSecurityElement;
 import static jakarta.servlet.annotation.ServletSecurity.TransportGuarantee.CONFIDENTIAL;
 import static org.glassfish.common.util.StringHelper.isEmpty;
+import org.glassfish.internal.api.DefaultWebModule;
 import org.glassfish.internal.api.Globals;
 import org.glassfish.jersey.servlet.ServletContainer;
-import org.glassfish.jersey.servlet.init.JerseyServletContainerInitializer;
 
 /**
  * Deploys the OpenAPI application to each listener when an application is
@@ -66,8 +66,8 @@ public class OpenApiServletContainerInitializer implements ServletContainerIniti
     @Override
     public void onStartup(Set<Class<?>> c, ServletContext ctx) throws ServletException {
 
-        // Only deploy to app root
-        if (!"".equals(ctx.getContextPath())) {
+        // Only deploy to app root, or to the default web module, which is served at "/"
+        if (!"".equals(ctx.getContextPath()) && !Boolean.TRUE.equals(ctx.getAttribute(DefaultWebModule.ATTRIBUTE))) {
             return;
         }
         OpenApiServiceConfiguration configuration = Globals.getDefaultHabitat().getService(OpenApiServiceConfiguration.class);
