@@ -123,4 +123,7 @@ public class LogFacade {
 
     @LogMessageInfo(message = "Viewing logs is not supported for instances on nodes of type {0}.", level="INFO")
     public static final String LOG_VIEWING_NOT_SUPPORTED = "NCLS-LOGGING-00015";
+
+    @LogMessageInfo(message = "Instance {0} does not exist.", level="INFO")
+    public static final String UNKNOWN_INSTANCE = "NCLS-LOGGING-00016";
 }

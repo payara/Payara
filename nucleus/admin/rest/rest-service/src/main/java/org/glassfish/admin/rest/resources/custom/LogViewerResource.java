@@ -53,6 +53,7 @@ import java.nio.charset.Charset;
 
 
 import com.sun.enterprise.server.logging.logviewer.backend.LogViewingNotSupportedException;
+import com.sun.enterprise.server.logging.logviewer.backend.UnknownInstanceException;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Produces;
@@ -107,7 +108,7 @@ public class LogViewerResource {
         boolean exists();
     }
 
-    private Source source;
+    protected Source source;
     protected Charset charset;
     protected volatile boolean completed;
 
@@ -142,8 +143,9 @@ public class LogViewerResource {
             // getting log file location on DAS for server/local instance/remote instance
             logLocation = logFilter.getLogFileForGivenTarget(instanceName);
         } catch (LogViewingNotSupportedException logViewingNotSupportedException) {
-            return Response.status(Response.Status.NOT_IMPLEMENTED)
-                    .type("text/plain;charset=UTF-8").entity(logViewingNotSupportedException.getMessage()).build();
+            return LogViewerErrors.text(Response.Status.NOT_IMPLEMENTED, logViewingNotSupportedException.getMessage());
+        } catch (UnknownInstanceException unknownInstanceException) {
+            return LogViewerErrors.text(Response.Status.NOT_FOUND, unknownInstanceException.getMessage());
         }
         initLargeText(new File(logLocation), false);
 
