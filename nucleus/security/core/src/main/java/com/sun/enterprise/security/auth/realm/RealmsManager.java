@@ -62,6 +62,7 @@ import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 
 import org.glassfish.api.admin.ServerEnvironment;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.internal.api.Globals;
 import org.jvnet.hk2.annotations.Service;
 import org.jvnet.hk2.config.types.Property;
@@ -96,7 +97,7 @@ public class RealmsManager {
     @Named(ServerEnvironment.DEFAULT_INSTANCE_NAME)
     private Config config;
 
-    private final RealmsProbeProvider probeProvider = new RealmsProbeProvider();
+    private final RealmsProbeProvider probeProvider = ProbeDispatchers.get(RealmsProbeProvider.class);
 
     
 
@@ -164,6 +165,16 @@ public class RealmsManager {
         return enumeration(getRealmNames(config.getName()));
     }
 
+    /**
+     * Returns the number of realms loaded for the server's own configuration.
+     *
+     * @return the number of loaded realms
+     */
+    public int getLoadedRealmCount() {
+        Set<String> realmNames = getRealmNames(config.getName());
+        return realmNames == null ? 0 : realmNames.size();
+    }
+
     public Realm getFromLoadedRealms(String realmName) {
         return configGetRealmInstance(config.getName(), realmName);
     }
@@ -196,7 +207,10 @@ public class RealmsManager {
             loadedRealms.put(configName, containedRealms);
         }
         
-        containedRealms.put(realmName, realm);
+        Realm previous = containedRealms.put(realmName, realm);
+        if (previous == null && configName.equals(config.getName())) {
+            probeProvider.realmAddedEvent(realmName);
+        }
     }
     
     public void refreshRealm(String configName, String realmName) {
@@ -214,10 +228,7 @@ public class RealmsManager {
     }
     
     public void removeFromLoadedRealms(String realmName) {
-        Realm realm = removeFromLoadedRealms(config.getName(), realmName);
-        if (realm != null) {
-            probeProvider.realmRemovedEvent(realmName);
-        }
+        removeFromLoadedRealms(config.getName(), realmName);
     }
     
     public Realm removeFromLoadedRealms(String configName, String realmName) {
@@ -226,7 +237,11 @@ public class RealmsManager {
             return null;
         }
         
-        return containedRealms.remove(realmName);
+        Realm realm = containedRealms.remove(realmName);
+        if (realm != null && configName.equals(config.getName())) {
+            probeProvider.realmRemovedEvent(realmName);
+        }
+        return realm;
     }
     
     
@@ -257,7 +272,6 @@ public class RealmsManager {
     
     void putIntoLoadedRealms(String realmName, Realm realm) {
         putIntoLoadedRealms(config.getName(), realmName, realm);
-        probeProvider.realmAddedEvent(realmName);
     }
 
     

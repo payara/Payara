@@ -38,7 +38,7 @@
  * holder.
  */
  
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.admin.rest.utils;
 
@@ -48,7 +48,6 @@ import com.sun.enterprise.universal.xml.MiniXmlParser.JvmOption;
 
 import fish.payara.audit.AdminAuditService;
 import fish.payara.asadmin.recorder.AsadminRecorderService;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
@@ -149,17 +148,9 @@ public class ResourceUtil {
     }
 
     protected static byte[] getBytesFromStream(final InputStream is) {
-        final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         byte[] bytes = null;
-        int nRead;
-        byte[] data = new byte[16384];
         try {
-            while ((nRead = is.read(data, 0, data.length)) != -1) {
-                buffer.write(data, 0, nRead);
-            }
-            buffer.flush();
-            bytes = buffer.toByteArray();
-            buffer.close();
+            bytes = is.readAllBytes();
         } catch (IOException ex) {
             RestLogging.restLogger.log(Level.SEVERE, RestLogging.IO_EXCEPTION, ex.getMessage());
         }
@@ -251,26 +242,28 @@ public class ResourceUtil {
     public static RestActionReporter runCommand(String commandName,
                                                 ParameterMap parameters,
                                                 Subject subject,
-                                                boolean managedJob) {            
+                                                boolean managedJob) {
+        CommandRunner cr = Globals.getDefaultHabitat().getService(CommandRunner.class);
+        CommandModel model = cr.getModel(commandName, LOGGER);
+        ParameterMap normalizedParameters = resolveAliasedParameters(parameters, model);
+
         AsadminRecorderService asadminRecorderService = Globals.get(AsadminRecorderService.class);
         if (asadminRecorderService != null && asadminRecorderService.isEnabled()) {
-            asadminRecorderService.recordAsadminCommand(commandName, 
-                                                        parameters);
-        }
-        
-        AdminAuditService auditService = Globals.getDefaultHabitat().getService(AdminAuditService.class);
-        if (auditService != null && auditService.isEnabled()) {
-            auditService.recordAsadminCommand(commandName, parameters, subject);
+            asadminRecorderService.recordAsadminCommand(commandName, normalizedParameters);
         }
 
-        CommandRunner cr = Globals.getDefaultHabitat().getService(CommandRunner.class);
+        AdminAuditService auditService = Globals.getDefaultHabitat().getService(AdminAuditService.class);
+        if (auditService != null && auditService.isEnabled()) {
+            auditService.recordAsadminCommand(commandName, normalizedParameters, subject);
+        }
+
         RestActionReporter ar = new RestActionReporter();
         final CommandInvocation commandInvocation = cr.getCommandInvocation(commandName, ar, subject);
         if (managedJob) {
             commandInvocation.managedJob();
         }
-        commandInvocation.parameters(parameters).execute();
-        addCommandLog(ar, commandName, parameters);
+        commandInvocation.parameters(normalizedParameters).execute();
+        addCommandLog(ar, commandName, normalizedParameters);
 
         return ar;
     }
@@ -292,6 +285,30 @@ public class ResourceUtil {
         }
 
         return runCommand(commandName, p, subject);
+    }
+
+    static ParameterMap resolveAliasedParameters(ParameterMap parameters, CommandModel model) {
+        if (model == null) {
+            return parameters;
+        }
+        Map<String, String> aliasToName = new HashMap<>();
+        for (CommandModel.ParamModel paramModel : model.getParameters()) {
+            String alias = paramModel.getParam().alias();
+            if (alias != null && !alias.isEmpty()) {
+                aliasToName.put(alias, paramModel.getName());
+            }
+        }
+        if (aliasToName.isEmpty()) {
+            return parameters;
+        }
+        ParameterMap normalized = new ParameterMap();
+        for (Map.Entry<String, List<String>> entry : parameters.entrySet()) {
+            String key = aliasToName.getOrDefault(entry.getKey(), entry.getKey());
+            for (String value : entry.getValue()) {
+                normalized.add(key, value);
+            }
+        }
+        return normalized;
     }
 
     public static EventOutput runCommandWithSse(final String commandName,

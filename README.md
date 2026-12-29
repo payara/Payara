@@ -1,4 +1,4 @@
-![#logo](payara-logo-blue.png)
+![#logo](Payara_Community_logo_colour.png)
 
 # Payara Platform Community Edition
 

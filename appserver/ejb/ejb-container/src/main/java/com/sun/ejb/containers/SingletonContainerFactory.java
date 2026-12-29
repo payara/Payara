@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package com.sun.ejb.containers;
 
 import com.sun.ejb.Container;
@@ -69,7 +71,15 @@ public class SingletonContainerFactory extends BaseContainerFactory
         } else {
             container = new BMCSingletonContainer(ejbDescriptor, loader, sm);
         }
-        container.initializeHome();
+        try {
+            container.initializeHome();
+        } catch (Exception | Error e) {
+            // a container that fails to create is never undeployed: shut it down to close its pool or cache
+            // and its timers, and release what its monitoring registered even if the shutdown stopped early
+            container.onShutdown();
+            container.unregisterProbeListeners();
+            throw e;
+        }
         return container;
     }
 }

@@ -37,7 +37,8 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Poritons Copyright [2019-2024] Payara Foundation and/or affiliates
+
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.admin.payload;
 
@@ -602,16 +603,12 @@ public class PayloadImpl implements Payload {
 
         @Override
         public void copy(final OutputStream os) throws IOException {
-            int bytesRead;
-            byte [] buffer = new byte[1024];
             final InputStream is = getInputStream();
             /*
              * Directory entries can have null input streams.
              */
             if (is != null) {
-                while ((bytesRead = is.read(buffer)) != -1) {
-                    os.write(buffer, 0, bytesRead);
-                }
+                is.transferTo(os);
             }
         }
         

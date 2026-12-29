@@ -54,6 +54,7 @@ import org.glassfish.api.invocation.InvocationManager;
 import org.glassfish.ejb.deployment.descriptor.EjbDescriptor;
 import org.glassfish.ejb.security.application.EJBSecurityManager;
 import org.glassfish.ejb.security.application.EjbSecurityProbeProvider;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.jvnet.hk2.annotations.Service;
 
 import com.sun.enterprise.security.factory.SecurityManagerFactory;
@@ -73,7 +74,7 @@ public final class EJBSecurityManagerFactory extends SecurityManagerFactory {
     @Inject
     private InvocationManager invocationManager;
 
-    private EjbSecurityProbeProvider probeProvider = new EjbSecurityProbeProvider();
+    private EjbSecurityProbeProvider probeProvider = ProbeDispatchers.get(EjbSecurityProbeProvider.class);
 
     // stores the context ids to appnames for apps
     private Map<String, List<String>> CONTEXT_IDS = new HashMap<>();

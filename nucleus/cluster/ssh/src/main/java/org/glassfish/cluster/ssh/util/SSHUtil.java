@@ -37,12 +37,11 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2020] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2020-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.cluster.ssh.util;
 
 import com.sun.enterprise.util.io.FileUtils;
-import com.trilead.ssh2.Connection;
 
 import java.io.File;
 import java.io.IOException;
@@ -57,40 +56,66 @@ import org.glassfish.api.admin.CommandException;
  */
 public class SSHUtil {
 
-    private static final List<Connection> activeConnections = new ArrayList<>();
     private static final String NL = System.getProperty("line.separator");
+    /**
+     * Options whose following value (or {@code =value} suffix) must never be
+     * written to logs or error messages.
+     */
+    private static final List<String> SENSITIVE_OPTIONS = List.of("--windowspassword");
+    private static final String REDACTED = "********";
 
-   /**
-       * Registers a connection for cleanup when the plugin is stopped.
-       *
-       * @param connection The connection.
-       */
-      public static synchronized void register(Connection connection) {
-          if (!activeConnections.contains(connection)) {
-              activeConnections.add(connection);
-          }
-      }
-
-   /**
-       * Unregisters a connection for cleanup when the plugin is stopped.
-       *
-       * @param connection The connection.
-       */
-      public static synchronized void unregister(Connection connection) {
-          connection.close();
-          activeConnections.remove(connection);
-      }
-
-   /**
-       * Convert empty string to null.
-       */
-      public static String checkString(String s) {
-          if(s==null || s.length()==0) {
+    /**
+     * Returns a copy of {@code command} suitable for logging, with the value of
+     * every {@link #SENSITIVE_OPTIONS sensitive option} replaced by a mask.
+     * <p>
+     * Redaction is positional, on the unquoted argument list, so it does not
+     * depend on how the value is later quoted into a shell command string.
+     * Both {@code --opt value} and {@code --opt=value} forms are handled.
+     * The input list is not modified.
+     *
+     * @param command the command arguments, may be {@code null}
+     * @return a redacted copy, or {@code null} if {@code command} is {@code null}
+     */
+    public static List<String> redactCommand(List<String> command) {
+        if (command == null) {
             return null;
         }
-          return s;
-      }
+        List<String> redacted = new ArrayList<>(command.size());
+        boolean redactNext = false;
+        for (String arg : command) {
+            if (redactNext) {
+                redacted.add(REDACTED);
+                redactNext = false;
+            } else if (arg != null && SENSITIVE_OPTIONS.contains(arg)) {
+                redacted.add(arg);
+                redactNext = true;
+            } else {
+                redacted.add(redactInlineValue(arg));
+            }
+        }
+        return redacted;
+    }
 
+    private static String redactInlineValue(String arg) {
+        if (arg != null) {
+            for (String option : SENSITIVE_OPTIONS) {
+                if (arg.startsWith(option + "=")) {
+                    return option + "=" + REDACTED;
+                }
+            }
+        }
+        return arg;
+    }
+
+    /**
+     * Convert empty string to null.
+     */
+    public static String checkString(String s) {
+        if (s == null || s.length() == 0) {
+            return null;
+        }
+        return s;
+    }
 
     public static String getExistingKeyFile() {
         String key = null;
@@ -105,62 +130,50 @@ public class SSHUtil {
         return key;
     }
 
-      public static String getDefaultKeyFile() {
-          String k = System.getProperty("user.home") + File.separator
-          //String k = System.getenv("HOME") + File.separator
-                          + ".ssh" + File.separator + "id_rsa";
-          return k;
-      }
+    public static String getDefaultKeyFile() {
+        return System.getProperty("user.home") + File.separator
+                + ".ssh" + File.separator + "id_rsa";
+    }
 
     /**
-     * Simple method to validate an encrypted key file
-     * @return true|false
-     * @throws CommandException
+     * Simple method to validate an encrypted key file.
      */
     public static boolean isEncryptedKey(String keyFile) throws CommandException {
-        boolean res = false;
+        boolean encrypted = false;
         try {
             String f = FileUtils.readSmallFile(keyFile);
             if (f.startsWith("-----BEGIN ") && f.contains("ENCRYPTED")
                     && f.endsWith(" PRIVATE KEY-----" + NL)) {
-                res=true;
+                encrypted = true;
             }
-        }
-        catch (IOException ioe) {
+        } catch (IOException ioe) {
             throw new CommandException(Strings.get("error.parsing.key", keyFile, ioe.getMessage()));
         }
-        return res;
+        return encrypted;
     }
 
-
     /**
-     * This method validates either private or public key file. In case of private
-     * key, it parses the key file contents to verify if it indeed contains a key
-     * @param  file the key file
-     * @return success if file exists, false otherwise
+     * Validates either a private or public key file.
      */
     public static boolean validateKeyFile(String file) throws CommandException {
-        boolean ret = false;
-        //if key exists, set prompt flag
+        boolean valid;
         File f = new File(file);
         if (f.exists()) {
             if (!f.getName().endsWith(".pub")) {
-                String key = null;
+                String key;
                 try {
                     key = FileUtils.readSmallFile(file);
-                }
-                catch (IOException ioe) {
+                } catch (IOException ioe) {
                     throw new CommandException(Strings.get("unable.to.read.key", file, ioe.getMessage()));
                 }
                 if (!key.startsWith("-----BEGIN ") && !key.endsWith(" PRIVATE KEY-----" + NL)) {
                     throw new CommandException(Strings.get("invalid.key.file", file));
                 }
             }
-            ret = true;
-        }
-        else {
+            valid = true;
+        } else {
             throw new CommandException(Strings.get("key.does.not.exist", file));
         }
-        return ret;
+        return valid;
     }
 }

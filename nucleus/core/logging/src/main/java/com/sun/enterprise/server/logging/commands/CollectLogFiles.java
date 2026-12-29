@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.server.logging.commands;
 
@@ -50,6 +50,7 @@ import com.sun.enterprise.server.logging.LogFacade;
 import com.sun.enterprise.server.logging.logviewer.backend.LogFilterForInstance;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.SystemPropertyConstants;
+import fish.payara.enterprise.config.serverbeans.DeploymentGroup;
 import org.glassfish.admin.payload.PayloadImpl;
 import org.glassfish.api.ActionReport;
 import org.glassfish.api.I18n;
@@ -62,9 +63,10 @@ import org.glassfish.hk2.api.PerLookup;
 import org.glassfish.hk2.api.ServiceLocator;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -314,9 +316,18 @@ public class CollectLogFiles implements AdminCommand {
             /******************************************************/
 
 
-            com.sun.enterprise.config.serverbeans.Cluster cluster = domain.getClusterNamed(target);
+            Cluster cluster = domain.getClusterNamed(target);
+            List<Server> instances = List.of();
 
-            List<Server> instances = cluster.getInstances();
+            // Check for a cluster first, before checking for a deployment group
+            if (cluster != null) {
+                instances = cluster.getInstances();
+            } else {
+                DeploymentGroup deploymentGroup = domain.getDeploymentGroupNamed(target);
+                if (deploymentGroup != null) {
+                    instances = deploymentGroup.getInstances();
+                }
+            }
 
             int instanceCount = 0;
             int errorCount = 0;
@@ -426,18 +437,9 @@ public class CollectLogFiles implements AdminCommand {
                 // File to copy in output file path.
                 File toFile = new File(targetDir, logFile.getName());
 
-                FileInputStream from = null;
-                FileOutputStream to = null;
-
                 // Copying File
                 try {
-                    from = new FileInputStream(logFile);
-                    to = new FileOutputStream(toFile);
-                    byte[] buffer = new byte[4096];
-                    int bytesRead;
-
-                    while ((bytesRead = from.read(buffer)) != -1)
-                        to.write(buffer, 0, bytesRead); // write
+                    Files.copy(logFile.toPath(), toFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 }
                 catch (Exception ex) {
                     final String errorMsg = localStrings.getLocalString(
@@ -446,9 +448,6 @@ public class CollectLogFiles implements AdminCommand {
                     report.setFailureCause(ex);
                     report.setActionExitCode(ActionReport.ExitCode.FAILURE);
                     return;
-                } finally {
-                    if (from != null) try { from.close(); } catch (Exception ex) {}
-                    if (to != null) try { to.close(); } catch (Exception ex) {}
                 }
 
 

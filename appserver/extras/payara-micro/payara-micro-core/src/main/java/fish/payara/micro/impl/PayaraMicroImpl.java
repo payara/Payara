@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) [2016-2025] Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2016-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+
 package fish.payara.micro.impl;
 
 import com.sun.enterprise.util.JDK;
@@ -58,9 +59,11 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Path;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
@@ -107,6 +110,7 @@ import fish.payara.micro.boot.AdminCommandRunner;
 import fish.payara.micro.boot.PayaraMicroBoot;
 import fish.payara.micro.boot.PayaraMicroLauncher;
 import fish.payara.micro.boot.loader.OpenURLClassLoader;
+import fish.payara.micro.cmd.options.MonitoringModuleLevels;
 import fish.payara.micro.cmd.options.RUNTIME_OPTION;
 import fish.payara.micro.cmd.options.RuntimeOptions;
 import fish.payara.micro.cmd.options.ValidationException;
@@ -126,9 +130,9 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
 
     private static final Logger LOGGER = Logger.getLogger("PayaraMicro");
 
-    private static final String BOOT_PROPS_FILE = "/MICRO-INF/payara-boot.properties";
     private static final String USER_PROPS_FILE = "MICRO-INF/deploy/payaramicro.properties";
     private static final String CONTEXT_PROPS_FILE = "MICRO-INF/deploy/contexts.properties";
+    private static final List<String> MONITORING_PROPERTIES = Arrays.asList("payaramicro.monitoring", "payaramicro.monitoringModuleLevels");
 
     private static PayaraMicroImpl instance;
 
@@ -211,6 +215,9 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
     private int initialJoinWait = 1;
     private boolean warmup;
     private boolean hotDeploy;
+    private boolean monitoring;
+    private String monitoringModuleLevels;
+    private Map<String, String> monitoringLevels = Collections.emptyMap();
 
     /**
      * Runs a Payara Micro server used via java -jar payara-micro.jar
@@ -226,8 +233,6 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
     }
 
     public static PayaraMicroBoot create(String[] args) throws Exception {
-        // configure boot system properties
-        setBootProperties();
         PayaraMicroImpl main = getInstance();
         main.scanArgs(args);
         if (main.getUberJar() != null) {
@@ -1030,7 +1035,7 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
         resetLogging(loggingProperty);
         // If it's been enabled, watch the log file for changes
         if (enableDynamicLogging) {
-            PayaraFileWatcher.watch(new File(loggingProperty).toPath(), () -> {
+            PayaraFileWatcher.watch(Path.of(loggingProperty), () -> {
                 LOGGER.info("Logging file modified, resetting logging");
                 resetLogging(loggingProperty);
             });
@@ -1087,6 +1092,7 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
                 LOGGER.log(Level.SEVERE, "Unable to load command file", ex);
             }
             postBootCommands.executeCommands(gf.getCommandRunner());
+            enableMonitoringFromSwitches();
             callHandler(postBootHandler);
             this.runtime = new PayaraMicroRuntimeImpl(gf, gfruntime);
 
@@ -1115,6 +1121,17 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
                 LOGGER.log(Level.SEVERE, null, ex1);
             }
             throw new BootstrapException(ex.getMessage(), ex);
+        }
+    }
+
+    private void enableMonitoringFromSwitches() throws BootstrapException, GlassFishException {
+        if (monitoringLevels.isEmpty()) {
+            return;
+        }
+        String argument = MonitoringModuleLevels.toArgument(monitoringLevels);
+        LOGGER.log(Level.INFO, "Enabling monitoring from the command line: {0}", argument);
+        if (!new BootCommand("enable-monitoring", "--modules", argument).execute(gf.getCommandRunner())) {
+            throw new BootstrapException("Unable to enable monitoring from the command line: " + argument, null);
         }
     }
 
@@ -1445,9 +1462,28 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
                 case accesslogprefix:
                     accessLogPrefix = value;
                     break;
+                case monitoring:
+                    monitoring = true;
+                    break;
+                case monitoringmodulelevels:
+                    monitoringModuleLevels = monitoringModuleLevels == null ? value : monitoringModuleLevels + ":" + value;
+                    break;
                 default:
                     break;
             }
+        }
+        if (monitoring || monitoringModuleLevels != null) {
+            resolveMonitoring();
+        }
+    }
+
+    private void resolveMonitoring() {
+        try {
+            monitoringLevels = MonitoringModuleLevels.resolve(monitoring, monitoringModuleLevels);
+        } catch (ValidationException ex) {
+            LOGGER.log(Level.SEVERE, "Invalid monitoring setting from payaramicro.monitoringModuleLevels (system property, "
+                    + "payaramicro_monitoringModuleLevels environment variable or uber jar): " + ex.getMessage());
+            System.exit(-1);
         }
     }
 
@@ -1537,8 +1573,19 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
 
         // now set them
         for (String stringPropertyName : userSystemProperties.stringPropertyNames()) {
+            if (keepCommandLineValue(stringPropertyName)) {
+                continue;
+            }
             System.setProperty(stringPropertyName, userSystemProperties.getProperty(stringPropertyName));
         }
+    }
+
+    /**
+     * A -D given on the command line overrides the monitoring value baked into an uber jar. Other keys keep the
+     * baked value.
+     */
+    static boolean keepCommandLineValue(String propertyName) {
+        return MONITORING_PROPERTIES.contains(propertyName) && System.getProperty(propertyName) != null;
     }
 
     private void processDeploymentOptions() throws GlassFishException {
@@ -2151,13 +2198,8 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
 
     void generateLogo() {
         try (InputStream is = this.getClass().getClassLoader().getResourceAsStream(bootImage);) {
-            byte[] buffer = new byte[1024];
-            for (int length; (length = is.read(buffer)) != -1;) {
-
-                System.err.write(buffer, 0, length);
-                System.err.flush();
-
-            }
+            is.transferTo(System.err);
+            System.err.flush();
         } catch (IOException | NullPointerException ex) {
             LOGGER.log(Level.WARNING, "Problems displaying Boot Image", ex);
         }
@@ -2344,6 +2386,11 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
         publicAddress = getProperty("payaramicro.publicAddress");
         contextRoot = getProperty("payaramicro.contextRoot");
         globalContextRoot = getProperty("payaramicro.globalContextRoot");
+        monitoring = getBooleanProperty("payaramicro.monitoring");
+        String monitoringModuleLevelsStr = getProperty("payaramicro.monitoringModuleLevels");
+        if (monitoringModuleLevelsStr != null && !monitoringModuleLevelsStr.trim().isEmpty()) {
+            monitoringModuleLevels = monitoringModuleLevelsStr;
+        }
 
         // Set the rootDir file
         String rootDirFileStr = getProperty("payaramicro.rootDir");
@@ -2535,6 +2582,14 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
             props.setProperty("payaramicro.requestTracingAdaptiveSamplingTimeUnit", requestTracingAdaptiveSamplingTimeUnit);
         }
 
+        if (monitoring) {
+            props.setProperty("payaramicro.monitoring", "true");
+        }
+
+        if (monitoringModuleLevels != null) {
+            props.setProperty("payaramicro.monitoringModuleLevels", monitoringModuleLevels);
+        }
+
         // write all user defined system properties
         if (userSystemProperties != null) {
             Enumeration<String> names = (Enumeration<String>) userSystemProperties.propertyNames();
@@ -2563,6 +2618,9 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
             if (rootDir == null) {
                 LOGGER.severe("--rootdir is required for creating a launcher");
                 System.exit(-1);
+            }
+            if (!monitoringLevels.isEmpty()) {
+                LOGGER.warning("--monitoring and --monitoring-module-levels are not stored in the launcher; pass them when starting launch-micro.jar");
             }
             unPackRuntime();
             addLibraries();
@@ -2668,26 +2726,6 @@ public class PayaraMicroImpl implements PayaraMicroBoot {
 
         if (alternateHZConfigFile != null) {
             runtimeDir.setHZConfigFile(alternateHZConfigFile);
-        }
-    }
-
-    private static void setBootProperties() {
-        Properties bootProperties = new Properties();
-
-        // First Read from embedded boot preoprties
-        try (InputStream is = PayaraMicroImpl.class
-                .getResourceAsStream(BOOT_PROPS_FILE)) {
-            if (is != null) {
-                bootProperties.load(is);
-                for (String key : bootProperties.stringPropertyNames()) {
-                    // do not override an existing system property
-                    if (System.getProperty(key) == null) {
-                        System.setProperty(key, bootProperties.getProperty(key));
-                    }
-                }
-            }
-        } catch (IOException ioe) {
-            LOGGER.log(Level.WARNING, "Could not load the boot system properties from " + BOOT_PROPS_FILE, ioe);
         }
     }
 

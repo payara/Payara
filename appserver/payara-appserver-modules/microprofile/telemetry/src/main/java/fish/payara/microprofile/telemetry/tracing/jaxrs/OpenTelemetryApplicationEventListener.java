@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- *    Copyright (c) [2023-2024] Payara Foundation and/or its affiliates. All rights reserved.
+ *    Copyright (c) 2023-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  *     The contents of this file are subject to the terms of either the GNU
  *     General Public License Version 2 only ("GPL") or the Common Development
@@ -63,7 +63,7 @@ public class OpenTelemetryApplicationEventListener implements ApplicationEventLi
     @Context
     private ResourceInfo resourceInfo;
 
-    private OpenTracingHelper openTracingHelper;
+    private RestSpanHelper restSpanHelper;
 
     /**
      * Initialization of internal services.
@@ -73,7 +73,7 @@ public class OpenTelemetryApplicationEventListener implements ApplicationEventLi
         LOG.finest("postConstruct()");
         final PayaraTracingServices payaraTracingServices = new PayaraTracingServices();
         this.openTelemetryService = payaraTracingServices.getOpenTelemetryService();
-        this.openTracingHelper = new OpenTracingHelper();
+        this.restSpanHelper = new RestSpanHelper();
     }
 
 
@@ -82,7 +82,7 @@ public class OpenTelemetryApplicationEventListener implements ApplicationEventLi
         switch (event.getType()) {
             case DESTROY_FINISHED:
             case RELOAD_FINISHED:
-                openTracingHelper.canTraceCache.clear(event.getResourceConfig().getClassLoader());
+                restSpanHelper.canTraceCache.clear(event.getResourceConfig().getClassLoader());
                 break;
         }
         LOG.config(() -> "onEvent(event.type=" + event.getType() + ")");
@@ -92,15 +92,15 @@ public class OpenTelemetryApplicationEventListener implements ApplicationEventLi
     @Override
     public RequestEventListener onRequest(final RequestEvent event) {
         LOG.finer(() -> "onRequest(event.type=" + event.getType() + ")");
-        if (!isRequestTracingInProgress()) {
-            LOG.finest("isRequestTracingInProgress() returned false, nothing to do.");
+        if (!isOpenTelemetryEnabled()) {
+            LOG.finest("isOpenTelemetryEnabled() returned false, nothing to do.");
             return null;
         }
-        return new OpenTelemetryRequestEventListener(this.resourceInfo, this.openTelemetryService, this.openTracingHelper);
+        return new OpenTelemetryRequestEventListener(this.resourceInfo, this.openTelemetryService, this.restSpanHelper);
     }
 
 
-    private boolean isRequestTracingInProgress() {
+    private boolean isOpenTelemetryEnabled() {
         return this.openTelemetryService.isEnabled();
     }
 }

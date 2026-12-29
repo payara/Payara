@@ -37,7 +37,8 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2022] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
+// Payara Foundation and/or its affiliates elects to include this software in this distribution under the GPL Version 2 license
 
 package org.glassfish.config.support;
 
@@ -129,8 +130,10 @@ public class TranslatedConfigView implements ConfigView {
                 return value;
             }
 
-            if (domainPasswordAliasStore() != null) {
-                if (getAlias(stringValue) != null) {
+            if (getAlias(stringValue) != null) {
+                // First search for alias in value, it's faster than loading alias store. If no alias in value, store doesn't need to load. Speeds up startup.
+                DomainScopedPasswordAliasStore dasPasswordAliasStore = domainPasswordAliasStore();
+                if (dasPasswordAliasStore != null) {
                     try {
                         return getRealPasswordFromAlias(stringValue);
                     } catch (Exception e) {
@@ -273,15 +276,21 @@ public class TranslatedConfigView implements ConfigView {
     }
 
     public static String getRealPasswordFromAlias(final String at) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException, UnrecoverableKeyException {
+        // The alias store is loaded lazily, so it must be resolved here rather than read from the static field,
+        // which is still null if nothing has triggered the lazy initialisation yet
+        final DomainScopedPasswordAliasStore aliasStore = domainPasswordAliasStore();
+        if (aliasStore == null) {
+            throw new IllegalStateException("The domain password alias store is not available");
+        }
 
         final String an = getAlias(at);
-        final boolean exists = domainPasswordAliasStore.containsKey(an);
+        final boolean exists = aliasStore.containsKey(an);
         if (!exists) {
 
             final String msg = String.format("Alias  %s does not exist", an);
             throw new IllegalArgumentException(msg);
         }
-        return new String(domainPasswordAliasStore.get(an));
+        return new String(aliasStore.get(an));
     }
 
     @Override

@@ -38,9 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.admin.launcher;
-
-import com.sun.enterprise.util.OS;
 
 /**
  *
@@ -57,8 +56,5 @@ class GFLauncherConstants {
     static final String AMD64                       = "amd64";
     static final String NATIVE_LIB_PREFIX           = "native-library-path-prefix";
     static final String NATIVE_LIB_SUFFIX           = "native-library-path-suffix";
-    static final String LIBMON_NAME                 = "lib/monitor";
-    static final String FLASHLIGHT_AGENT_NAME       = "flashlight-agent.jar";
     static final String DEFAULT_LOGFILE             = "logs/server.log";
-    static final boolean OS_SUPPORTS_BTRACE         = !OS.isAix();
 }

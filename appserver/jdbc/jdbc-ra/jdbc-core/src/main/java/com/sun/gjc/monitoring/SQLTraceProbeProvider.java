@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright [2016] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.monitoring;
 
@@ -53,7 +53,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  */
 @ProbeProvider(moduleProviderName=JdbcRAConstants.GLASSFISH,
 moduleName=JdbcRAConstants.JDBCRA, probeProviderName=JdbcRAConstants.SQL_TRACING_PROBE)
-public class SQLTraceProbeProvider {
+public interface SQLTraceProbeProvider {
 
     /**
      * Emits probe event/notification that the given connection pool
@@ -66,7 +66,7 @@ public class SQLTraceProbeProvider {
      * @param executionTime the sql query execution time
      */
     @Probe(name=JdbcRAConstants.TRACE_SQL)
-    public void traceSQLEvent(@ProbeParam("poolName") String poolName, 
+    default void traceSQLEvent(@ProbeParam("poolName") String poolName, 
             @ProbeParam("appName") String appName,
             @ProbeParam("moduleName") String moduleName, 
             @ProbeParam("sql") String sql, 

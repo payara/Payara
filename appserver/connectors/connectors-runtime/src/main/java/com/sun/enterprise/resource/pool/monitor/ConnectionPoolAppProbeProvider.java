@@ -38,27 +38,29 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package com.sun.enterprise.resource.pool.monitor;
 
 /**
- * An abstract class that maintains common implementations of various probe
- * providers for applications based monitoring.  All probe providers extend
- * this implementation.
+ * An interface that maintains common implementations of various probe
+ * providers for applications based monitoring.  The probe providers implement
+ * this interface.
  * 
  * @author Shalini M
  */
-public abstract class ConnectionPoolAppProbeProvider {
+public interface ConnectionPoolAppProbeProvider {
 
-    public void decrementConnectionUsedEvent(String poolName, String appName) {
+    default void decrementConnectionUsedEvent(String poolName, String appName) {
     }
 
-    public void connectionUsedEvent(String poolName, String appName) {
+    default void connectionUsedEvent(String poolName, String appName) {
     }
 
-    public void connectionAcquiredEvent(String poolName, String appName) {
+    default void connectionAcquiredEvent(String poolName, String appName) {
     }
 
-    public void connectionReleasedEvent(String poolName, String appName) {
+    default void connectionReleasedEvent(String poolName, String appName) {
     }
 
 

@@ -38,10 +38,12 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.v3.services.impl.monitor.stats;
 
+import com.sun.enterprise.v3.services.impl.monitor.probes.FileCacheProbeProvider;
 import java.util.concurrent.atomic.AtomicLong;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.impl.CountStatisticImpl;
@@ -59,7 +61,7 @@ import org.glassfish.grizzly.http.server.filecache.FileCache;
 @AMXMetadata(type="file-cache-mon", group="monitoring")
 @ManagedObject
 @Description("File Cache Statistics")
-public class FileCacheStatsProvider implements StatsProvider {
+public class FileCacheStatsProvider implements StatsProvider, FileCacheProbeProvider {
 
     private final String name;
 
@@ -177,63 +179,63 @@ public class FileCacheStatsProvider implements StatsProvider {
         return stats;
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:countHitEvent")
+    @Override
     public void countHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {
         if (name.equals(fileCacheName)) {
             hitsCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:countMissEvent")
+    @Override
     public void countMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {
         if (name.equals(fileCacheName)) {
             missesCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:countInfoHitEvent")
+    @Override
     public void countInfoHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {
         if (name.equals(fileCacheName)) {
             infoHitsCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:countInfoMissEvent")
+    @Override
     public void countInfoMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {
         if (name.equals(fileCacheName)) {
             infoMissesCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:countContentHitEvent")
+    @Override
     public void countContentHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {
         if (name.equals(fileCacheName)) {
             contentHitsCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:countContentMissEvent")
+    @Override
     public void countContentMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {
         if (name.equals(fileCacheName)) {
             contentMissesCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:incOpenCacheEntriesEvent")
+    @Override
     public void incOpenCacheEntriesEvent(@ProbeParam("fileCacheName") String fileCacheName) {
         if (name.equals(fileCacheName)) {
             openCacheEntriesCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:decOpenCacheEntriesEvent")
+    @Override
     public void decOpenCacheEntriesEvent(@ProbeParam("fileCacheName") String fileCacheName) {
         if (name.equals(fileCacheName)) {
             openCacheEntriesCount.decrement();
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:addHeapSizeEvent")
+    @Override
     public void addHeapSizeEvent(@ProbeParam("fileCacheName") String fileCacheName,
             @ProbeParam("size") long size) {
         if (name.equals(fileCacheName)) {
@@ -251,7 +253,7 @@ public class FileCacheStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:subHeapSizeEvent")
+    @Override
     public void subHeapSizeEvent(@ProbeParam("fileCacheName") String fileCacheName,
             @ProbeParam("size") long size) {
         if (name.equals(fileCacheName)) {
@@ -259,7 +261,7 @@ public class FileCacheStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:addMappedMemorySizeEvent")
+    @Override
     public void addMappedMemorySizeEvent(
             @ProbeParam("fileCacheName") String fileCacheName,
             @ProbeParam("size") long size) {
@@ -278,7 +280,7 @@ public class FileCacheStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:file-cache:subMappedMemorySizeEvent")
+    @Override
     public void subMappedMemorySizeEvent(
             @ProbeParam("fileCacheName") String fileCacheName,
             @ProbeParam("size") long size) {

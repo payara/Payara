@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 [Payara Foundation and/or its affiliates]
 
 package org.glassfish.admin.rest.resources.custom;
 
@@ -51,6 +52,8 @@ import java.io.Writer;
 import java.nio.charset.Charset;
 
 
+import com.sun.enterprise.server.logging.logviewer.backend.LogViewingNotSupportedException;
+import com.sun.enterprise.server.logging.logviewer.backend.UnknownInstanceException;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Produces;
@@ -105,7 +108,7 @@ public class LogViewerResource {
         boolean exists();
     }
 
-    private Source source;
+    protected Source source;
     protected Charset charset;
     protected volatile boolean completed;
 
@@ -136,8 +139,14 @@ public class LogViewerResource {
         LogFilter logFilter = habitat.getRemoteLocator().getService(LogFilter.class);
         String logLocation = "";
 
-        // getting log file location on DAS for server/local instance/remote instance
-        logLocation = logFilter.getLogFileForGivenTarget(instanceName);
+        try {
+            // getting log file location on DAS for server/local instance/remote instance
+            logLocation = logFilter.getLogFileForGivenTarget(instanceName);
+        } catch (LogViewingNotSupportedException logViewingNotSupportedException) {
+            return LogViewerErrors.text(Response.Status.NOT_IMPLEMENTED, logViewingNotSupportedException.getMessage());
+        } catch (UnknownInstanceException unknownInstanceException) {
+            return LogViewerErrors.text(Response.Status.NOT_FOUND, unknownInstanceException.getMessage());
+        }
         initLargeText(new File(logLocation), false);
 
 

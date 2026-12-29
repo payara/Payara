@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates.]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates.
 
 package com.sun.enterprise.transaction;
 
@@ -57,11 +57,22 @@ import com.sun.enterprise.transaction.spi.TransactionInternal;
 import com.sun.enterprise.transaction.spi.TransactionalResource;
 import com.sun.enterprise.util.i18n.StringManager;
 import com.sun.logging.LogDomains;
-import fish.payara.notification.requesttracing.RequestTraceSpanLog;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
-import fish.payara.opentracing.OpenTracingService;
-import io.opentracing.Span;
-import io.opentracing.Tracer;
+import fish.payara.opentracing.InstrumentationAttributes;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.Span;
+import jakarta.inject.Inject;
+import jakarta.resource.spi.XATerminator;
+import jakarta.resource.spi.work.WorkException;
+import jakarta.transaction.HeuristicMixedException;
+import jakarta.transaction.HeuristicRollbackException;
+import jakarta.transaction.InvalidTransactionException;
+import jakarta.transaction.NotSupportedException;
+import jakarta.transaction.RollbackException;
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.SystemException;
+import jakarta.transaction.Transaction;
+import jakarta.transaction.TransactionManager;
 import org.glassfish.api.admin.ServerEnvironment;
 import org.glassfish.api.invocation.ComponentInvocation;
 import org.glassfish.api.invocation.InvocationException;
@@ -70,22 +81,23 @@ import org.glassfish.api.invocation.ResourceHandler;
 import org.glassfish.common.util.Constants;
 import org.glassfish.external.probe.provider.PluginPoint;
 import org.glassfish.external.probe.provider.StatsProviderManager;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.hk2.api.PostConstruct;
 import org.glassfish.hk2.api.Rank;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.jvnet.hk2.annotations.ContractsProvided;
 import org.jvnet.hk2.annotations.Service;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Provider;
-import jakarta.resource.spi.XATerminator;
-import jakarta.resource.spi.work.WorkException;
-import jakarta.transaction.*;
 import javax.transaction.xa.XAException;
 import javax.transaction.xa.XAResource;
 import javax.transaction.xa.Xid;
 import java.rmi.RemoteException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -111,13 +123,16 @@ public class JavaEETransactionManagerSimplified
 
     protected Logger _logger = LogDomains.getLogger(JavaEETransactionManagerSimplified.class, LogDomains.JTA_LOGGER);
 
+    /**
+     * Telemetry is optional: the transaction manager also runs where there is no OpenTelemetry API (unit tests of other
+     * modules, the application client container), and it must work there. All OpenTelemetry types are used only by
+     * {@link RollbackEvent}, which is loaded only when this is true.
+     */
+    private static final boolean TELEMETRY_AVAILABLE = isTelemetryAvailable();
+
     @Inject private ServiceLocator habitat;
 
     @Inject protected InvocationManager invMgr;
-
-    @Inject private Provider<OpenTracingService> openTracingServiceProvider;
-
-    @Inject private Provider<RequestTracingService> requestTracing;
 
     private JavaEETransactionManagerDelegate delegate;
 
@@ -201,26 +216,6 @@ public class JavaEETransactionManagerSimplified
     public void postConstruct() {
         initDelegates();
         initProperties();
-    }
-
-    private OpenTracingService getOpenTracing() {
-        OpenTracingService openTracingService = openTracingServiceProvider.get();
-        if (openTracingService == null) {
-            _logger.log(Level.INFO, "Error retrieving OpenTracing "
-                    + "service during initialisation of "
-                    + "JavaEETransactionManagerSimplified - NullPointerException");
-        }
-        return openTracingService;
-    }
-
-    private RequestTracingService getRequestTracing() {
-        RequestTracingService requestTracingService = requestTracing.get();
-        if (requestTracingService == null) {
-            _logger.log(Level.INFO, "Error retrieving Request Tracing "
-                    + "service during initialisation of "
-                    + "JavaEETransactionManagerSimplified - NullPointerException");
-        }
-        return requestTracingService;
     }
 
     private void initProperties() {
@@ -307,7 +302,7 @@ public class JavaEETransactionManagerSimplified
             // ignore
         }
 
-        monitor = new TransactionServiceProbeProvider();
+        monitor = ProbeDispatchers.get(TransactionServiceProbeProvider.class);
     }
 
     /**
@@ -677,12 +672,6 @@ public class JavaEETransactionManagerSimplified
 
         setCurrentTransaction(tx);
 
-        if (openTracingServiceProvider != null) {
-            OpenTracingService openTracingService = getOpenTracing();
-            if (openTracingService != null && openTracingService.isEnabled()) {
-                addJtaEventTraceLog(constructJTABeginSpanLog(tx), tx, openTracingService);
-            }
-        }
         return tx;
     }
 
@@ -950,8 +939,10 @@ public class JavaEETransactionManagerSimplified
             IllegalStateException, SystemException {
 
         boolean acquiredlock=false;
+        boolean committed = false;
+        boolean rolledBack = false;
+        JavaEETransaction tx = transactions.get();
         try {
-            JavaEETransaction tx = transactions.get();
             if ( tx != null && tx.isLocalTx()) {
                 if(monitoringEnabled){
                     getDelegate().getReadLock().lock(); // XXX acquireReadLock();
@@ -970,17 +961,20 @@ public class JavaEETransactionManagerSimplified
                 }
             }
 
-            if (openTracingServiceProvider != null) {
-                OpenTracingService openTracingService = getOpenTracing();
-                if (openTracingService != null && openTracingService.isEnabled()) {
-                    addJtaEventTraceLog(constructJTAEndSpanLog(tx), tx, openTracingService);
-                }
-            }
+            committed = true;
+        } catch (RollbackException | HeuristicRollbackException e) {
+            // HeuristicMixedException is not here on purpose: that transaction was partly committed, not rolled back
+            rolledBack = true;
+            throw e;
         } finally {
             setCurrentTransaction(null); // clear current thread's tx
             delegates.set(null);
             if(acquiredlock){
                 getDelegate().getReadLock().unlock(); // XXX releaseReadLock();
+            }
+            // last, so that the cleanup above is done whatever the telemetry does
+            if (!committed) {
+                recordRollback(tx, rolledBack);
             }
         }
         // END IASRI 4662745
@@ -990,8 +984,9 @@ public class JavaEETransactionManagerSimplified
     public void rollback() throws IllegalStateException, SecurityException,
                 SystemException {
         boolean acquiredlock=false;
+        boolean rolledBack = false;
+        JavaEETransaction tx = transactions.get();
         try {
-            JavaEETransaction tx = transactions.get();
             if ( tx != null && tx.isLocalTx()) {
                 if(monitoringEnabled){
                     getDelegate().getReadLock().lock(); // XXX acquireReadLock();
@@ -1010,18 +1005,15 @@ public class JavaEETransactionManagerSimplified
                 }
             }
 
-            if (openTracingServiceProvider != null) {
-                OpenTracingService openTracingService = getOpenTracing();
-                if (openTracingService != null && openTracingService.isEnabled()) {
-                    addJtaEventTraceLog(constructJTAEndSpanLog(tx), tx, openTracingService);
-                }
-            }
+            rolledBack = true;
         } finally {
             setCurrentTransaction(null); // clear current thread's tx
             delegates.set(null);
             if(acquiredlock){
                 getDelegate().getReadLock().unlock(); // XXX releaseReadLock();
             }
+            // last, so that the cleanup above is done whatever the telemetry does
+            recordRollback(tx, rolledBack);
         }
     }
 
@@ -1736,64 +1728,68 @@ public class JavaEETransactionManagerSimplified
         return tx;
     }
 
-    private void addJtaEventTraceLog(RequestTraceSpanLog spanLog, JavaEETransaction tx,
-            OpenTracingService openTracingService) {
-        Tracer tracer = openTracingService.getTracer(openTracingService.getApplicationName(invMgr));
+    /**
+     * Adds one event to the current span when the transaction ended rolled back: rolled back by the application, by a
+     * timeout, or because the commit failed. Nothing is added for a commit that succeeded, or when no span is recording.
+     * Called from a finally block, so it must not fail and must not replace the exception being thrown.
+     *
+     * @param rolledBack true when the call already showed the outcome (rollback returned, commit threw
+     *                   RollbackException or HeuristicRollbackException); otherwise the final status decides.
+     *                   The call is needed because a completed XA transaction usually reports NO_TRANSACTION.
+     */
+    void recordRollback(JavaEETransaction tx, boolean rolledBack) {
+        if (tx != null && TELEMETRY_AVAILABLE) {
+            RollbackEvent.record(tx, rolledBack, _logger);
+        }
+    }
 
-        if (tracer != null) {
-            Span span = tracer.activeSpan();
+    private static boolean isTelemetryAvailable() {
+        try {
+            ClassLoader loader = JavaEETransactionManagerSimplified.class.getClassLoader();
+            // initialized, not just found: a missing dependency of their static initializers shows here, as a
+            // LinkageError, and not in the middle of a commit
+            Class.forName("io.opentelemetry.api.trace.Span", true, loader);
+            Class.forName("io.opentelemetry.api.common.Attributes", true, loader);
+            Class.forName("fish.payara.opentracing.InstrumentationAttributes", true, loader);
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return false;
+        }
+    }
 
-            if (span != null) {
-                span.log(spanLog.getTimeMillis(), spanLog.getLogEntries());
+    /** The only user of the OpenTelemetry types: loaded when a transaction ends, and only if they are available. */
+    private static final class RollbackEvent {
+        /** The attributes of the rollback event: two fixed sets, so emitting the event allocates nothing. */
+        private static final Attributes TIMED_OUT = Attributes.of(InstrumentationAttributes.TRANSACTION_TIMED_OUT, true);
+        private static final Attributes NOT_TIMED_OUT = Attributes.of(InstrumentationAttributes.TRANSACTION_TIMED_OUT, false);
 
-                // Add transaction ID as baggage item
-                if (tx != null) {
-                    if (tx.getClass().equals(JavaEETransactionImpl.class)) {
-                        span.setBaggageItem("TX-ID", ((JavaEETransactionImpl) tx).getTransactionId());
-                    } else {
-                        span.setBaggageItem("TransactionInfo", tx.toString());
-                    }
-                }
+        /**
+         * Adds the event to the current span if it is recording and the transaction ended rolled back. The
+         * outcome of the call comes first; the final status, mapped to rolled back or not (the raw status is never
+         * exported), is the fallback.
+         * <p>
+         * Known limit: the timed out flag is the one of {@link JavaEETransactionImpl#isTimedOut()}, set by the local
+         * timeout. When a transaction became a global one, the local timeout is cancelled and the JTS timeout manager
+         * takes over without setting it, so such a timeout is reported with {@code timed_out=false}.
+         */
+        static void record(JavaEETransaction tx, boolean rolledBack, Logger logger) {
+            Span span = Span.current();
+            if (span.isRecording() && (rolledBack || isRolledBack(tx, logger))) {
+                span.addEvent(InstrumentationAttributes.TRANSACTION_ROLLBACK_EVENT,
+                        tx.isTimedOut() ? TIMED_OUT : NOT_TIMED_OUT);
             }
-        } else {
-            // If we couldn't get a tracer here, it's because we couldn't get a name from the invocation manager.
-            // In such a case, just try to add the span log to the currently active thread local request trace
-            getRequestTracing().addSpanLog(spanLog);
-        }
-    }
-
-    private RequestTraceSpanLog constructJTABeginSpanLog(JavaEETransactionImpl transaction) {
-        RequestTraceSpanLog spanLog = new RequestTraceSpanLog("jtaContextBeginEvent");
-
-        spanLog.addLogEntry("Transaction ID", transaction.getTransactionId());
-        spanLog.addLogEntry("Remaining Timeout", Integer.toString(transaction.getRemainingTimeout()));
-
-        return spanLog;
-    }
-
-    private RequestTraceSpanLog constructJTAEndSpanLog(JavaEETransaction transaction) throws SystemException {
-        RequestTraceSpanLog spanLog = new RequestTraceSpanLog("jtaContextEndEvent");
-
-        if (transaction.getClass().equals(JavaEETransactionImpl.class)) {
-            JavaEETransactionImpl tx = (JavaEETransactionImpl) transaction;
-            spanLog.addLogEntry("Transaction ID", (tx.getTransactionId()));
         }
 
-        // Check if transaction was rolled back or committed
-        int status = transaction.getStatus();
-        switch (status) {
-            case 3:
-                spanLog.addLogEntry("Status", "Committed");
-                break;
-            case 4:
-                spanLog.addLogEntry("Status", "Rolled Back");
-                break;
-            default:
-                spanLog.addLogEntry("Status", Integer.toString(status));
-                break;
+        private static boolean isRolledBack(JavaEETransaction tx, Logger logger) {
+            try {
+                int status = tx.getStatus();
+                return status == Status.STATUS_ROLLEDBACK || status == Status.STATUS_ROLLING_BACK;
+            } catch (SystemException e) {
+                // an unreadable status says nothing about the outcome, and a telemetry lookup must not change it
+                logger.log(Level.FINE, "The transaction status could not be read for telemetry", e);
+                return false;
+            }
         }
-
-        return spanLog;
     }
 
 /****************************************************************************/

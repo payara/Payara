@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package com.sun.ejb.monitoring.stats;
 
 import org.glassfish.gmbal.*;
@@ -51,8 +53,8 @@ import org.glassfish.gmbal.*;
 @ManagedObject
 public class SingletonBeanStatsProvider extends EjbMonitoringStatsProvider {
 
-    public SingletonBeanStatsProvider(long beanId, String appName,
+    public SingletonBeanStatsProvider(long beanId, String invokerId, String appName,
             String moduleName, String beanName) {
-        super(beanId, appName, moduleName, beanName);
+        super(beanId, invokerId, appName, moduleName, beanName);
     }
 }

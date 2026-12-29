@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright (c) 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.webservices;
 
@@ -51,8 +52,8 @@ import com.sun.enterprise.deployment.ServiceReferenceDescriptor;
  * @author Bhakti Mehta
  */
 public class WSContainerResolver extends ContainerResolver {
-   
-     
+
+
     private static final ThreadLocal<ServiceReferenceDescriptor> refs;
 
     static {
@@ -60,28 +61,27 @@ public class WSContainerResolver extends ContainerResolver {
         WSContainerResolver resolver = new WSContainerResolver();
         ContainerResolver.setInstance(resolver);
     }
-    
+
     private  WSContainerResolver() {
     }
 
-    
+
     public static void set(ServiceReferenceDescriptor ref) {
         refs.set(ref);
     }
-    
+
     public static void unset() {
         refs.set(null);
     }
-      
-    
+
+
     @Override
     public Container getContainer() {
         ServiceReferenceDescriptor svcRef = refs.get();
-        
+
         if (svcRef != null) {
             return new WSClientContainer(svcRef);
-        } else {
-            return Container.NONE;
         }
+        return Container.NONE;
     }
 }

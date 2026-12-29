@@ -38,9 +38,10 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.v3.services.impl.monitor.stats;
 
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.gmbal.AMXMetadata;
 import org.glassfish.gmbal.Description;
@@ -61,7 +62,7 @@ public class ConnectionQueueStatsProviderGlobal extends ConnectionQueueStatsProv
     }
 
     // ---------------- Connection related listeners -----------
-    @ProbeListener("glassfish:kernel:connection-queue:connectionAcceptedEvent")
+    @Override
     public void connectionAcceptedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId,
@@ -70,7 +71,7 @@ public class ConnectionQueueStatsProviderGlobal extends ConnectionQueueStatsProv
         openConnectionsCount.put(connectionId, System.currentTimeMillis());
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:connectionClosedEvent")
+    @Override
     public void connectionClosedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("connection") int connectionId) {
@@ -79,14 +80,14 @@ public class ConnectionQueueStatsProviderGlobal extends ConnectionQueueStatsProv
 
     // -----------------------------------------------------------------------
 
-    @ProbeListener("glassfish:kernel:connection-queue:setMaxTaskQueueSizeEvent")
+    @Override
     public void setMaxTaskQueueSizeEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("size") int size) {
         maxQueued.setCount(size);
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:onTaskQueuedEvent")
+    @Override
     public void onTaskQueuedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("task") String taskId) {
@@ -108,14 +109,14 @@ public class ConnectionQueueStatsProviderGlobal extends ConnectionQueueStatsProv
         incAverageMinute();
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:onTaskDequeuedEvent")
+    @Override
     public void onTaskDequeuedEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("task") String taskId) {
         countQueued.setCount(countQueuedAtomic.decrementAndGet());
     }
 
-    @ProbeListener("glassfish:kernel:connection-queue:onTaskQueueOverflowEvent")
+    @Override
     public void onTaskQueueOverflowEvent(
             @ProbeParam("listenerName") String listenerName) {
         countOverflows.increment();

@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.flashlight.cli;
 
@@ -51,6 +52,8 @@ import org.jvnet.hk2.config.ConfigSupport;
 import com.sun.enterprise.config.serverbeans.MonitoringService;
 import org.glassfish.api.monitoring.ContainerMonitoring;
 import org.jvnet.hk2.config.Dom;
+
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -82,6 +85,22 @@ public class MonitoringConfig {
         }
     }
 
+    static boolean setOpenTelemetryEnabled(MonitoringService ms,
+     final String enabled, final ActionReport report) {
+
+        try {
+            return (Boolean) ConfigSupport.apply((SingleConfigCode<MonitoringService>) param -> {
+                boolean changed = !Objects.equals(enabled, param.getOpenTelemetryEnabled());
+                param.setOpenTelemetryEnabled(enabled);
+                return changed;
+            }, ms);
+        } catch(TransactionFailure tfe) {
+            report.setMessage(localStrings.getLocalString("disable.monitoring.exception",
+                    "Encountered exception while setting openTelemetryEnabled {0}", tfe.getMessage()));
+            report.setActionExitCode(ActionReport.ExitCode.FAILURE);
+            return false;
+        }
+    }
 
     static void setMBeanEnabled(MonitoringService ms, 
         final String enabled, final ActionReport report) {
@@ -101,24 +120,6 @@ public class MonitoringConfig {
         }
     }
 
-
-    static void setDTraceEnabled(MonitoringService ms, 
-        final String enabled, final ActionReport report) {
-
-        try {
-            ConfigSupport.apply(new SingleConfigCode<MonitoringService>() {
-                public Object run(MonitoringService param)
-                throws PropertyVetoException, TransactionFailure {
-                    param.setDtraceEnabled(enabled);
-                    return param;
-                }
-            }, ms);
-        } catch(TransactionFailure tfe) {
-            report.setMessage(localStrings.getLocalString("disable.monitoring.exception",
-                "Encountered exception while setting dtrace-enabled to false {0}", tfe.getMessage()));
-            report.setActionExitCode(ActionReport.ExitCode.FAILURE);
-        }
-    }
 
     static void setMonitoringLevel(MonitoringService ms, 
         final String moduleName, final String level, final ActionReport report) {

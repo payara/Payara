@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- *    Copyright (c) [2023] Payara Foundation and/or its affiliates. All rights reserved.
+ *    Copyright (c) 2023-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  *     The contents of this file are subject to the terms of either the GNU
  *     General Public License Version 2 only ("GPL") or the Common Development
@@ -39,20 +39,18 @@
  */
 package fish.payara.microprofile.telemetry.tracing.jaxrs.client;
 
-import fish.payara.microprofile.telemetry.tracing.PayaraTracingServices;
-import fish.payara.notification.requesttracing.RequestTraceSpan;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
-import fish.payara.nucleus.requesttracing.domain.PropagationHeaders;
 import fish.payara.opentracing.OpenTelemetryService;
 import fish.payara.opentracing.PropagationHelper;
-import io.opentelemetry.api.common.Attributes;
+import fish.payara.opentracing.TelemetryContext;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanBuilder;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Context;
-import io.opentelemetry.semconv.trace.attributes.SemanticAttributes;
+import io.opentelemetry.semconv.HttpAttributes;
+import io.opentelemetry.semconv.ServerAttributes;
+import io.opentelemetry.semconv.UrlAttributes;
 import jakarta.ws.rs.client.ClientRequestContext;
 import jakarta.ws.rs.client.ClientRequestFilter;
 import jakarta.ws.rs.client.ClientResponseContext;
@@ -70,65 +68,37 @@ import java.util.logging.Logger;
 
 public class JaxrsClientRequestTelemetryFilter implements ClientRequestFilter, ClientResponseFilter {
 
+    /** Request property carrying the OpenTelemetry context captured before the client call. */
+    static final String TELEMETRY_PROPAGATED_SPANCONTEXT = "Payara-Telemetry-Tracing-SpanContext";
+
     public static final String REQUEST_CONTEXT_TRACING_PREDICATE = "fish.payara.requesttracing.jaxrs.client.TracingPredicate";
 
     @Override
     public void filter(ClientRequestContext requestContext) throws IOException {
         final ServiceLocator baseServiceLocator = Globals.getStaticBaseServiceLocator();
         var openTelemetryService = getFromServiceHandle(baseServiceLocator, OpenTelemetryService.class);
-        final PayaraTracingServices payaraTracingServices = new PayaraTracingServices();
-        final RequestTracingService requestTracing = payaraTracingServices.getRequestTracingService();
-        if (requestTracing != null && requestTracing.isRequestTracingEnabled()) {
-            // ***** Request Tracing Service Instrumentation *****
-            // If there is a trace in progress, add the propagation headers with the relevant details
-            if (requestTracing.isTraceInProgress()) {
-                // Check that we aren't overwriting a header
-                if (!requestContext.getHeaders().containsKey(PropagationHeaders.PROPAGATED_TRACE_ID)) {
-                    requestContext.getHeaders().add(PropagationHeaders.PROPAGATED_TRACE_ID,
-                            requestTracing.getConversationID());
-                }
 
-                // Check that we aren't overwriting a header
-                if (!requestContext.getHeaders().containsKey(PropagationHeaders.PROPAGATED_PARENT_ID)) {
-                    requestContext.getHeaders().add(PropagationHeaders.PROPAGATED_PARENT_ID,
-                            requestTracing.getStartingTraceID());
-                }
-
-                // Check that we aren't overwriting a relationship type
-                if (!requestContext.getHeaders().containsKey(PropagationHeaders.PROPAGATED_RELATIONSHIP_TYPE)) {
-                    if (requestContext.getMethod().equals("POST")) {
-                        requestContext.getHeaders().add(PropagationHeaders.PROPAGATED_RELATIONSHIP_TYPE,
-                                RequestTraceSpan.SpanContextRelationshipType.FollowsFrom);
-                    } else {
-                        requestContext.getHeaders().add(PropagationHeaders.PROPAGATED_RELATIONSHIP_TYPE,
-                                RequestTraceSpan.SpanContextRelationshipType.ChildOf);
-                    }
-                }
-            }
-        }
-
-        // ***** OpenTracing Instrumentation *****
-        // Check if we should trace this client call
-        if (openTelemetryService != null && openTelemetryService.isEnabled() && shouldTrace(requestContext)) {
-            // Get or create the tracer instance for this application
-            final Tracer tracer = payaraTracingServices.getActiveTracer();
+        // One lookup: the context says whether this client call is traced, and the tracer and propagators come from
+        // the same SDK
+        TelemetryContext telemetry = openTelemetryService == null ? null : openTelemetryService.getCurrentContext();
+        if (telemetry != null) {
+            final Tracer tracer = telemetry.tracer();
 
             // Build a span with the required MicroProfile Telemetry attributes
             SpanBuilder spanBuilder = tracer.spanBuilder(requestContext.getMethod())
-                    .setAttribute(SemanticAttributes.HTTP_URL, requestContext.getUri().toString())
-                    .setAttribute(SemanticAttributes.HTTP_METHOD, requestContext.getMethod())
-                    .setAttribute(SemanticAttributes.NET_PEER_NAME, requestContext.getUri().getHost())
-                    .setAttribute("component", "jaxrs")
-                    .setAttribute("span.kind", "client")
+                    .setAttribute(UrlAttributes.URL_FULL, requestContext.getUri().toString())
+                    .setAttribute(HttpAttributes.HTTP_REQUEST_METHOD, requestContext.getMethod())
+                    .setAttribute(ServerAttributes.SERVER_ADDRESS, requestContext.getUri().getHost())
+                    .setAttribute("payara.subsystem", "jakarta-rest")
                     .setSpanKind(SpanKind.CLIENT);
 
             if (requestContext.getUri().getPort() != -1) {
-                spanBuilder.setAttribute(SemanticAttributes.NET_PEER_PORT, (long)requestContext.getUri().getPort());
+                spanBuilder.setAttribute(ServerAttributes.SERVER_PORT, (long)requestContext.getUri().getPort());
             }
 
             // Get the propagated span context from the request if present
             // This is required to account for asynchronous client requests
-            var parentSpanContext = (Context) requestContext.getProperty(PropagationHeaders.TELEMETRY_PROPAGATED_SPANCONTEXT);
+            var parentSpanContext = (Context) requestContext.getProperty(TELEMETRY_PROPAGATED_SPANCONTEXT);
             if (parentSpanContext != null) {
                 spanBuilder.setParent(parentSpanContext);
             } else {
@@ -139,7 +109,7 @@ public class JaxrsClientRequestTelemetryFilter implements ClientRequestFilter, C
             Span span = spanBuilder.startSpan();
             requestContext.setProperty(PropagationHelper.class.getName(), PropagationHelper.start(span, parentSpanContext));
             // Inject the active span context for propagation
-            openTelemetryService.getCurrentSdk().getPropagators().getTextMapPropagator().inject(
+            telemetry.sdk().getPropagators().getTextMapPropagator().inject(
                     Context.current(), requestContext, (clientRequestContext, s, s1) -> clientRequestContext.getHeaders().put(s, Collections.singletonList(s1))
             );
         }
@@ -147,7 +117,7 @@ public class JaxrsClientRequestTelemetryFilter implements ClientRequestFilter, C
 
     @Override
     public void filter(ClientRequestContext requestContext, ClientResponseContext responseContext) throws IOException {
-        // If request tracing is enabled, and there's a trace actually in progress, add info about method
+        // If the client call is being traced, add info about the response
         if (requestContext.hasProperty(PropagationHelper.class.getName())) {
             // Get the active span from the application's tracer instance
             var helper = (PropagationHelper)requestContext.getProperty(PropagationHelper.class.getName());
@@ -159,14 +129,11 @@ public class JaxrsClientRequestTelemetryFilter implements ClientRequestFilter, C
 
             // Get the response status and add it to the active span
             Response.StatusType statusInfo = responseContext.getStatusInfo();
-            activeSpan.setAttribute(SemanticAttributes.HTTP_STATUS_CODE, statusInfo.getStatusCode());
+            activeSpan.setAttribute(HttpAttributes.HTTP_RESPONSE_STATUS_CODE, statusInfo.getStatusCode());
 
             // If the response status is an error, add error info to the active span
             if (statusInfo.getFamily() == Response.Status.Family.CLIENT_ERROR || statusInfo.getFamily() == Response.Status.Family.SERVER_ERROR) {
-                activeSpan.setAttribute("error", true);
                 activeSpan.setStatus(StatusCode.ERROR);
-                activeSpan.addEvent(SemanticAttributes.EXCEPTION_EVENT_NAME,
-                        Attributes.of(SemanticAttributes.EXCEPTION_TYPE, statusInfo.getFamily().name()));
             }
             helper.end();
             helper.close();

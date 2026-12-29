@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 package org.glassfish.web.admin.monitor;
 
 import java.util.logging.Level;
@@ -62,7 +62,7 @@ import org.glassfish.web.admin.LogFacade;
 @AMXMetadata(type="servlet-instance-mon", group="monitoring")
 @ManagedObject
 @Description("Web Container Servlet Instance Statistics")
-public class ServletInstanceStatsProvider {
+public class ServletInstanceStatsProvider implements ServletProbeProvider {
 
     private static final Logger logger = LogFacade.getLogger();
 
@@ -172,7 +172,7 @@ public class ServletInstanceStatsProvider {
         return requestCount;
     }
 
-    @ProbeListener("glassfish:web:servlet:beforeServiceEvent")
+    @Override
     public void beforeServiceEvent(
                     @ProbeParam("servletName") String servletName,
                     @ProbeParam("appName") String appName,
@@ -188,7 +188,7 @@ public class ServletInstanceStatsProvider {
         }   
     }
 
-    @ProbeListener("glassfish:web:servlet:afterServiceEvent")
+    @Override
     public void afterServiceEvent(
                     @ProbeParam("servletName") String servletName,
                     @ProbeParam("responseStatus") int responseStatus,

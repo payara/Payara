@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.webservices;
 
@@ -46,12 +46,8 @@ import static jakarta.xml.ws.http.HTTPBinding.HTTP_BINDING;
 import static org.glassfish.webservices.LogUtils.SERVLET_ENDPOINT_FAILURE;
 
 import java.io.IOException;
-import java.net.URI;
 import java.text.MessageFormat;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.Enumeration;
-import java.util.List;
 import java.util.logging.Logger;
 
 import jakarta.servlet.ServletConfig;
@@ -62,9 +58,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.xml.ws.WebServiceException;
 import jakarta.xml.ws.http.HTTPBinding;
 
-import org.glassfish.external.probe.provider.annotations.Probe;
-import org.glassfish.external.probe.provider.annotations.ProbeParam;
-import org.glassfish.external.probe.provider.annotations.ProbeProvider;
 import org.glassfish.internal.api.Globals;
 import org.glassfish.webservices.monitoring.Endpoint;
 import org.glassfish.webservices.monitoring.WebServiceEngineImpl;
@@ -79,8 +72,7 @@ import com.sun.enterprise.deployment.WebServicesDescriptor;
 import com.sun.xml.ws.api.server.Adapter;
 import com.sun.xml.ws.transport.http.servlet.ServletAdapter;
 
-import fish.payara.notification.requesttracing.RequestTraceSpan;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
+
 
 /**
  * The JAX-WS dispatcher servlet.
@@ -88,7 +80,6 @@ import fish.payara.nucleus.requesttracing.RequestTracingService;
  * @author Bhakti Mehta
  * @author Rama Pulavarthi
  */
-@ProbeProvider(moduleProviderName = "glassfish", moduleName = "webservices", probeProviderName = "servlet-109")
 public class JAXWSServlet extends HttpServlet {
 
     private static final long serialVersionUID = 304728296263071933L;
@@ -99,7 +90,6 @@ public class JAXWSServlet extends HttpServlet {
     private transient WebServiceEngineImpl wsEngine_;
     private boolean wsdlExposed = true;
     private String urlPattern;
-    private RequestTracingService requestTracing;
 
     @Override
     public void init(ServletConfig servletConfig) throws ServletException {
@@ -155,44 +145,33 @@ public class JAXWSServlet extends HttpServlet {
 
             throw new ServletException(t);
         }
-
-        requestTracing = Globals.get(RequestTracingService.class);
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException {
-        startedEvent(endpoint.getEndpointAddressPath());
-
         if ("Tester".equalsIgnoreCase(request.getQueryString()) && !(HTTPBinding.HTTP_BINDING.equals(endpoint.getProtocolBinding()))) {
             Endpoint endpt = wsEngine_.getEndpoint(request.getServletPath());
             if (endpt != null && Boolean.parseBoolean(endpt.getDescriptor().getDebugging())) {
                 WebServiceTesterServlet.invoke(request, response, endpt.getDescriptor());
-                endedEvent(endpoint.getEndpointAddressPath());
                 return;
             }
         }
 
         // Lookup registered URLs and get the appropriate adapter;
         // pass control to the adapter
-        RequestTraceSpan span = null;
+        // Note: the OTel SERVER span for this request is owned by StandardWrapper (via OtelSupport)
+        // since servlet-based JAX-WS endpoints are deployed inside a WAR and go through the normal
+        // servlet pipeline. No additional span management is needed here.
         try {
             ServletAdapter targetEndpoint = (ServletAdapter) getEndpointFor(request);
             if (targetEndpoint != null) {
-                if (requestTracing.isRequestTracingEnabled()) {
-                    span = constructWsRequestSpan(request, targetEndpoint.getAddress());
-                }
                 targetEndpoint.handle(getServletContext(), request, response);
             } else {
                 throw new ServletException("Service not found");
             }
         } catch (Throwable t) {
             throw new ServletException(t);
-        } finally {
-            if (requestTracing.isRequestTracingEnabled() && span != null) {
-                requestTracing.traceSpan(span);
-            }
         }
-        endedEvent(endpoint.getEndpointAddressPath());
     }
 
     @Override
@@ -242,32 +221,6 @@ public class JAXWSServlet extends HttpServlet {
         synchronized (this) {
             wsEngine_.removeHandler(endpoint);
         }
-    }
-
-    private RequestTraceSpan constructWsRequestSpan(HttpServletRequest httpServletRequest, URI uri) {
-        RequestTraceSpan span = new RequestTraceSpan("processSoapWebserviceRequest");
-        span.addSpanTag("URI", uri.toString());
-        span.addSpanTag("URL", httpServletRequest.getRequestURL().toString());
-        Enumeration<String> headerNames = httpServletRequest.getHeaderNames();
-
-        while (headerNames.hasMoreElements()) {
-            String headerName = headerNames.nextElement();
-            List<String> headers = Collections.list(httpServletRequest.getHeaders(headerName));
-            span.addSpanTag(headerName, headers.toString());
-        }
-        span.addSpanTag("Method", httpServletRequest.getMethod());
-
-        return span;
-    }
-
-    @Probe(name = "startedEvent")
-    private void startedEvent(@ProbeParam("endpointAddress") String endpointAddress) {
-
-    }
-
-    @Probe(name = "endedEvent")
-    private void endedEvent(@ProbeParam("endpointAddress") String endpointAddress) {
-
     }
 
     private Adapter getEndpointFor(HttpServletRequest request) {

@@ -40,7 +40,7 @@
     holder.
 
 -->
-<!-- Portions Copyright 2016-2025 Payara Foundation and/or its affiliates -->
+<!-- Portions Copyright 2016-2026 Payara Foundation and/or its affiliates -->
 <!-- Payara Foundation and/or its affiliates elects to include this software in this distribution under the GPL Version 2 license. -->
 
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd"> <modelVersion>4.0.0</modelVersion>
@@ -48,7 +48,7 @@
     <parent>
         <groupId>fish.payara.server.internal.ejb</groupId>
         <artifactId>ejb</artifactId>
-        <version>7.2026.5-SNAPSHOT</version>
+        <version>7.2027.1-SNAPSHOT</version>
     </parent>
 
     <artifactId>ejb-container</artifactId>
@@ -87,15 +87,31 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>fish.payara.server.internal.flashlight</groupId>
+                            <artifactId>flashlight-dispatch-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.glassfish.annotations</groupId>
+                            <artifactId>logging-annotation-processor</artifactId>
+                            <version>${logging-annotation-processor.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
                     <archive>
                         <manifestEntries>
-                            <probe-provider-class-names>
-                                org.glassfish.ejb.security.application.EjbSecurityProbeProvider
-                            </probe-provider-class-names>
+                            <probe-provider-class-names>org.glassfish.ejb.security.application.EjbSecurityProbeProvider,com.sun.ejb.monitoring.probes.EjbMonitoringProbeProvider,com.sun.ejb.monitoring.probes.EjbTimedObjectProbeProvider,com.sun.ejb.monitoring.probes.EjbCacheProbeProvider,com.sun.ejb.monitoring.probes.EjbPoolProbeProvider</probe-provider-class-names>
                         </manifestEntries>
                     </archive>
                 </configuration>
@@ -245,13 +261,8 @@
         </dependency>
         <dependency>
             <groupId>fish.payara.server.internal.payara-modules</groupId>
-            <artifactId>opentracing-adapter</artifactId>
+            <artifactId>opentelemetry-tracing-starter</artifactId>
             <version>${project.version}</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.opentracing</groupId>
-            <artifactId>opentracing-api</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -261,6 +272,28 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>fish.payara.server.internal.flashlight</groupId>
+            <artifactId>flashlight-framework</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>fish.payara.server.internal.flashlight</groupId>
+            <artifactId>flashlight-dispatch-generator</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk-testing</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

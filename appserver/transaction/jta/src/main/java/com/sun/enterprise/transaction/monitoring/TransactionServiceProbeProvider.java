@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.transaction.monitoring;
 
 import org.glassfish.external.probe.provider.annotations.*;
@@ -49,20 +51,20 @@ import org.glassfish.gmbal.Description;
  * @author Marina Vatkina
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="transaction", probeProviderName="transaction-service")
-public class TransactionServiceProbeProvider {
+public interface TransactionServiceProbeProvider {
 
     @Probe(name="activated")
-    public void transactionActivatedEvent() {}
+    default void transactionActivatedEvent() {}
 
     @Probe(name="deactivated")
-    public void transactionDeactivatedEvent() {}
+    default void transactionDeactivatedEvent() {}
 
     @Probe(name="committed")
-    public void transactionCommittedEvent() {}
+    default void transactionCommittedEvent() {}
 
     @Probe(name="rolledback")
-    public void transactionRolledbackEvent() {}
+    default void transactionRolledbackEvent() {}
 
     @Probe(name="freeze")
-    public void freezeEvent(@ProbeParam("isFrozen") boolean b) {}
+    default void freezeEvent(@ProbeParam("isFrozen") boolean b) {}
 }

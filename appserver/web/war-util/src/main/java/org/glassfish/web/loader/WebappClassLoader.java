@@ -60,7 +60,6 @@
 package org.glassfish.web.loader;
 
 import com.sun.appserv.BytecodePreprocessor;
-import com.sun.appserv.ClassLoaderUtil;
 import com.sun.appserv.server.util.PreprocessorUtil;
 import com.sun.enterprise.deployment.Application;
 import com.sun.enterprise.deployment.util.DOLUtils;
@@ -2038,9 +2037,6 @@ public class WebappClassLoader
             }
         }
 
-        // START SJSAS 6258619
-        ClassLoaderUtil.releaseLoader(this);
-        // END SJSAS 6258619
         CacheCleaner.clearCaches(this);
 
         synchronized(jarFilesLock) {
@@ -3031,7 +3027,6 @@ public class WebappClassLoader
     }
 
     private void extractResource(JarFile jarFile) {
-        byte[] buf = new byte[1024];
         Enumeration<JarEntry> entries = jarFile.entries();
         while (entries.hasMoreElements()) {
             JarEntry jarEntry2 = entries.nextElement();
@@ -3060,13 +3055,7 @@ public class WebappClassLoader
                 try {
                     is = jarFile.getInputStream(jarEntry2);
                     os = new FileOutputStream(resourceFile);
-                    while (true) {
-                        int n = is.read(buf);
-                        if (n <= 0) {
-                            break;
-                        }
-                        os.write(buf, 0, n);
-                    }
+                    is.transferTo(os);
                 } catch (IOException e) {
                     // Ignore
                 } finally {

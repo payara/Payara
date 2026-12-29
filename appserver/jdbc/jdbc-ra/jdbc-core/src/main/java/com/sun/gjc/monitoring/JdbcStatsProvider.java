@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright [2016-2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.monitoring;
 
@@ -47,7 +47,6 @@ import fish.payara.jdbc.stats.FrequentSQLTraceCache;
 import fish.payara.jdbc.stats.SlowSqlTrace;
 import fish.payara.jdbc.stats.SlowSqlTraceCache;
 import java.util.List;
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.impl.CountStatisticImpl;
@@ -68,7 +67,7 @@ import org.glassfish.resourcebase.resources.api.PoolInfo;
 @AMXMetadata(type="jdbcra-mon", group="monitoring")
 @ManagedObject
 @Description("JDBC RA Statistics")
-public class JdbcStatsProvider {
+public class JdbcStatsProvider implements StatementCacheProbeProvider, SQLTraceProbeProvider, StatementLeakProbeProvider {
 
     private ListStatisticImpl freqUsedSqlQueries = new ListStatisticImpl(
             "FreqUsedSqlQueries", "List",
@@ -114,7 +113,7 @@ public class JdbcStatsProvider {
      * Whenever statement cache is hit, increment numStatementCacheHit count.
      * @param poolName JdbcConnectionPool that has got a statement cache hit event.
      */
-    @ProbeListener(JdbcRAConstants.STATEMENT_CACHE_DOTTED_NAME + JdbcRAConstants.STATEMENT_CACHE_HIT)
+    @Override
     public void statementCacheHitEvent(@ProbeParam("poolName") String poolName,
                                        @ProbeParam("appName") String appName,
                                        @ProbeParam("moduleName") String moduleName
@@ -130,7 +129,7 @@ public class JdbcStatsProvider {
      * Whenever statement cache miss happens, increment numStatementCacheMiss count.
      * @param poolName JdbcConnectionPool that has got a statement cache miss event.
      */
-    @ProbeListener(JdbcRAConstants.STATEMENT_CACHE_DOTTED_NAME + JdbcRAConstants.STATEMENT_CACHE_MISS)
+    @Override
     public void statementCacheMissEvent(@ProbeParam("poolName") String poolName,
                                         @ProbeParam("appName") String appName,
                                         @ProbeParam("moduleName") String moduleName
@@ -154,7 +153,7 @@ public class JdbcStatsProvider {
      * @param moduleName
      * @param executionTime
      */
-    @ProbeListener(JdbcRAConstants.SQL_TRACING_DOTTED_NAME + JdbcRAConstants.TRACE_SQL)
+    @Override
     public void traceSQLEvent(
                                    @ProbeParam("poolName") String poolName,
                                    @ProbeParam("appName") String appName,
@@ -184,7 +183,7 @@ public class JdbcStatsProvider {
      * Whenever statement leak happens, increment numPotentialStatementLeak count.
      * @param poolName JdbcConnectionPool that has got a statement leak event.
      */
-    @ProbeListener(JdbcRAConstants.STATEMENT_LEAK_DOTTED_NAME + JdbcRAConstants.POTENTIAL_STATEMENT_LEAK)
+    @Override
     public void potentialStatementLeakEvent(
                                    @ProbeParam("poolName") String poolName,
                                    @ProbeParam("appName") String appName,

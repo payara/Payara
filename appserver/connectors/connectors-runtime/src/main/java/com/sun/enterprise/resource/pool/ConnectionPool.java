@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019-2021] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.resource.pool;
 
@@ -1642,14 +1642,7 @@ public class ConnectionPool implements ResourcePool, ConnectionLeakListener,
     }
 
     public void printConnectionLeakTrace(StringBuilder stackTrace) {
-        if (poolLifeCycleListener != null) {
-            String msg = localStrings.getStringWithDefault("monitoring.statistics", "Monitoring Statistics :");
-            stackTrace.append("\n");
-            stackTrace.append(msg);
-            stackTrace.append("\n");
-            //TODO : change toString() to a more specific method name
-            poolLifeCycleListener.toString(stackTrace);
-        }
+        // the stack trace of the caller is complete; there are no pool statistics to append
     }
 
     public void reclaimConnection(ResourceHandle handle) {

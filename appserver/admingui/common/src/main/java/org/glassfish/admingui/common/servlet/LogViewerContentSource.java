@@ -37,16 +37,20 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.admingui.common.servlet;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.StringTokenizer;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.core.Response;
 
 import org.glassfish.admingui.common.util.RestUtil;
@@ -81,21 +85,30 @@ public class LogViewerContentSource  implements DownloadServlet.ContentSource {
 
         HttpServletRequest request = (HttpServletRequest) ctx.getServletRequest();
         //http://localhost:4848/management/domain/view-log/?start=180427&instanceName=server
-        String restUrl = request.getParameter("restUrl");
         String start = request.getParameter("start");
         String instanceName = request.getParameter("instanceName");
 
         // Create the tmpFile
         InputStream tmpFile = null;
         try {
-            String endpoint = restUrl + "/view-log/";
+            String endpoint = request.getSession().getAttribute("REST_URL") + "/view-log/";
             Map<String, Object> attrsMap = new HashMap<String, Object>();
             attrsMap.put("start", start);
             attrsMap.put("instanceName", instanceName);
             Response cr = RestUtil.getRequestFromServlet(request, endpoint, attrsMap);
+            if (cr.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL &&
+                ctx.getServletResponse() instanceof HttpServletResponse httpServletResponse) {
+                httpServletResponse.setStatus(cr.getStatus());
+                var contentType = cr.getHeaderString("Content-Type");
+                if (contentType != null && contentType.startsWith("text/plain")) {
+                    return cr.readEntity(InputStream.class); // view-log (501)
+                }
+                return new ByteArrayInputStream(("Unable to view the log (HTTP " + cr.getStatus() + ").")
+                        .getBytes(StandardCharsets.UTF_8));
+            }
             Map<String, String> headers = new HashMap<String, String>();
             String xTextAppendNextHeader = cr.getHeaderString("X-Text-Append-Next");
-            if (!xTextAppendNextHeader.isEmpty()) {
+            if (xTextAppendNextHeader != null && !xTextAppendNextHeader.isEmpty()) {
                 StringTokenizer tokenizer = new StringTokenizer(xTextAppendNextHeader, ",");
                 if (tokenizer.hasMoreElements()) {
                     headers.put("X-Text-Append-Next", tokenizer.nextToken());

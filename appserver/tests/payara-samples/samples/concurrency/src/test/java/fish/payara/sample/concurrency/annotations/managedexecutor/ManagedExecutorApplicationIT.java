@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) [2022] Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2022-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -86,7 +86,7 @@ public class ManagedExecutorApplicationIT {
         JavaArchive ejbJar = ShrinkWrap.create(JavaArchive.class, "ejb-jar.jar")
                 .addClasses(ManagedExecutorDefinitionEJB.class, ManagedExecutorDefinitionEJBFromConfig.class)
                 .addAsManifestResource(EmptyAsset.INSTANCE, "beans.xml")
-                .addAsResource("ejb-jar.xml", "META-INF/ejb-jar.xml");
+                .addAsResource("payara-ejb-jar.xml", "META-INF/payara-ejb-jar.xml");
         System.out.println(ejbJar.toString(true));
         //Creating web module
         WebArchive webWar = ShrinkWrap.create(WebArchive.class, "test.war")
@@ -147,5 +147,4 @@ public class ManagedExecutorApplicationIT {
         }
         assertTrue(message.contains("Executor submitted"));
     }
-
 }

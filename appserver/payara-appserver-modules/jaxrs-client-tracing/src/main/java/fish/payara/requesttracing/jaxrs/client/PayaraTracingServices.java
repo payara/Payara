@@ -1,7 +1,7 @@
 /*
  *  DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- *  Copyright (c) 2020 Payara Foundation and/or its affiliates. All rights reserved.
+ *  Copyright (c) 2020-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  *  The contents of this file are subject to the terms of either the GNU
  *  General Public License Version 2 only ("GPL") or the Common Development
@@ -47,10 +47,6 @@ import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.internal.api.Globals;
 import org.glassfish.internal.deployment.Deployment;
 
-import fish.payara.nucleus.requesttracing.RequestTracingService;
-import fish.payara.opentracing.OpenTracingService;
-import io.opentracing.Tracer;
-
 /**
  * This is a class hiding internal mechanism of lookup of HK2 services. The
  * required services will be eagerly initialised using their service handles,
@@ -60,9 +56,6 @@ import io.opentracing.Tracer;
  * @author David Matejcek
  */
 public final class PayaraTracingServices {
-
-    private final RequestTracingService requestTracingService;
-    private final OpenTracingService openTracingService;
 
     private final InvocationManager invocationManager;
     private final Deployment deployment;
@@ -77,47 +70,21 @@ public final class PayaraTracingServices {
     public PayaraTracingServices() {
         final ServiceLocator baseServiceLocator = Globals.getStaticBaseServiceLocator();
 
-        requestTracingService = getFromServiceHandle(baseServiceLocator, RequestTracingService.class);
-        openTracingService = getFromServiceHandle(baseServiceLocator, OpenTracingService.class);
         invocationManager = getFromServiceHandle(baseServiceLocator, InvocationManager.class);
         deployment = getFromServiceHandle(baseServiceLocator, Deployment.class);
         openTelemetryService = getFromServiceHandle(baseServiceLocator, OpenTelemetryService.class);
     }
 
     /**
-     * @return true if the Request Tracing services are available and have been
-     *         initialised, or false if the services are not available.
+     * @return true if the OpenTelemetry service is available and has been
+     *         initialised, or false if the service is not available.
      */
     public boolean isTracingAvailable() {
-        return requestTracingService != null
-                && openTracingService != null
-                && openTelemetryService != null;
+        return openTelemetryService != null;
     }
 
     /**
-     * @return {@link RequestTracingService}, or null if the HK2 service couldn't be
-     *         initialised.
-     */
-    public RequestTracingService getRequestTracingService() {
-        if (isTracingAvailable()) {
-            return requestTracingService;
-        }
-        return null;
-    }
-
-    /**
-     * @return {@link OpenTracingService}, or null if the HK2 service couldn't be
-     *         initialised.
-     */
-    public OpenTracingService getOpenTracingService() {
-        if (isTracingAvailable()) {
-            return openTracingService;
-        }
-        return null;
-    }
-
-    /**
-     * @return {@link OpenTracingService}, or null if the HK2 service couldn't be
+     * @return {@link OpenTelemetryService}, or null if the HK2 service couldn't be
      *         initialised.
      */
     public OpenTelemetryService getOpenTelemetryService() {
@@ -147,21 +114,9 @@ public final class PayaraTracingServices {
      */
     public String getApplicationName() {
         if (isTracingAvailable()) {
-            return openTracingService.getApplicationName(invocationManager);
+            return openTelemetryService.getCurrentApplicationName();
         }
         return null;
-    }
-
-    /**
-     * @return actually active {@link Tracer} for the current application, or null
-     *         if the tracing service is not available.
-     */
-    public Tracer getActiveTracer() {
-        final String applicationName = getApplicationName();
-        if (applicationName == null || !isTracingAvailable()) {
-            return null;
-        }
-        return openTracingService.getTracer(applicationName);
     }
 
     /**

@@ -85,6 +85,7 @@ import org.glassfish.exousia.AuthorizationService;
 import org.glassfish.exousia.permissions.RolesToPermissionsTransformer;
 import org.glassfish.external.probe.provider.PluginPoint;
 import org.glassfish.external.probe.provider.StatsProviderManager;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.security.common.Role;
 
 import static com.sun.enterprise.security.common.AppservAccessController.privileged;
@@ -136,7 +137,7 @@ public final class EJBSecurityManager implements SecurityManager {
 
     private final InvocationManager invocationManager;
     private final EJBSecurityManagerFactory securityManagerFactory;
-    private final EjbSecurityProbeProvider probeProvider = new EjbSecurityProbeProvider();
+    private final EjbSecurityProbeProvider probeProvider = ProbeDispatchers.get(EjbSecurityProbeProvider.class);
     private static volatile EjbSecurityStatsProvider ejbStatsProvider;
 
     private final AuthorizationService authorizationService;

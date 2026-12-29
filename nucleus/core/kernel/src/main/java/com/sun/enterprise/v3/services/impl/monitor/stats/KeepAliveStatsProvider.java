@@ -38,9 +38,11 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.v3.services.impl.monitor.stats;
 
-import org.glassfish.external.probe.provider.annotations.ProbeListener;
+import com.sun.enterprise.v3.services.impl.monitor.probes.KeepAliveProbeProvider;
 import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.statistics.CountStatistic;
 import org.glassfish.external.statistics.annotations.Reset;
@@ -59,7 +61,7 @@ import org.glassfish.grizzly.http.KeepAlive;
 @AMXMetadata(type = "keep-alive-mon", group = "monitoring")
 @ManagedObject
 @Description("Keep-Alive Statistics")
-public class KeepAliveStatsProvider implements StatsProvider {
+public class KeepAliveStatsProvider implements StatsProvider, KeepAliveProbeProvider {
 
     private final String name;
     protected final CountStatisticImpl maxRequestsCount = new CountStatisticImpl("MaxRequests", "count", "Maximum number of requests allowed on a single keep-alive connection");
@@ -138,7 +140,7 @@ public class KeepAliveStatsProvider implements StatsProvider {
         return timeoutsCount;
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:setMaxCountRequestsEvent")
+    @Override
     public void setMaxCountRequestsEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("maxRequests") int max) {
@@ -147,7 +149,7 @@ public class KeepAliveStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:setTimeoutInSecondsEvent")
+    @Override
     public void setTimeoutInSecondsEvent(
             @ProbeParam("listenerName") String listenerName,
             @ProbeParam("timeoutInSeconds") int timeoutInSeconds) {
@@ -156,7 +158,7 @@ public class KeepAliveStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountConnectionsEvent")
+    @Override
     public void incrementCountConnectionsEvent(@ProbeParam("listenerName") String listenerName) {
         if (name.equals(listenerName)) {
             keepAliveConnectionsCount.increment();
@@ -164,35 +166,35 @@ public class KeepAliveStatsProvider implements StatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:decrementCountConnectionsEvent")
+    @Override
     public void decrementCountConnectionsEvent(@ProbeParam("listenerName") String listenerName) {
         if (name.equals(listenerName)) {
             keepAliveConnectionsCount.decrement();
         }
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountFlushesEvent")
+    @Override
     public void incrementCountFlushesEvent(@ProbeParam("listenerName") String listenerName) {
 //        if (name.equals(listenerName)) {
 //            flushesCount.increment();
 //        }
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountHitsEvent")
+    @Override
     public void incrementCountHitsEvent(@ProbeParam("listenerName") String listenerName) {
         if (name.equals(listenerName)) {
             hitsCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountRefusalsEvent")
+    @Override
     public void incrementCountRefusalsEvent(@ProbeParam("listenerName") String listenerName) {
         if (name.equals(listenerName)) {
             refusalsCount.increment();
         }
     }
 
-    @ProbeListener("glassfish:kernel:connections-keep-alive:incrementCountTimeoutsEvent")
+    @Override
     public void incrementCountTimeoutsEvent(@ProbeParam("listenerName") String listenerName) {
         if (name.equals(listenerName)) {
             timeoutsCount.increment();

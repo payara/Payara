@@ -43,6 +43,7 @@ package com.sun.enterprise.v3.admin.cluster;
 
 import com.sun.enterprise.admin.remote.RemoteRestAdminCommand;
 import com.sun.enterprise.admin.remote.ServerRemoteRestAdminCommand;
+import com.sun.enterprise.admin.util.InstanceStateService;
 import com.sun.enterprise.admin.util.RemoteInstanceCommandHelper;
 import com.sun.enterprise.admin.util.TimeoutParamDefaultCalculator;
 import com.sun.enterprise.config.serverbeans.Node;
@@ -53,6 +54,7 @@ import com.sun.enterprise.util.StringUtils;
 import com.sun.enterprise.v3.admin.StopServer;
 import jakarta.inject.Inject;
 import org.glassfish.api.ActionReport;
+import org.glassfish.api.admin.InstanceState;
 import org.glassfish.api.I18n;
 import org.glassfish.api.Param;
 import org.glassfish.api.admin.*;
@@ -108,12 +110,6 @@ public class StopInstanceCommand extends StopServer implements AdminCommand, Pos
 
     @Inject
     private ServerEnvironment env;
-
-    @Inject
-    IterableProvider<Node> nodeList;
-
-    @Inject
-    private ModulesRegistry registry;
 
     @Param(optional = true, defaultValue = "true")
     private Boolean force = true;
