@@ -48,7 +48,7 @@ import java.util.List;
  * Captures everything the {@link WorkflowEngine} needs to run a workflow: the
  * trigger method and its CDI event type, the {@code @Decision}/{@code @Action}
  * phases already in execution order, the optional {@code @Outcome} method, and
- * the {@code @HandleException} methods ordered most-specific-first.
+ * the {@code @OnException} methods ordered most-specific-first.
  */
 public class AgentMetadata {
     private final Class<?> agentClass;
@@ -57,7 +57,7 @@ public class AgentMetadata {
     private final Class<?> triggerEventType;      // CDI event type that starts the workflow
     private final List<PhaseMethod> sortedPhases; // @Decision + @Action in execution order
     private final Method outcomeMethod;           // null when the agent has no @Outcome
-    private final List<Method> exceptionHandlers; // @HandleException, most-specific first
+    private final List<Method> exceptionHandlers; // @OnException, most-specific first
 
     public AgentMetadata(Class<?> agentClass, String agentName, Method triggerMethod,
                          Class<?> triggerEventType, List<PhaseMethod> sortedPhases,

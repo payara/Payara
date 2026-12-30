@@ -39,6 +39,7 @@
  */
 package fish.payara.ai.agent.llm;
 
+import fish.payara.ai.agent.cdi.WorkflowScopeContext;
 import jakarta.ai.agent.LLMException;
 import jakarta.ai.agent.LargeLanguageModel;
 import jakarta.json.bind.Jsonb;
@@ -46,6 +47,7 @@ import jakarta.json.bind.JsonbBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -54,7 +56,7 @@ public class LargeLanguageModelImpl implements LargeLanguageModel {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\}");
     private final Jsonb jsonb = JsonbBuilder.create();
     private final LlmBackend backend;
-    private final List<LlmBackend.Turn> conversation = new ArrayList<>();
+    private static final Object CONVERSATION = new Object();
 
     public LargeLanguageModelImpl(LlmBackend backend) {
         this.backend = backend;
@@ -144,7 +146,9 @@ public class LargeLanguageModelImpl implements LargeLanguageModel {
             return s;
         }
         try {
-            return jsonb.toJson(obj);
+            String json = jsonb.toJson(obj);
+            // a value JSON-B writes as a JSON string (e.g. an enum) is substituted as plain text
+            return json.startsWith("\"") ? jsonb.fromJson(json, String.class) : json;
         } catch (Exception e) {
             throw new IllegalArgumentException("Cannot serialize parameter to JSON: " + obj, e);
         }
@@ -159,6 +163,7 @@ public class LargeLanguageModelImpl implements LargeLanguageModel {
     }
 
     private String callBackend(String prompt) {
+        List<LlmBackend.Turn> conversation = currentConversation();
         LlmBackend.Turn userTurn = new LlmBackend.Turn("user", prompt);
         conversation.add(userTurn);
         try {
@@ -172,5 +177,18 @@ public class LargeLanguageModelImpl implements LargeLanguageModel {
             conversation.remove(userTurn);
             throw new LLMException("LLM backend error", e);
         }
+    }
+
+    /**
+     * The conversation of the workflow active on this thread, so it ends with its
+     * workflow; outside a workflow every call starts a fresh conversation.
+     */
+    @SuppressWarnings("unchecked")
+    private static List<LlmBackend.Turn> currentConversation() {
+        Map<Object, Object> attributes = WorkflowScopeContext.currentAttributes();
+        if (attributes == null) {
+            return new ArrayList<>();
+        }
+        return (List<LlmBackend.Turn>) attributes.computeIfAbsent(CONVERSATION, key -> new ArrayList<>());
     }
 }

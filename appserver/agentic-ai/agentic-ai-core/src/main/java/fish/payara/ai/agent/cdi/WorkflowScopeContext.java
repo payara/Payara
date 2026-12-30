@@ -46,6 +46,8 @@ import jakarta.enterprise.context.spi.Contextual;
 import jakarta.enterprise.context.spi.CreationalContext;
 
 import java.lang.annotation.Annotation;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -57,10 +59,32 @@ import java.util.Map;
  * {@code @WorkflowScoped} beans. The context is activated before a workflow
  * starts and deactivated when it ends (see {@link WorkflowScopeManager}); while
  * inactive, any bean access raises {@link ContextNotActiveException}.
+ * <p>
+ * A phase may fire an event that starts another workflow on the same thread.
+ * Each activation therefore pushes its own frame onto a per-thread stack: the
+ * nested workflow gets fresh beans and attributes, and deactivating it pops its
+ * frame and leaves the enclosing workflow's frame intact.
  */
 public class WorkflowScopeContext implements AlterableContext {
-    private static final ThreadLocal<Map<Contextual<?>, BeanInstance<?>>> STORE =
-            new ThreadLocal<>();
+    private static final ThreadLocal<Deque<Frame>> FRAMES = new ThreadLocal<>();
+
+    /**
+     * The beans and attributes of one workflow execution.
+     */
+    private record Frame(Map<Contextual<?>, BeanInstance<?>> beans, Map<Object, Object> attributes) {
+        Frame() {
+            this(new HashMap<>(), new HashMap<>());
+        }
+    }
+
+    /**
+     * Returns the attributes of the innermost workflow active on this thread, or
+     * {@code null} when no workflow is active.
+     */
+    public static Map<Object, Object> currentAttributes() {
+        Frame frame = currentFrame();
+        return frame == null ? null : frame.attributes();
+    }
 
     @Override
     public Class<? extends Annotation> getScope() {
@@ -76,10 +100,9 @@ public class WorkflowScopeContext implements AlterableContext {
      */
     @Override
     public <T> T get(Contextual<T> contextual, CreationalContext<T> creationalContext) {
-        checkActive();
-        Map<Contextual<?>, BeanInstance<?>> map = STORE.get();
+        Map<Contextual<?>, BeanInstance<?>> map = currentBeans();
         BeanInstance<T> existing = (BeanInstance<T>) map.get(contextual);
-        if (existing != null) { 
+        if (existing != null) {
             return existing.instance;
         }
         T instance = contextual.create(creationalContext);
@@ -89,53 +112,72 @@ public class WorkflowScopeContext implements AlterableContext {
 
     @Override
     public <T> T get(Contextual<T> contextual) {
-        checkActive();
-        BeanInstance<T> bi = (BeanInstance<T>) STORE.get().get(contextual);
+        BeanInstance<T> bi = (BeanInstance<T>) currentBeans().get(contextual);
         return bi == null ? null : bi.instance;
     }
 
     @Override
     public boolean isActive() {
-        return STORE.get() != null;
+        return currentFrame() != null;
     }
 
     @Override
     public void destroy(Contextual<?> contextual) {
-        Map<Contextual<?>, BeanInstance<?>> map = STORE.get();
-        if (map == null) {
+        Frame frame = currentFrame();
+        if (frame == null) {
             return;
         }
-        BeanInstance<?> bi = map.remove(contextual);
+        BeanInstance<?> bi = frame.beans().remove(contextual);
         if (bi != null) {
             bi.destroy();
         }
     }
 
     /**
-     * Activates a fresh, empty workflow context for the current thread. Must be
-     * called before a workflow starts using {@code @WorkflowScoped} beans.
+     * Activates a fresh, empty workflow context for the current thread, nested
+     * inside the workflow already active on it, if any. Must be called before a
+     * workflow starts using {@code @WorkflowScoped} beans.
      */
     void activate() {
-        STORE.set(new HashMap<>());
+        Deque<Frame> frames = FRAMES.get();
+        if (frames == null) {
+            frames = new ArrayDeque<>();
+            FRAMES.set(frames);
+        }
+        frames.push(new Frame());
     }
 
     /**
-     * Destroys every bean held in the current workflow context (invoking their
-     * {@code @PreDestroy} callbacks) and detaches the context from the thread.
-     * Called when the workflow ends, on success or failure.
+     * Destroys every bean held in the innermost workflow context (invoking their
+     * {@code @PreDestroy} callbacks) and detaches it from the thread, making the
+     * enclosing workflow's context current again. Called when the workflow ends,
+     * on success or failure.
      */
     void deactivate() {
-        Map<Contextual<?>, BeanInstance<?>> map = STORE.get();
-        if (map != null) {
-            map.values().forEach(BeanInstance::destroy);
-            STORE.remove();
+        Deque<Frame> frames = FRAMES.get();
+        if (frames == null) {
+            return;
+        }
+        Frame frame = frames.poll();
+        if (frame != null) {
+            frame.beans().values().forEach(BeanInstance::destroy);
+        }
+        if (frames.isEmpty()) {
+            FRAMES.remove();
         }
     }
 
-    private void checkActive() {
-        if (!isActive()) {
+    private static Frame currentFrame() {
+        Deque<Frame> frames = FRAMES.get();
+        return frames == null ? null : frames.peek();
+    }
+
+    private Map<Contextual<?>, BeanInstance<?>> currentBeans() {
+        Frame frame = currentFrame();
+        if (frame == null) {
             throw new ContextNotActiveException(
                     "WorkflowScoped context is not active on this thread");
         }
+        return frame.beans();
     }
 }

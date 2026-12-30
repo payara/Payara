@@ -65,6 +65,9 @@ import jakarta.validation.executable.ExecutableValidator;
  */
 public class WorkflowEngine {
 
+    /** Returned by {@link #invokeStep} when a phase failed and a handler recovered. */
+    private static final Object RECOVERED = new Object();
+
     private final BeanManager beanManager;
     private final WorkflowScopeManager workflowScopeManager;
     private final ParameterResolver parameterResolver;
@@ -86,8 +89,9 @@ public class WorkflowEngine {
      * receive it by type. A {@code @Decision} that signals failure (see
      * {@link #shouldContinue(Object)}) stops the workflow without running the
      * remaining phases or the outcome. Any exception thrown by a phase is routed
-     * to a matching {@code @HandleException} method; if none handles it, the
-     * exception is rethrown to the container.
+     * to a matching {@code @OnException} method. When the handler returns
+     * normally the workflow continues with the next phase; if no handler matches,
+     * or the handler throws, the exception propagates to the container.
      *
      * @param agentMetadata the discovered metadata describing the agent's phases
      * @param triggerEvent  the CDI event that started the workflow, seeded into
@@ -100,21 +104,20 @@ public class WorkflowEngine {
             workflowContext.add(triggerEvent);
         }
 
-        Object agentInstance = null;
-        LargeLanguageModel llm = null;
-
-        // Track whether @Outcome was attempted so we do not re-invoke it after handler
-        // recovery when it was @Outcome itself that threw the original exception.
-        boolean outcomeAttempted = false;
         try {
-            agentInstance = resolveBean(agentMetadata.getAgentClass());
-            llm = resolveBean(LargeLanguageModel.class);
+            Object agentInstance = resolveBean(agentMetadata.getAgentClass());
+            LargeLanguageModel llm = resolveBean(LargeLanguageModel.class);
 
-            Object triggerResult = invokePhase(agentMetadata.getTriggerMethod(), agentInstance, workflowContext, llm, null);
-            workflowContext.add(triggerResult);
+            Object triggerResult = invokeStep(agentMetadata, agentMetadata.getTriggerMethod(), agentInstance, workflowContext, llm);
+            if (triggerResult != RECOVERED) {
+                workflowContext.add(triggerResult);
+            }
 
             for (PhaseMethod phase : agentMetadata.getSortedPhases()) {
-                Object result = invokePhase(phase.getMethod(), agentInstance, workflowContext, llm, null);
+                Object result = invokeStep(agentMetadata, phase.getMethod(), agentInstance, workflowContext, llm);
+                if (result == RECOVERED) {
+                    continue;
+                }
                 if (phase.getType() == PhaseType.DECISION) {
                     if (!shouldContinue(result))  {
                        return;
@@ -126,30 +129,7 @@ public class WorkflowEngine {
             }
 
             if (agentMetadata.getOutcomeMethod() != null) {
-                outcomeAttempted = true;
-                invokePhase(agentMetadata.getOutcomeMethod(), agentInstance, workflowContext, llm, null);
-            }
-        } catch (Exception e) {
-            Throwable cause = unwrap(e);
-            boolean handled = dispatchException(agentMetadata, agentInstance, workflowContext, llm, cause);
-            if (!handled) {
-                if (cause instanceof RuntimeException re)  {
-                  throw re;
-               }
-                throw new RuntimeException(cause);
-            }
-            // Handler completed normally: run @Outcome as the recovery closure phase,
-            // but only if @Outcome was not the phase that originally threw.
-            if (!outcomeAttempted && agentMetadata.getOutcomeMethod() != null) {
-                try {
-                    invokePhase(agentMetadata.getOutcomeMethod(), agentInstance, workflowContext, llm, null);
-                } catch (Exception outcomeEx) {
-                    Throwable outcomeCause = unwrap(outcomeEx);
-                    if (outcomeCause instanceof RuntimeException re) { 
-                       throw re;
-                    }
-                    throw new RuntimeException(outcomeCause);
-                }
+                invokeStep(agentMetadata, agentMetadata.getOutcomeMethod(), agentInstance, workflowContext, llm);
             }
         } finally {
             workflowScopeManager.deactivate();
@@ -157,8 +137,34 @@ public class WorkflowEngine {
     }
 
     /**
+     * Invokes one workflow phase, routing an exception it throws to the matching
+     * {@code @OnException} method.
+     *
+     * @return the phase's result, or {@link #RECOVERED} when the phase threw and
+     *         a handler returned normally, so the workflow continues with the
+     *         next phase
+     * @throws RuntimeException the phase's exception when no handler matches,
+     *         or the handler's own exception
+     */
+    private Object invokeStep(AgentMetadata agentMetadata, Method method, Object agentInstance,
+                              WorkflowContext workflowContext, LargeLanguageModel llm) {
+        try {
+            return invokePhase(method, agentInstance, workflowContext, llm, null);
+        } catch (Exception e) {
+            Throwable cause = unwrap(e);
+            if (!dispatchException(agentMetadata, agentInstance, workflowContext, llm, cause)) {
+                if (cause instanceof RuntimeException re)  {
+                    throw re;
+                }
+                throw new RuntimeException(cause);
+            }
+            return RECOVERED;
+        }
+    }
+
+    /**
      * Routes a thrown exception to the most specific matching
-     * {@code @HandleException} method.
+     * {@code @OnException} method.
      * <p>
      * Among the handlers whose exception parameter is assignable from the thrown
      * exception, the one with the most specific (most derived) exception type is
@@ -206,7 +212,7 @@ public class WorkflowEngine {
      * {@link InvocationTargetException} so callers see the original cause.
      *
      * @param ex the in-flight exception, passed only when invoking a
-     *           {@code @HandleException} method; {@code null} otherwise
+     *           {@code @OnException} method; {@code null} otherwise
      * @return the phase's return value, or {@code null} for {@code void} phases
      */
     private Object invokePhase(Method method, Object instance, WorkflowContext ctx,
@@ -271,7 +277,7 @@ public class WorkflowEngine {
      *
      * @throws ConstraintViolationException if one or more parameters violate a
      *         constraint; the exception is routed to a matching
-     *         {@code @HandleException} method like any other failure
+     *         {@code @OnException} method like any other failure
      */
     private void validateParameters(Object instance, Method method, Object[] args) {
         if (executableValidator == null) {
