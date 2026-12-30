@@ -103,20 +103,14 @@ public class AgenticAIExtension implements Extension {
     private ValidatorFactory validatorFactory;
 
     /**
-     * Discovers and prepares each {@code @Agent} type during bean discovery.
+     * Collects each {@code @Agent} class, defaulting its scope to
+     * {@code @WorkflowScoped}.
      * <p>
-     * If the agent declares no scope, {@code @WorkflowScoped} is added as the
-     * default. The {@code @Observes} annotation is then removed from the
-     * {@code @Trigger} method so the CDI container does not invoke it directly;
-     * the engine's synthetic observer becomes the single entry point, which
-     * keeps the workflow context active across the whole run and avoids invoking
-     * the trigger twice.
+     * Removes {@code @Observes} from the {@code @Trigger} method, so the trigger
+     * runs once, through the engine's observer, not a second time by the container.
      * <p>
      * Performance optimization: only called for {@code @Agent} classes, i.e. in
      * agentic apps.
-     *
-     * @param processAnnotatedType the type being processed during bean discovery
-     * @param <X>                  the annotated type's Java type
      */
     <X> void processAgent(@Observes @WithAnnotations(Agent.class) ProcessAnnotatedType<X> processAnnotatedType) {
         var annotatedType = processAnnotatedType.getAnnotatedType();
