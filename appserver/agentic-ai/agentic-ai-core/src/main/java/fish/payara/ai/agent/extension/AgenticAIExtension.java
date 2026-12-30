@@ -160,17 +160,12 @@ public class AgenticAIExtension implements Extension {
     }
 
     /**
-     * Registers the {@code @WorkflowScoped} context and a synthetic observer for
-     * every discovered agent.
+     * Registers the {@code @WorkflowScoped} context and, for each agent, an
+     * observer that runs its workflow when the {@code @Trigger} event fires.
+     * Agents whose trigger has no event type are skipped.
      * <p>
-     * Each agent's observer listens for its {@code @Trigger} event type and, when
-     * the event fires, runs the complete workflow through the
-     * {@link WorkflowEngine}. Agents whose trigger declares no event type are
-     * skipped (reserved for future programmatic triggering).
-     * <p>
-     * Finally, when the application supplies no {@link LargeLanguageModel} of its
-     * own (see {@link #watchForLlm}), a default {@code @Dependent} LLM is
-     * registered so injection points resolve without ambiguity.
+     * Registers a default {@link LargeLanguageModel} if the app doesn't provide
+     * its own.
      * <p>
      * Performance optimization: the engine and validator are only created for
      * agentic apps. The LLM backend is created at deployment for agentic apps,
