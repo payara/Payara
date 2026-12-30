@@ -112,10 +112,8 @@ public class AgenticAIExtension implements Extension {
      * keeps the workflow context active across the whole run and avoids invoking
      * the trigger twice.
      * <p>
-     * The observer is restricted with {@link WithAnnotations} so the container
-     * only notifies it for {@code @Agent} types; without the restriction a
-     * {@code ProcessAnnotatedType} event would be fired for every class of every
-     * deployed application, which is a significant deployment-time cost.
+     * Performance optimization: only called for {@code @Agent} classes, i.e. in
+     * agentic apps.
      *
      * @param processAnnotatedType the type being processed during bean discovery
      * @param <X>                  the annotated type's Java type
@@ -172,16 +170,11 @@ public class AgenticAIExtension implements Extension {
      * <p>
      * Finally, when the application supplies no {@link LargeLanguageModel} of its
      * own (see {@link #watchForLlm}), a default {@code @Dependent} LLM is
-     * registered so injection points resolve without ambiguity. Its backend (and
-     * the MicroProfile Config lookup that selects it) is resolved lazily on first
-     * use, so applications that never inject an LLM pay nothing for it;
-     * applications with agents resolve it eagerly so an invalid LLM
-     * configuration still fails the deployment.
+     * registered so injection points resolve without ambiguity.
      * <p>
-     * The workflow engine and its Bean Validation support are only created when
-     * at least one {@code @Agent} was discovered, so applications without agents
-     * incur no deployment-time cost beyond registering the context and the
-     * default LLM bean.
+     * Performance optimization: the engine and validator are only created for
+     * agentic apps. The LLM backend is created at deployment for agentic apps,
+     * failing fast on a bad configuration.
      */
     void afterBeanDiscovery(@Observes AfterBeanDiscovery afterBeanDiscovery, BeanManager beanManager) {
         WorkflowScopeContext workflowScopeContext = new WorkflowScopeContext();
@@ -205,14 +198,13 @@ public class AgenticAIExtension implements Extension {
         }
 
         if (!appProvidesLlm) {
-            // captured now so MicroProfile Config resolves against this application
-            // regardless of which thread first requests the backend
+            // the backend may be created later on another thread, so remember whose config to read
             ClassLoader applicationClassLoader = Thread.currentThread().getContextClassLoader();
-            var memoized = new AtomicReference<LlmBackend>();
-            Supplier<LlmBackend> backend = () -> memoized.updateAndGet(existing -> existing != null ? existing
+            var llmBackend = new AtomicReference<LlmBackend>();
+            Supplier<LlmBackend> backend = () -> llmBackend.updateAndGet(existing -> existing != null ? existing
                     : LlmBackendFactory.create(ConfigProvider.getConfig(applicationClassLoader)));
             if (!agentClasses.isEmpty()) {
-                // apps with agents keep failing fast on an invalid LLM configuration
+                // fail the deployment on a bad LLM configuration
                 backend.get();
             }
             afterBeanDiscovery.addBean()
@@ -222,10 +214,6 @@ public class AgenticAIExtension implements Extension {
         }
     }
 
-    /**
-     * Releases the {@link ValidatorFactory} created for agent parameter
-     * validation, if any, when the application is undeployed.
-     */
     void beforeShutdown(@Observes BeforeShutdown beforeShutdown) {
         if (validatorFactory != null) {
             validatorFactory.close();
@@ -305,7 +293,6 @@ public class AgenticAIExtension implements Extension {
      * Builds the {@link ExecutableValidator} used to validate phase-method
      * parameters. Returns {@code null} when no Bean Validation provider is
      * available, in which case the engine simply skips parameter validation.
-     * The underlying factory is retained so it can be closed on shutdown.
      */
     private ExecutableValidator resolveExecutableValidator() {
         try {
