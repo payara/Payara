@@ -81,6 +81,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -173,7 +174,9 @@ public class AgenticAIExtension implements Extension {
      * own (see {@link #watchForLlm}), a default {@code @Dependent} LLM is
      * registered so injection points resolve without ambiguity. Its backend (and
      * the MicroProfile Config lookup that selects it) is resolved lazily on first
-     * use, so applications that never inject an LLM pay nothing for it.
+     * use, so applications that never inject an LLM pay nothing for it;
+     * applications with agents resolve it eagerly so an invalid LLM
+     * configuration still fails the deployment.
      * <p>
      * The workflow engine and its Bean Validation support are only created when
      * at least one {@code @Agent} was discovered, so applications without agents
@@ -202,7 +205,16 @@ public class AgenticAIExtension implements Extension {
         }
 
         if (!appProvidesLlm) {
-            Supplier<LlmBackend> backend = lazyBackend(Thread.currentThread().getContextClassLoader());
+            // captured now so MicroProfile Config resolves against this application
+            // regardless of which thread first requests the backend
+            ClassLoader applicationClassLoader = Thread.currentThread().getContextClassLoader();
+            var memoized = new AtomicReference<LlmBackend>();
+            Supplier<LlmBackend> backend = () -> memoized.updateAndGet(existing -> existing != null ? existing
+                    : LlmBackendFactory.create(ConfigProvider.getConfig(applicationClassLoader)));
+            if (!agentClasses.isEmpty()) {
+                // apps with agents keep failing fast on an invalid LLM configuration
+                backend.get();
+            }
             afterBeanDiscovery.addBean()
                     .types(LargeLanguageModel.class, Object.class)
                     .scope(Dependent.class)
@@ -219,33 +231,6 @@ public class AgenticAIExtension implements Extension {
             validatorFactory.close();
             validatorFactory = null;
         }
-    }
-
-    /**
-     * Returns a memoizing supplier that resolves the configured {@link LlmBackend}
-     * on first request. The application's class loader is captured at bean
-     * discovery time so MicroProfile Config resolves against the right
-     * application regardless of which thread first requests the backend.
-     */
-    private static Supplier<LlmBackend> lazyBackend(ClassLoader applicationClassLoader) {
-        return new Supplier<>() {
-            private volatile LlmBackend backend;
-
-            @Override
-            public LlmBackend get() {
-                LlmBackend result = backend;
-                if (result == null) {
-                    synchronized (this) {
-                        result = backend;
-                        if (result == null) {
-                            result = LlmBackendFactory.create(ConfigProvider.getConfig(applicationClassLoader));
-                            backend = result;
-                        }
-                    }
-                }
-                return result;
-            }
-        };
     }
 
     /**
