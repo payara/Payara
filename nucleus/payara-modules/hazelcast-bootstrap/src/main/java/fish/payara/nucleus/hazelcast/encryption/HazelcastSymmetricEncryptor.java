@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) [2020] Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2020-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+
 package fish.payara.nucleus.hazelcast.encryption;
 
 import com.hazelcast.core.HazelcastException;
@@ -62,6 +63,7 @@ import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.AlgorithmParameters;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
@@ -163,7 +165,7 @@ public class HazelcastSymmetricEncryptor {
         byte[] encryptedBytes = null;
         try {
             encryptedBytes = Files.readAllBytes(
-                    new File(serverEnvironment.getConfigDirPath() + File.separator + DATAGRID_KEY_FILE).toPath());
+                    Path.of(serverEnvironment.getConfigDirPath() + File.separator + DATAGRID_KEY_FILE));
         } catch (IOException ioe) {
             Logger.getLogger(HazelcastSymmetricEncryptor.class.getName()).log(Level.SEVERE,
                     "Error reading datagrid key, please check if it's accessible at expected location: "

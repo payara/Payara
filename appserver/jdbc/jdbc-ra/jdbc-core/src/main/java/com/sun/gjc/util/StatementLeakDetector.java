@@ -37,13 +37,14 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.util;
 
 import com.sun.enterprise.util.i18n.StringManager;
 import com.sun.gjc.monitoring.StatementLeakProbeProvider;
 import com.sun.logging.LogDomains;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.resourcebase.resources.api.PoolInfo;
 
 import java.sql.SQLException;
@@ -91,7 +92,7 @@ public class StatementLeakDetector {
         statementLeakTimeoutInMillis = leakTimeoutInMillis;
         statementLeakReclaim = leakReclaim;
         this.timer = timer;
-        stmtLeakProbeProvider = new StatementLeakProbeProvider();
+        stmtLeakProbeProvider = ProbeDispatchers.get(StatementLeakProbeProvider.class);
     }
 
     public void reset(boolean leakTracing, long leakTimeoutInMillis, boolean leakReclaim) {

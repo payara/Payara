@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) [2019-2021] Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2019-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -100,7 +100,7 @@ public class SetMonitoringConfiguration implements AdminCommand {
     @Param(optional = true, alias = "mbeanEnabled")
     private Boolean mbeansEnabled;
 
-    @Param(optional = true)
+    @Param(optional = true, obsolete = true)
     private Boolean dTraceEnabled;
 
     @Param(optional = true)
@@ -158,9 +158,6 @@ public class SetMonitoringConfiguration implements AdminCommand {
                     }
                     if (mbeansEnabled != null) {
                         monitorServiceConfigProxy.setMbeanEnabled(String.valueOf(mbeansEnabled));
-                    }
-                    if (dTraceEnabled != null) {
-                        monitorServiceConfigProxy.setMbeanEnabled(String.valueOf(dTraceEnabled));
                     }
 
                     actionReport.setActionExitCode(ActionReport.ExitCode.SUCCESS);
@@ -252,6 +249,9 @@ public class SetMonitoringConfiguration implements AdminCommand {
         }
 
         actionReport.setActionExitCode(ActionReport.ExitCode.SUCCESS);
+        if (dTraceEnabled != null) {
+            IgnoredOptions.warn(actionReport, "set-monitoring-configuration", "--dtraceenabled");
+        }
     }
 
     private void failureMessage(ActionReport actionReport) {

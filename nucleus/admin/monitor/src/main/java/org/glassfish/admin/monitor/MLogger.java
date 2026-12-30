@@ -37,6 +37,8 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package org.glassfish.admin.monitor;
 
 import java.util.logging.*;
@@ -158,20 +160,6 @@ public class MLogger {
     level = "SEVERE")
     public static final String unableToLoadProbeProvider = "NCLS-MNTG-00104";
     @LogMessageInfo(
-     message = "Unable to load the ProbeProvider",
-    comment = "see message",
-    cause = "see message",
-    action = "see message",
-    level = "SEVERE")
-    public static final String unableToProcessXMLProbeProvider = "NCLS-MNTG-00105";
-    @LogMessageInfo(
-     message = "Missing Module ({0})  From Xml Probe Providers",
-    comment = "see message",
-    cause = "see message",
-    action = "see message",
-    level = "SEVERE")
-    public static final String monitoringMissingModuleFromXmlProbeProviders = "NCLS-MNTG-00005";
-    @LogMessageInfo(
      message = "mbean-enabled flag is turned on. Enabling all the MBeans",
     comment = "see message",
     cause = "see message",
@@ -186,13 +174,6 @@ public class MLogger {
     level = "INFO")
     public static final String mbeanDisabled = "NCLS-MNTG-00110";
     @LogMessageInfo(
-     message = "dtrace-enabled flag is turned on/off. Enabling/Disabling DTrace",
-    comment = "see message",
-    cause = "see message",
-    action = "see message",
-    level = "INFO")
-    public static final String dtraceEnabled = "NCLS-MNTG-00111";
-    @LogMessageInfo(
      message = "monitoring-enabled flag is turned on. Enabling all the Probes and Stats",
     comment = "see message",
     cause = "see message",
@@ -206,4 +187,11 @@ public class MLogger {
     action = "see message",
     level = "INFO")
     public static final String monitoringDisabledLogMsg = "NCLS-MNTG-00113";
+    @LogMessageInfo(
+     message = "The option(s) {1} of the command {0} have no effect in this release and are ignored",
+    comment = "see message",
+    cause = "The options belonged to DTrace support, which has been removed; they are only accepted so that existing scripts keep working",
+    action = "Remove the option(s) from the command",
+    level = "WARNING")
+    public static final String IGNORED_OPTIONS = "NCLS-MNTG-00211";
 }

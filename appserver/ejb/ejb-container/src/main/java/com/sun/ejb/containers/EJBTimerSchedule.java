@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019-2021] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.containers;
 
@@ -150,6 +150,18 @@ public class EJBTimerSchedule extends TimerSchedule {
         }
 
         return s.toString();
+    }
+
+    // a cache for telemetry: not part of the schedule that is serialized (the Hazelcast timer store does)
+    private transient volatile String expressionText;
+
+    /** The calendar expression as text, for telemetry. Built once: the schedule does not change. */
+    String expressionText() {
+        String text = expressionText;
+        if (text == null) {
+            expressionText = text = EjbTelemetry.scheduleToString(getScheduleExpression());
+        }
+        return text;
     }
 
     public ScheduleExpression getScheduleExpression() {

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or affiliates
 
 package org.glassfish.admin.rest.generator.client;
 
@@ -254,14 +254,7 @@ public class JavaClientGenerator extends ClientGenerator {
             target.putNextEntry(entry);
             in = new BufferedInputStream(new FileInputStream(source));
 
-            byte[] buffer = new byte[1024];
-            while (true) {
-                int count = in.read(buffer);
-                if (count == -1) {
-                    break;
-                }
-                target.write(buffer, 0, count);
-            }
+            in.transferTo(target);
             target.closeEntry();
         } finally {
             if (in != null) {

@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package com.sun.ejb.monitoring.probes;
 
 import org.glassfish.external.probe.provider.annotations.*;
@@ -50,15 +52,15 @@ import org.glassfish.gmbal.Description;
  * @author Marina Vatkina
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="ejb", probeProviderName="timers")
-public class EjbTimedObjectProbeProvider {
+public interface EjbTimedObjectProbeProvider {
 
     @Probe(name="timerCreatedEvent")
-    public void ejbTimerCreatedEvent() {}
+    default void ejbTimerCreatedEvent() {}
 
     @Probe(name="timerRemovedEvent")
-    public void ejbTimerRemovedEvent() {}
+    default void ejbTimerRemovedEvent() {}
 
     @Probe(name="timerDeliveredEvent")
-    public void ejbTimerDeliveredEvent() {}
+    default void ejbTimerDeliveredEvent() {}
 
 }

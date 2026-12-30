@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- *    Copyright (c) [2018-2026] Payara Foundation and/or its affiliates. All rights reserved.
+ *    Copyright (c) 2018-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  *     The contents of this file are subject to the terms of either the GNU
  *     General Public License Version 2 only ("GPL") or the Common Development
@@ -39,7 +39,6 @@
  */
 package fish.payara.opentracing;
 
-import fish.payara.nucleus.requesttracing.RequestTracingService;
 import fish.payara.telemetry.service.OpenTelemetryBootstrap;
 import fish.payara.telemetry.service.PayaraTelemetryConstants;
 import io.opentelemetry.api.OpenTelemetry;
@@ -65,7 +64,6 @@ import org.glassfish.api.event.EventListener;
 import org.glassfish.api.event.Events;
 import org.glassfish.api.invocation.ComponentInvocation;
 import org.glassfish.api.invocation.InvocationManager;
-import org.glassfish.hk2.api.ServiceHandle;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.hk2.runlevel.RunLevel;
 import org.glassfish.internal.data.ApplicationInfo;
@@ -132,11 +130,27 @@ public class OpenTelemetryService implements EventListener {
      * @return true if OpenTelemetry is enabled on runtime level or in currently invoking application.
      */
     public boolean isEnabled() {
-        if (runtimeHandle != null) {
-            return true;
+        return getCurrentContext() != null;
+    }
+
+    /**
+     * Returns the active {@link TelemetryContext} for the runtime or current application,
+     * or {@code null} when OpenTelemetry is not active (including when there is no active
+     * application invocation or the application reverted to a no-op SDK).
+     */
+    public TelemetryContext getCurrentContext() {
+        OpenTelemetrySdkHandle handle = runtimeHandle;
+        if (handle == null) {
+            if (appTelemetries.isEmpty()) {
+                return null;
+            }
+            String appName = currentApplication();
+            if (appName == null) {
+                return null;
+            }
+            handle = appTelemetries.get(appName);
         }
-        String application = currentApplication();
-        return application != null && appTelemetries.containsKey(application);
+        return handle;
     }
 
     public Tracer getCurrentTracer() {
@@ -199,7 +213,9 @@ public class OpenTelemetryService implements EventListener {
             logger.log(Level.WARNING, "Runtime-level opentelemetry is configured, application configuration will be ignored");
             return;
         }
-        initializeApplication(currentApplication(), appConfig);
+        if (!initializeApplication(currentApplication(), appConfig)) {
+            return;
+        }
         // runtime telemetry is disabled and we provably have app telemetry enabled. We'll route GlobalTelemetry over to us.
         if (appSpecificTelemetry == null) {
             appSpecificTelemetry = new AppTelemetry();
@@ -297,7 +313,8 @@ public class OpenTelemetryService implements EventListener {
         }
         OpenTelemetrySdk runtimeSdk = openTelemetryBootstrap.getRuntimeSdk();
         if (runtimeSdk != null) {
-            this.runtimeHandle = new OpenTelemetrySdkHandle(runtimeSdk);
+            this.runtimeHandle = new OpenTelemetrySdkHandle(
+                    runtimeSdk, InstrumentationConfig.fromConfig(openTelemetryBootstrap.serverConfig()));
         }
     }
 
@@ -377,7 +394,6 @@ public class OpenTelemetryService implements EventListener {
      * Set up SDK to be used by application. The SDK instance will be configured using auto-configuration using contents of provided
      * Map, system properties and environment variables (in this precedence) if
      * <ul>
-     *     <li>Request tracing is enabled, additionally passing spans onto Payara Reuest Tracing; or</li>
      *     <li>Config properties contain {@code otel.sdk.disabled=false}; or</li>
      *     <li>System properties contain that property, or environment contains key {@code OTEL_SDK_DISABLED=false}</li>
      * </ul>
@@ -392,7 +408,7 @@ public class OpenTelemetryService implements EventListener {
      * <a href="https://github.com/open-telemetry/opentelemetry-java/blob/main/sdk-extensions/autoconfigure/README.md">Autoconfigure documentation</a>
      */
     private OpenTelemetrySdk createSdk(String applicationName, Config configProperties) {
-        if (isOtelEnabled(configProperties) || isPayaraTracingEnabled()) {
+        if (isOtelEnabled(configProperties)) {
             try {
                 return openTelemetryBootstrap.buildApplicationSdk(applicationName, configProperties, null);
             } catch (ConfigurationException ce) {
@@ -401,8 +417,7 @@ public class OpenTelemetryService implements EventListener {
                 // Do not prevent application from working when things go awry in telemetry config
             }
         }
-        //noop
-        return OpenTelemetrySdk.builder().build();
+        return null;
     }
 
     private boolean isOtelEnabled(Config configProperties) {
@@ -410,30 +425,24 @@ public class OpenTelemetryService implements EventListener {
     }
 
     /**
-     * Very carefully ask whether Payara Request Tracing service is enabled.
-     * The method might be invoked way sooner than it is appropriate time for request tracing to start,
-     * or in environments where it is not supported (App Client).
-     *
-     * @return True if the Request Tracing Service is enabled
-     */
-    private boolean isPayaraTracingEnabled() {
-        ServiceHandle<RequestTracingService> handle = locator.getServiceHandle(RequestTracingService.class);
-        return handle != null && handle.isActive() && handle.getService().isRequestTracingEnabled();
-    }
-
-    /**
      * Create new OpenTelemetry components for application. Shutdown previous ones if such already existed.
      *
      * @param applicationName
      * @param config application's MP Config instance
-     * @return
+     * @return {@code true} if an active SDK was created and registered; {@code false} when disabled or reverted to no-op
      */
-    private void initializeApplication(String applicationName, Config config) {
+    private boolean initializeApplication(String applicationName, Config config) {
         OpenTelemetrySdk sdk = createSdk(applicationName, config);
-        OpenTelemetrySdkHandle previous = appTelemetries.put(applicationName, new OpenTelemetrySdkHandle(sdk));
+        if (sdk == null) {
+            shutdown(applicationName);
+            return false;
+        }
+        OpenTelemetrySdkHandle handle = new OpenTelemetrySdkHandle(sdk, InstrumentationConfig.fromConfig(config));
+        OpenTelemetrySdkHandle previous = appTelemetries.put(applicationName, handle);
         if (previous != null) {
             previous.shutdown();
         }
+        return true;
     }
 
     @Deprecated
@@ -441,9 +450,11 @@ public class OpenTelemetryService implements EventListener {
         return currentApplication();
     }
 
-    static class OpenTelemetrySdkHandle {
+    static class OpenTelemetrySdkHandle implements TelemetryContext {
 
         private final OpenTelemetrySdk sdk;
+
+        private final InstrumentationConfig config;
 
         private Tracer tracer;
 
@@ -453,18 +464,21 @@ public class OpenTelemetryService implements EventListener {
 
         private DoubleHistogram requestDurationHistogram;
 
-        OpenTelemetrySdkHandle(OpenTelemetrySdk sdk) {
+        OpenTelemetrySdkHandle(OpenTelemetrySdk sdk, InstrumentationConfig config) {
             this.sdk = sdk;
+            this.config = config;
         }
 
-        Tracer tracer() {
+        @Override
+        public Tracer tracer() {
             if (this.tracer == null) {
                 this.tracer = sdk.getTracerProvider().get(INSTRUMENTATION_SCOPE_NAME);
             }
             return this.tracer;
         }
 
-        Meter meter() {
+        @Override
+        public Meter meter() {
             if (this.meter == null) {
                 this.meter = sdk.getMeterProvider().get(INSTRUMENTATION_SCOPE_NAME);
             }
@@ -495,8 +509,14 @@ public class OpenTelemetryService implements EventListener {
             return this.requestDurationHistogram;
         }
 
-        OpenTelemetrySdk sdk() {
+        @Override
+        public OpenTelemetrySdk sdk() {
             return sdk;
+        }
+
+        @Override
+        public InstrumentationConfig config() {
+            return config;
         }
 
         synchronized void shutdown() {

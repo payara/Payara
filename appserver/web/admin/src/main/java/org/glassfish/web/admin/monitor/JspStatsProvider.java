@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package org.glassfish.web.admin.monitor;
 
 import org.glassfish.external.statistics.CountStatistic;
@@ -59,7 +61,7 @@ import org.glassfish.gmbal.ManagedObject;
 @AMXMetadata(type="jsp-mon", group="monitoring")
 @ManagedObject
 @Description("Web Container JSP Statistics")
-public class JspStatsProvider {
+public class JspStatsProvider implements JspProbeProvider {
 
     private static final String JSP_COUNT_DESCRIPTION =
         "Number of active JSP pages";
@@ -122,7 +124,7 @@ public class JspStatsProvider {
         return jspErrorCount;
     }
     
-    @ProbeListener("glassfish:web:jsp:jspLoadedEvent")
+    @Override
     public void jspLoadedEvent(
             @ProbeParam("jspUri") String jspUri,
             @ProbeParam("appName") String appName,
@@ -136,7 +138,7 @@ public class JspStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:web:jsp:jspReloadedEvent")
+    @Override
     public void jspReloadedEvent(
             @ProbeParam("jspUri") String jspUri,
             @ProbeParam("appName") String appName,
@@ -146,7 +148,7 @@ public class JspStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:web:jsp:jspDestroyedEvent")
+    @Override
     public void jspDestroyedEvent(
             @ProbeParam("jspUri") String jspUri,
             @ProbeParam("appName") String appName,
@@ -159,7 +161,7 @@ public class JspStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:web:jsp:jspErrorEvent")
+    @Override
     public void jspErrorEvent(
             @ProbeParam("jspUri") String jspUri,
             @ProbeParam("appName") String appName,

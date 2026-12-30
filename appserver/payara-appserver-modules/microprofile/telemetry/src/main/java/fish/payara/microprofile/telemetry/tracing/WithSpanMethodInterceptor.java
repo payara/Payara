@@ -45,6 +45,7 @@ import fish.payara.opentracing.OpenTelemetryService;
 import fish.payara.opentracing.OtelRouteState;
 import fish.payara.opentracing.PropagationHelper;
 import fish.payara.requesttracing.jaxrs.client.PayaraTracingServices;
+import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.trace.Span;
@@ -81,6 +82,8 @@ public class WithSpanMethodInterceptor implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private static final Logger LOG = Logger.getLogger(WithSpanMethodInterceptor.class.getName());
+
+    private static final AttributeKey<String> CODE_FUNCTION_NAME = AttributeKey.stringKey("code.function.name");
 
     private static final Class[] HTTP_METHODS = //
             new Class[] {GET.class, POST.class, DELETE.class, PUT.class, HEAD.class, PATCH.class, OPTIONS.class};
@@ -135,7 +138,9 @@ public class WithSpanMethodInterceptor implements Serializable {
         SpanBuilder spanBuilder = openTelemetryService.getCurrentTracer()
                 .spanBuilder(getWithSpanValue(invocationContext, withSpan))
                 .setSpanKind(withSpan.kind())
-                .setAllAttributes(attributes);
+                .setAllAttributes(attributes)
+                .setAttribute(CODE_FUNCTION_NAME, invocationContext.getMethod().getDeclaringClass().getName()
+                        + "." + invocationContext.getMethod().getName());
         spanBuilder.setParent(Context.current());
         final var span = spanBuilder.startSpan();
 

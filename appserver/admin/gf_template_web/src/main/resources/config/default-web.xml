@@ -2,8 +2,8 @@
 <!--
    DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
   
-   Copyright (c) [2017-2025] Payara Foundation and/or its affiliates. All rights reserved.
-  
+   Copyright (c) 2017-2026 Payara Foundation and/or its affiliates. All rights reserved.
+
    The contents of this file are subject to the terms of either the GNU
    General Public License Version 2 only ("GPL") or the Common Development
    and Distribution License("CDDL") (collectively, the "License").  You
@@ -413,6 +413,12 @@
   <!--                                                                      -->
   <!--   passShellEnvironment Should the shell environment variables (if    -->
   <!--                        any) be passed to the CGI script? [false]     -->
+  <!--                                                                      -->
+  <!--   enableCmdLineArguments Should command line arguments be generated  -->
+  <!--                        from the query string (only when it contains  -->
+  <!--                        no '='), as per section 4.4 of RFC 3875? On   -->
+  <!--                        Windows each argument may only contain        -->
+  <!--                        letters, digits and _ - . \ / : [false]       -->
   <!--                                                                      -->
   <!--   stderrTimeout        The time (in milliseconds) to wait for the    -->
   <!--                        reading of stderr to complete before          -->

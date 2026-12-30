@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2018-2024 Payara Foundation and/or affiliates
+// Portions Copyright 2018-2026 Payara Foundation and/or affiliates
 
 /*
  * UtilHandlers.java
@@ -587,7 +587,9 @@ public class UtilHandlers {
         if (GuiUtil.isEmpty(scheme))
             scheme = "UTF-8";
         try{
-            String output=URLDecoder.decode(str, scheme);
+            String output = URLDecoder.decode(str, scheme);
+            // Neutralize EL introducers after decoding to close the double-URL-encoding bypass.
+            output = GuiUtil.neutralizeExpressionLanguage(output);
             handlerCtx.setOutputValue("output", output);
         }catch(UnsupportedEncodingException ex) {
             handlerCtx.setOutputValue("output", str);

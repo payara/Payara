@@ -55,7 +55,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2016-2021] [Payara Foundation and/or affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.apache.catalina.servlets;
 
@@ -76,6 +76,7 @@ import java.util.Hashtable;
 import java.util.Locale;
 import java.util.StringTokenizer;
 import java.util.Vector;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
@@ -307,6 +308,16 @@ public final class CGIServlet extends HttpServlet {
      */
     private long stderrTimeout = 2000;    
 
+    /**
+     * Command line arguments from the URL, if allowed, must match this regex or the request is rejected
+     */
+    private static final Pattern CMD_ARGUMENTS_REGEX = isWindows() ? Pattern.compile("[\\w\\Q-.\\/:\\E]+") : null;
+
+    /**
+     * Whether command line arguments may be derived from the query string.
+     */
+    private boolean enableCmdLineArguments = false;
+
     /** object used to ensure multiple threads don't try to expand same file */
     static Object expandFileLock = new Object();
 
@@ -369,9 +380,16 @@ public final class CGIServlet extends HttpServlet {
         if (getServletConfig().getInitParameter("stripRequestURI") != null) {
             stripRequestURI = getServletConfig().getInitParameter("stripRequestURI");
         }
+
+        if (getServletConfig().getInitParameter("enableCmdLineArguments") != null) {
+            enableCmdLineArguments = Boolean.parseBoolean(
+                    getServletConfig().getInitParameter("enableCmdLineArguments"));
+        }
     }
 
-
+    private static boolean isWindows() {
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+    }
 
     /**
      * Prints out important Servlet API and container information
@@ -739,9 +757,11 @@ public final class CGIServlet extends HttpServlet {
         protected CGIEnvironment(HttpServletRequest req,
                                  ServletContext context) throws IOException {
             setupFromContext(context);
-            setupFromRequest(req);
-
-            this.valid = setCGIEnvironment(req);
+            if (setupFromRequest(req)) {
+                this.valid = setCGIEnvironment(req);
+            } else {
+                this.valid = false;
+            }
 
             if (this.valid) {
                 workingDirectory = new File(command.substring(0,
@@ -771,9 +791,11 @@ public final class CGIServlet extends HttpServlet {
          *
          * @param  req   HttpServletRequest for information provided by
          *               the Servlet API
-         * @throws UnsupportedEncodingException 
+         * @return  true if the request was parsed without error, false if
+         *          a command line argument failed validation
+         * @throws UnsupportedEncodingException
          */
-        protected void setupFromRequest(HttpServletRequest req)
+        protected boolean setupFromRequest(HttpServletRequest req)
                 throws UnsupportedEncodingException {
             
             boolean isIncluded = false;
@@ -803,10 +825,12 @@ public final class CGIServlet extends HttpServlet {
             // If the request method is GET, POST or HEAD and the query string
             // does not contain an unencoded "=" this is an indexed query.
             // The parsed query string becomes the command line parameters
-            // for the cgi command.
-            if (req.getMethod().equals("GET")
-                || req.getMethod().equals("POST")
-                || req.getMethod().equals("HEAD")) {
+            // for the cgi command, provided enableCmdLineArguments is set
+            // and every argument passes validation.
+            if (enableCmdLineArguments
+                && (req.getMethod().equals("GET")
+                    || req.getMethod().equals("POST")
+                    || req.getMethod().equals("HEAD"))) {
                 String qs;
                 if (isIncluded) {
                     qs = (String)req.getAttribute(
@@ -817,11 +841,27 @@ public final class CGIServlet extends HttpServlet {
                 if (qs != null && qs.indexOf('=') == -1) {
                     StringTokenizer qsTokens = new StringTokenizer(qs, "+");
                     while ( qsTokens.hasMoreTokens() ) {
-                        cmdLineParameters.add(URLDecoder.decode(qsTokens.nextToken(),
-                                              parameterEncoding));
+                        String nextArg = qsTokens.nextToken();
+                        String decodedArg;
+                        try {
+                            decodedArg = URLDecoder.decode(nextArg, parameterEncoding);
+                        } catch (IllegalArgumentException e) {
+                            if (debug >= 1) {
+                                log("setupFromRequest: an error occurred during URL decoding, ", e);
+                            }
+                            return false;
+                        }
+                        if (CMD_ARGUMENTS_REGEX != null && !CMD_ARGUMENTS_REGEX.matcher(decodedArg).matches()) {
+                            if (debug >= 1) {
+                                log("setupFromRequest: a decoded argument, [ " + decodedArg + " ] contains characters not allowed on Windows");
+                            }
+                            return false;
+                        }
+                        cmdLineParameters.add(decodedArg);
                     }
                 }
             }
+            return true;
         }
 
 

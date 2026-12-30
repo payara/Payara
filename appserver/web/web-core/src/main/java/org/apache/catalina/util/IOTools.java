@@ -55,6 +55,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.apache.catalina.util;
 
@@ -119,7 +120,6 @@ public class IOTools {
      */ 
     public static void flow( InputStream is, OutputStream os ) 
         throws IOException {
-        byte[] buf = new byte[DEFAULT_BUFFER_SIZE];
-        flow( is, os, buf );
+        is.transferTo(os);
     }
 }

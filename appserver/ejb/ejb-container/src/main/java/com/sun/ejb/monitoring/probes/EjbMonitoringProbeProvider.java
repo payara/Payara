@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates.
+
 package com.sun.ejb.monitoring.probes;
 
 import org.glassfish.external.probe.provider.annotations.*;
@@ -49,32 +51,32 @@ import org.glassfish.gmbal.Description;
  * @author Marina Vatkina
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="ejb", probeProviderName="bean")
-public class EjbMonitoringProbeProvider {
+public interface EjbMonitoringProbeProvider {
 
     @Probe(name="containerEnteringEvent")
-    public void ejbContainerEnteringEvent(
+    default void ejbContainerEnteringEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName) {}
 
     @Probe(name="containerLeavingEvent")
-    public void ejbContainerLeavingEvent(
+    default void ejbContainerLeavingEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName) {}
 
-    @Probe(name="methodStartEvent", hidden=true)
-    public void ejbMethodStartEvent(
+    @Probe(name="methodStartEvent")
+    default void ejbMethodStartEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName,
             @ProbeParam("method") String method_sig) {}
 
-    @Probe(name="methodEndEvent", hidden=true)
-    public void ejbMethodEndEvent(
+    @Probe(name="methodEndEvent")
+    default void ejbMethodEndEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
@@ -83,35 +85,35 @@ public class EjbMonitoringProbeProvider {
             @ProbeParam("method") String method_sig) {}
 
     @Probe(name="beanCreatedEvent")
-    public void ejbBeanCreatedEvent(
+    default void ejbBeanCreatedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName) {}
 
     @Probe(name="beanDestroyedEvent")
-    public void ejbBeanDestroyedEvent(
+    default void ejbBeanDestroyedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName) {}
 
     @Probe(name="messageDeliveredEvent")
-    public void messageDeliveredEvent(
+    default void messageDeliveredEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName) {}
 
     @Probe(name="methodReadyAddEvent")
-    public void methodReadyAddEvent(
+    default void methodReadyAddEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,
             @ProbeParam("ejbName") String ejbName) {}
 
     @Probe(name="methodReadyRemoveEvent")
-    public void methodReadyRemoveEvent(
+    default void methodReadyRemoveEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
             @ProbeParam("modName") String modName,

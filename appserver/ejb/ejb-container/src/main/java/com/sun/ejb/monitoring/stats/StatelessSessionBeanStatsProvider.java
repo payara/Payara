@@ -66,9 +66,9 @@ public class StatelessSessionBeanStatsProvider extends EjbMonitoringStatsProvide
     private StatelessSessionContainer delegate;
 
     public StatelessSessionBeanStatsProvider(StatelessSessionContainer delegate, long beanId,
-            String appName, String moduleName, String beanName) {
+            String invokerId, String appName, String moduleName, String beanName) {
 
-        super(beanId, appName, moduleName, beanName);
+        super(beanId, invokerId, appName, moduleName, beanName);
         this.delegate = delegate;
 
         long now = System.currentTimeMillis();

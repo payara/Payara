@@ -106,6 +106,7 @@ import org.glassfish.internal.data.ApplicationInfo;
 import org.glassfish.internal.data.ApplicationRegistry;
 import org.glassfish.internal.deployment.Deployment;
 import org.glassfish.internal.grizzly.ContextMapper;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.web.LogFacade;
 import org.glassfish.web.admin.monitor.*;
 import org.glassfish.web.config.serverbeans.SessionProperties;
@@ -3040,11 +3041,11 @@ public class WebContainer implements org.glassfish.api.container.Container, Post
      * shared by all HTTP listeners.
      */
     private void createProbeProviders() {
-        webModuleProbeProvider = new WebModuleProbeProvider();
-        servletProbeProvider = new ServletProbeProvider();
-        jspProbeProvider = new JspProbeProvider();
-        sessionProbeProvider = new SessionProbeProvider();
-        requestProbeProvider = new RequestProbeProvider();
+        webModuleProbeProvider = ProbeDispatchers.get(WebModuleProbeProvider.class);
+        servletProbeProvider = ProbeDispatchers.get(ServletProbeProvider.class);
+        jspProbeProvider = ProbeDispatchers.get(JspProbeProvider.class);
+        sessionProbeProvider = ProbeDispatchers.get(SessionProbeProvider.class);
+        requestProbeProvider = ProbeDispatchers.get(RequestProbeProvider.class);
     }
 
     /**

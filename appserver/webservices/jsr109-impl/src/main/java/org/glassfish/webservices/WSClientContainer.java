@@ -67,7 +67,7 @@ public class WSClientContainer extends Container {
             }
         }
         if(spiType == ServiceInterceptor.class) {
-            return (T) ServiceInterceptor.aggregate(new PortCreationCallbackImpl(svcRef), WSContainerResolver.otelInterceptor());
+            return (T) new PortCreationCallbackImpl(svcRef);
         }
         return null;
     }

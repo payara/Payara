@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package org.glassfish.web.admin.monitor;
 
 import java.util.logging.Level;
@@ -62,7 +64,7 @@ import org.glassfish.web.admin.LogFacade;
 @AMXMetadata(type="servlet-mon", group="monitoring")
 @ManagedObject
 @Description("Web Container Servlet Statistics")
-public class ServletStatsProvider {
+public class ServletStatsProvider implements ServletProbeProvider {
 
     private static final Logger logger = LogFacade.getLogger();
 
@@ -114,7 +116,7 @@ public class ServletStatsProvider {
         return servletProcessingTimes;
     }
     
-    @ProbeListener("glassfish:web:servlet:servletInitializedEvent")
+    @Override
     public void servletInitializedEvent(
                     @ProbeParam("servletName") String servletName,
                     @ProbeParam("appName") String appName,
@@ -134,7 +136,7 @@ public class ServletStatsProvider {
         }   
     }
 
-    @ProbeListener("glassfish:web:servlet:servletDestroyedEvent")
+    @Override
     public void servletDestroyedEvent(
                     @ProbeParam("servletName") String servletName,
                     @ProbeParam("appName") String appName,

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 package com.sun.ejb.containers;
 
 import java.io.Serializable;
@@ -75,10 +75,7 @@ import org.glassfish.ejb.deployment.descriptor.EjbDescriptor;
 import org.glassfish.ejb.deployment.descriptor.ScheduledTimerDescriptor;
 import org.glassfish.server.ServerEnvironmentImpl;
 import com.sun.ejb.PersistentTimerService;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
-import fish.payara.notification.requesttracing.RequestTraceSpan;
 import fish.payara.nucleus.healthcheck.stuck.StuckThreadsStore;
-import fish.payara.notification.requesttracing.EventType;
 import static java.util.Objects.isNull;
 import static java.util.logging.Level.INFO;
 import org.glassfish.internal.api.Globals;
@@ -118,7 +115,6 @@ public abstract class EJBTimerService {
 
     private boolean shutdown_;
     
-    private RequestTracingService requestTracing;
     private StuckThreadsStore stuckThreadsStore;
 
     // Total number of ejb components initialized as timed objects between the
@@ -183,7 +179,6 @@ public abstract class EJBTimerService {
         domainName_ = env.getDomainName();
         isDas = env.isDas() || env.isEmbedded();
         
-        requestTracing = Globals.getDefaultHabitat().getService(RequestTracingService.class);
         stuckThreadsStore = Globals.getDefaultHabitat().getService(StuckThreadsStore.class);
 
         initProperties();
@@ -1408,7 +1403,7 @@ public abstract class EJBTimerService {
                            "Adding work pool task for timer " + timerId);
                     }
 
-                    TaskExpiredWork work = new TaskExpiredWork(this, timerId,requestTracing, stuckThreadsStore);
+                    TaskExpiredWork work = new TaskExpiredWork(this, timerId, stuckThreadsStore);
                     ejbContainerUtil.addWork(work);
                 } else {
                     logger.log(Level.FINE, "Timer " + timerId + 
@@ -1909,15 +1904,13 @@ public abstract class EJBTimerService {
     private static class TaskExpiredWork implements Runnable {
         private EJBTimerService timerService_;
         private TimerPrimaryKey timerId_;
-        private RequestTracingService requestTracing;
         private StuckThreadsStore stuckThreads;
 
         public TaskExpiredWork(EJBTimerService timerService, 
                                TimerPrimaryKey timerId,
-                               RequestTracingService rt, StuckThreadsStore stuckThreadStore) {
+                               StuckThreadsStore stuckThreadStore) {
             timerService_ = timerService;
             timerId_ = timerId;
-            requestTracing = rt;
             stuckThreads = stuckThreadStore;
         }
 
@@ -1927,18 +1920,9 @@ public abstract class EJBTimerService {
                 stuckThreads.registerThread(Thread.currentThread().getId());
             }
             // Delegate to Timer Service.
-            if (requestTracing != null && requestTracing.isRequestTracingEnabled()){
-                RequestTraceSpan span = new RequestTraceSpan(EventType.TRACE_START, "executeEjbTimerTask");
-                span.addSpanTag("TimerID", timerId_.toString());
-                
-                requestTracing.startTrace(span);
-            }          
             try {
                 timerService_.deliverTimeout(timerId_);
             }finally {
-                if (requestTracing != null && requestTracing.isRequestTracingEnabled()) {
-                    requestTracing.endTrace();
-                }
                 if (stuckThreads != null){
                     stuckThreads.deregisterThread(Thread.currentThread().getId());
                 }

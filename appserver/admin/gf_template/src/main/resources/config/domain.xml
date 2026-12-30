@@ -220,7 +220,6 @@
                 <jvm-options>--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED</jvm-options>
                 <jvm-options>[24|]--sun-misc-unsafe-memory-access=allow</jvm-options>
                 <jvm-options>[24|]--enable-native-access=ALL-UNNAMED</jvm-options>
-                <jvm-options>[25|]-XX:+EnableDynamicAgentLoading</jvm-options>
                 <jvm-options>-Xmx512m</jvm-options>
                 <jvm-options>-XX:NewRatio=2</jvm-options>
                 <jvm-options>-XX:+UnlockDiagnosticVMOptions</jvm-options>
@@ -273,8 +272,6 @@
                 <jvm-options>-Dorg.jboss.weld.serialization.beanIdentifierIndexOptimization=false</jvm-options>
                 <!-- Grizzly NPN Bootstrap compatible with used JDK version -->
                 <jvm-options>-Xbootclasspath/a:${com.sun.aas.installRoot}/lib/grizzly-npn-api.jar</jvm-options>
-                <!-- allow asadmin command enable-monitoring -->
-                <jvm-options>-Djdk.attach.allowAttachSelf=true</jvm-options>
                 <!-- Hotswap Agent -->
                 <jvm-options>[Dynamic Code Evolution-11.0.10|]-XX:HotswapAgent=core</jvm-options>
                 <jvm-options>[Dynamic Code Evolution-11.0.10|]-Xlog:redefine+class*=info</jvm-options>
@@ -461,7 +458,6 @@
                 <jvm-options>--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED</jvm-options>
                 <jvm-options>[24|]--sun-misc-unsafe-memory-access=allow</jvm-options>
                 <jvm-options>[24|]--enable-native-access=ALL-UNNAMED</jvm-options>
-                <jvm-options>[25|]-XX:+EnableDynamicAgentLoading</jvm-options>
                 <jvm-options>-Xmx512m</jvm-options>
                 <jvm-options>-XX:NewRatio=2</jvm-options>
                 <jvm-options>-XX:+UnlockDiagnosticVMOptions</jvm-options>

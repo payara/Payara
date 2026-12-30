@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2018-2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.security.auth.realm;
 
 import org.glassfish.external.probe.provider.annotations.ProbeProvider;
@@ -49,14 +49,14 @@ import org.glassfish.external.probe.provider.annotations.ProbeParam;
  * @author nithyasubramanian
  */
 @ProbeProvider(moduleProviderName = "glassfish", moduleName = "security", probeProviderName = "realm")
-public class RealmsProbeProvider {
+public interface RealmsProbeProvider {
 
     @Probe(name = "realmAddedEvent")
-    public void realmAddedEvent(@ProbeParam("realmName") String realmName) {
+    default void realmAddedEvent(@ProbeParam("realmName") String realmName) {
     }
 
     @Probe(name = "realmRemovedEvent")
-    public void realmRemovedEvent(@ProbeParam("realmName") String realmName) {
+    default void realmRemovedEvent(@ProbeParam("realmName") String realmName) {
     }
 
 }

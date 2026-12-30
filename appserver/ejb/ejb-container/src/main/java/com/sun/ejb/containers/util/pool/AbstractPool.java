@@ -50,7 +50,6 @@ package com.sun.ejb.containers.util.pool;
 
 import com.sun.ejb.containers.EjbContainerUtilImpl;
 import com.sun.ejb.monitoring.probes.EjbPoolProbeProvider;
-import com.sun.ejb.monitoring.stats.EjbMonitoringUtils;
 import org.glassfish.flashlight.provider.ProbeProviderFactory;
 
 import java.util.ArrayList;
@@ -111,19 +110,18 @@ public abstract class AbstractPool
         this.containerClassLoader = loader;
     }
 
-    public void setInfo(String appName, String modName, String ejbName) {
+    public void setInfo(String invokerId, String appName, String modName, String ejbName) {
         this.appName = appName;
         this.modName = modName;
         this.ejbName = ejbName;
         try {
             ProbeProviderFactory probeFactory = EjbContainerUtilImpl.getInstance().getProbeProviderFactory();
-            String invokerId = EjbMonitoringUtils.getInvokerId(appName, modName, ejbName);
             poolProbeNotifier = probeFactory.getProbeProvider(EjbPoolProbeProvider.class, invokerId);
             if (_logger.isLoggable(Level.FINE)) {
                 _logger.log(Level.FINE, "Got poolProbeNotifier: {0}", poolProbeNotifier.getClass().getName());
             }
         } catch (InstantiationException | IllegalAccessException ex) {
-            poolProbeNotifier = new EjbPoolProbeProvider();
+            poolProbeNotifier = new EjbPoolProbeProvider() {};
             if (_logger.isLoggable(Level.FINE)) {
                 _logger.log(Level.FINE, "Error getting the EjbPoolProbeProvider");
             }
@@ -248,8 +246,10 @@ public abstract class AbstractPool
 
     protected void unregisterProbeProvider () {
         try {
-            ProbeProviderFactory probeFactory = EjbContainerUtilImpl.getInstance().getProbeProviderFactory();
-            probeFactory.unregisterProbeProvider(poolProbeNotifier);
+            if (poolProbeNotifier != null) {
+                ProbeProviderFactory probeFactory = EjbContainerUtilImpl.getInstance().getProbeProviderFactory();
+                probeFactory.unregisterProbeProvider(poolProbeNotifier);
+            }
         } catch (Exception ex) {
             if (_logger.isLoggable(Level.FINE)) {
                 _logger.log(Level.FINE, "Error getting the EjbPoolProbeProvider");

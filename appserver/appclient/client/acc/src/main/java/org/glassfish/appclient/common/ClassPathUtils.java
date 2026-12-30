@@ -13,6 +13,7 @@
  *
  * SPDX-License-Identifier: EPL-2.0 OR GPL-2.0 WITH Classpath-exception-2.0
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.appclient.common;
 
@@ -139,7 +140,7 @@ public class ClassPathUtils {
         final List<Path> result = new ArrayList<>();
         try {
             for (String classPathElement : classPath.split(File.pathSeparator)) {
-                result.add(new File(classPathElement.trim()).toPath());
+                result.add(Path.of(classPathElement.trim()));
             }
             return result;
         } catch (Exception e) {

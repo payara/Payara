@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright 2016-2022 Payara Foundation and/or its affiliates
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.admin.util;
 
@@ -332,32 +332,18 @@ public final class HttpConnectorAddress {
         return uc;
     }
 
-    public final String getBasicAuthString() {
-        /*
-         * taking care of the descripancies in the Base64Encoder, for very
-         * large lengths of passwords and/or usernames.
-         * Abhijit did the analysis and as per his suggestion, replacing
-         * a newline in Base64 encoded String by newline followed by a space
-         * should work for any length of password, independent of the
-         * web server buffer length. That investigation is still on, but
-         * in the meanwhile, it was found that the replacement of newline
-         * character with empty string "" works. Hence implementing the same.
-         * Date: 10/10/2003.
-         */
+    public String getBasicAuthString() {
         String user = getUser();
         char[] password = getPassword();
 
-        return
-                AUTHORIZATION_TYPE +
-                        getBase64Encoded(
-                                (user == null ? "" : user) +
-                                        ":" +
-                                        (password == null ? "" : new String(password)))
-                                .replaceAll(System.getProperty("line.separator"), "");
+        return AUTHORIZATION_TYPE +
+                getBase64Encoded((user == null ? "" : user) +
+                        ":" +
+                        (password == null ? "" : new String(password)));
     }
 
     private String getBase64Encoded(String clearString) {
-        return new String(Base64.getMimeEncoder().encode(clearString.getBytes()), UTF_8);
+        return Base64.getEncoder().encodeToString(clearString.getBytes(UTF_8));
     }
 
     public static class BasicHostnameVerifier implements HostnameVerifier {

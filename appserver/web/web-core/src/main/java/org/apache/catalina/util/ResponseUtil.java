@@ -55,6 +55,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.apache.catalina.util;
 
@@ -79,19 +80,10 @@ public final class ResponseUtil {
                                    ServletOutputStream ostream) {
 
         IOException exception = null;
-        byte buffer[] = new byte[2048];
-        int len;
-        while (true) {
-            try {
-                len = istream.read(buffer);
-                if (len == -1)
-                    break;
-                ostream.write(buffer, 0, len);
-            } catch (IOException e) {
-                exception = e;
-                len = -1;
-                break;
-            }
+        try {
+            istream.transferTo(ostream);
+        } catch (IOException e) {
+            exception = e;
         }
         return exception;
 

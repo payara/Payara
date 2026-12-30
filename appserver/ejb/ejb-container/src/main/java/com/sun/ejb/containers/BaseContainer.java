@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.containers;
 
@@ -87,13 +87,8 @@ import com.sun.enterprise.transaction.api.JavaEETransactionManager;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.Utility;
 import fish.payara.cluster.DistributedLockType;
-import fish.payara.notification.requesttracing.RequestTraceSpanLog;
-import fish.payara.nucleus.requesttracing.RequestTracingService;
 import fish.payara.opentracing.OpenTelemetryService;
-import io.opentelemetry.api.common.Attributes;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.Tracer;
-import io.opentelemetry.context.Scope;
+import fish.payara.opentracing.TelemetryContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.ejb.AccessLocalException;
@@ -267,7 +262,6 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
 
     protected ContainerType containerType;
 
-    private final RequestTracingService requestTracingService;
     private final OpenTelemetryService openTelemetryService;
 
     // constants for EJB(Local)Home/EJB(Local)Object methods,
@@ -514,6 +508,9 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
 
     protected ContainerInfo containerInfo;
 
+    /** Read once per container: part of the dispatch key of its probe providers, see EjbMonitoringUtils. */
+    private final long deploymentToken;
+
     private final String _debugDescription;
 
     //protected Agent callFlowAgent;
@@ -591,9 +588,9 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
      */
     protected BaseContainer(final ContainerType type, final EjbDescriptor ejbDesc, final ClassLoader loader,
                             final SecurityManager sm) throws Exception {
+        this.deploymentToken = EjbMonitoringUtils.nextDeploymentToken();
         this.containerType = type;
         this.securityManager = sm;
-        this.requestTracingService = Globals.getDefaultHabitat().getService(RequestTracingService.class);
         this.openTelemetryService = Globals.getDefaultHabitat().getService(OpenTelemetryService.class);
 
         try {
@@ -1971,6 +1968,11 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                 // endDeferredSpan() handles the missing spanHelper cleanly.
                 openTelemetryService.applyDeferredContext();
 
+                // A timer callback is an entry point: it gets its span even when no transaction starts.
+                if (inv.isTimerCallback) {
+                    startTelemetrySpan(inv);
+                }
+
                 // Do Tx machinery
                 preInvokeTx(inv);
 
@@ -2040,6 +2042,18 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
     }
 
     protected void postInvoke(EjbInvocation inv, boolean doTxProcessing) {
+        try {
+            postInvokeInternal(inv, doTxProcessing);
+        } catch (RuntimeException | Error t) {
+            // Early throw (container stopped mid-call, teardown failure): still close what preInvoke opened.
+            endTelemetrySpan(inv, t);
+            throw t;
+        } finally {
+            endTelemetrySpan(inv);
+        }
+    }
+
+    private void postInvokeInternal(EjbInvocation inv, boolean doTxProcessing) {
         if (containerState != CONTAINER_STARTED) {
             throw new EJBException(localStrings.getLocalString(
                     "ejb.container_not_started",
@@ -2076,6 +2090,9 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                     inv.exception = new EJBException(ex);
                 }
             }
+            // after postInvokeTx, so commit and rollback happen inside the span
+            endTelemetrySpan(inv);
+            inv.telemetryFinished = true;
             releaseContext(inv);
         }
 
@@ -3930,6 +3947,7 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
         EjbInvocation inv = createEjbInvocation();
 
         inv.isTimerCallback = true;
+        setTimerTelemetry(inv, timerState);
 
         // Let preInvoke do tx attribute lookup.
         inv.transactionAttribute = Container.TX_NOT_INITIALIZED;
@@ -3964,6 +3982,7 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
             // exception will be destroyed, as per the EJB spec.
             redeliver = true;
             inv.exception = ite.getCause();
+            inv.exceptionFromBeanMethod = inv.exception;
             _logger.log(Level.FINE, "ejbTimeout threw Runtime exception",
                     inv.exception);
         } catch (Throwable c) {
@@ -3976,6 +3995,10 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
             if (!redeliver) {
                 boolean success = postEjbTimeout(timerState, timerService);
                 redeliver = !success;
+            }
+
+            if (redeliver) {
+                markTelemetryRedelivery(inv);
             }
 
             postInvoke(inv);
@@ -4089,8 +4112,6 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                 callFlowInfo.getModuleName(),
                 callFlowInfo.getComponentName(),
                 method_sig);
-
-        addEjbMethodTraceLog(callFlowInfo, true);
     }
 
     final void onEjbMethodEnd(String method_sig, Throwable th) {
@@ -4100,64 +4121,72 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                 callFlowInfo.getComponentName(),
                 th,
                 method_sig);
-        addEjbMethodTraceLog(callFlowInfo, false);
     }
 
-    private void addEjbMethodTraceLog(CallFlowInfo info, boolean callEnter) {
-        if (openTelemetryService.isEnabled()) {
-            Tracer tracer = openTelemetryService.getCurrentTracer();
-            if (tracer != null) {
-                String eventName = callEnter ? "enterEjbMethodEvent" : "exitEjbMethodEvent";
-                Span span = Span.current();
-                if (span.isRecording()) {
-                    span.addEvent(eventName, Attributes.builder()
-                            .put("ApplicationName", info.getApplicationName())
-                            .put("ComponentName", info.getComponentName())
-                            .put("ComponentType", info.getComponentType().toString())
-                            .put("ModuleName", info.getModuleName())
-                            .put("EJBClass", ejbClass.getCanonicalName())
-                            .put("EJBMethod", info.getMethod().getName())
-                            .put("CallerPrincipal", String.valueOf(info.getCallerPrincipal()))
-                            .put("TX-ID", String.valueOf(info.getTransactionId()))
-                            .build());
-                } else {
-                    span = tracer.spanBuilder(info.getMethod().getName()).startSpan();
-                    try (Scope scope = span.makeCurrent()) {
-                        span.addEvent(eventName, Attributes.builder()
-                                .put("ApplicationName", info.getApplicationName())
-                                .put("ComponentName", info.getComponentName())
-                                .put("ComponentType", info.getComponentType().toString())
-                                .put("ModuleName", info.getModuleName())
-                                .put("EJBClass", ejbClass.getCanonicalName())
-                                .put("EJBMethod", info.getMethod().getName())
-                                .put("CallerPrincipal", String.valueOf(info.getCallerPrincipal()))
-                                .put("TX-ID", String.valueOf(info.getTransactionId()))
-                                .build());
-                    } finally {
-                        span.end();
-                    }
-                }
-            }
-            RequestTraceSpanLog spanLog = constructEjbMethodSpanLog(info, callEnter);
-            requestTracingService.addSpanLog(spanLog);
+    /**
+     * Starts the span of this invocation if it qualifies (see {@link EjbTelemetry#traced}).
+     * Called once per trigger: before the container begins a transaction, and for a timer
+     * callback right after the invocation is pushed. The second trigger finds the span already started.
+     */
+    protected final void startTelemetrySpan(EjbInvocation inv) {
+        // inv.method is null for lifecycle invocations (e.g. singleton initialisation): no business method, no span.
+        // telemetryFinished: the invocation's span has ended, so work done on it afterwards (a @Remove method's
+        // @PreDestroy callback reuses the same invocation) is not a transaction of its own.
+        if (inv.method == null || inv.telemetryFinished || inv.telemetrySpan != null || !EjbTelemetry.traced(inv)) {
+            return;
+        }
+        TelemetryContext telemetry = openTelemetryService.getCurrentContext();
+        if (telemetry == null) {
+            return;
+        }
+        EjbTelemetry.Started started = EjbTelemetry.start(telemetry.tracer(), ejbClass,
+                inv.method.getName(), inv.isTimerCallback, inv.timerAutomatic,
+                inv.timerSchedule == null ? null : inv.timerSchedule.expressionText());
+        inv.telemetrySpan = started.span;
+        inv.telemetryScope = started.scope;
+    }
+
+    /** Timer attributes for the span of a timer callback; null state (no timer information) sets none. */
+    protected static void setTimerTelemetry(EjbInvocation inv, RuntimeTimerState timerState) {
+        EJBTimerSchedule schedule = timerState == null ? null : timerState.getTimerSchedule();
+        inv.timerAutomatic = timerState == null ? null : schedule != null && schedule.isAutomatic();
+        inv.timerSchedule = schedule;
+    }
+
+    protected static void endTelemetrySpan(EjbInvocation inv) {
+        endTelemetrySpan(inv, telemetryFailure(inv));
+    }
+
+    /**
+     * The failure to record: the exception the bean threw, not the EJBException the container wrapped around it
+     * after the transaction rolled back. Exceptions thrown by the user as EJBException, and commit or rollback
+     * failures, are recorded as they are.
+     */
+    protected static Throwable telemetryFailure(EjbInvocation inv) {
+        Throwable failure = inv.exception;
+        if (failure instanceof EJBException && inv.exceptionFromBeanMethod != null
+                && failure.getCause() == inv.exceptionFromBeanMethod) {
+            return inv.exceptionFromBeanMethod;
+        }
+        return failure;
+    }
+
+    /** Ends the span if one is open: scope closed and span ended once, on the thread that opened them. */
+    protected static void endTelemetrySpan(EjbInvocation inv, Throwable failure) {
+        if (inv.telemetrySpan != null) {
+            io.opentelemetry.api.trace.Span span = inv.telemetrySpan;
+            io.opentelemetry.context.Scope scope = inv.telemetryScope;
+            inv.telemetrySpan = null;
+            inv.telemetryScope = null;
+            EjbTelemetry.end(span, scope, failure);
         }
     }
 
-    private RequestTraceSpanLog constructEjbMethodSpanLog(CallFlowInfo info, boolean callEnter) {
-        String eventName = "enterEjbMethodEvent";
-        if (!callEnter) {
-            eventName = "exitEjbMethodEvent";
+    /** The timeout will be redelivered: mark the span of this callback as failed. */
+    protected static void markTelemetryRedelivery(EjbInvocation inv) {
+        if (inv != null) {
+            EjbTelemetry.markRedelivery(inv.telemetrySpan);
         }
-        RequestTraceSpanLog spanLog = new RequestTraceSpanLog(eventName);
-        spanLog.addLogEntry("ApplicationName", info.getApplicationName());
-        spanLog.addLogEntry("ComponentName", info.getComponentName());
-        spanLog.addLogEntry("ComponentType", info.getComponentType().toString());
-        spanLog.addLogEntry("ModuleName", info.getModuleName());
-        spanLog.addLogEntry("EJBClass", this.ejbClass.getCanonicalName());
-        spanLog.addLogEntry("EJBMethod", info.getMethod().getName());
-        spanLog.addLogEntry("CallerPrincipal", info.getCallerPrincipal());
-        spanLog.addLogEntry("TX-ID", info.getTransactionId());
-        return spanLog;
     }
 
     protected Object invokeTargetBeanMethod(Method beanClassMethod, EjbInvocation inv, Object target,
@@ -4400,30 +4429,38 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
 
     }
 
-    private void unregisterProbeListeners() {
-        try {
-            ejbProbeListener.unregister();
-            ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
-            probeFactory.unregisterProbeProvider(ejbProbeNotifier);
+    /**
+     * Releases the probe listeners and the keyed probe dispatchers of this container. Every step is
+     * independent: a failure in one does not skip the others.
+     */
+    protected void unregisterProbeListeners() {
+        ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
+        unregisterQuietly(ejbProbeListener == null ? null : ejbProbeListener::unregister);
+        releaseQuietly(probeFactory, ejbProbeNotifier);
+        unregisterQuietly(timerProbeListener == null ? null : timerProbeListener::unregister);
+        releaseQuietly(probeFactory, timerProbeNotifier);
+        unregisterQuietly(poolProbeListener == null ? null : poolProbeListener::unregister);
+        unregisterQuietly(cacheProbeListener == null ? null : cacheProbeListener::unregister);
+        releaseQuietly(probeFactory, cacheProbeNotifier);
+        unregisterQuietly(executorProbeListener == null ? null : executorProbeListener::unregister);
+    }
 
-            if (timerProbeListener != null) {
-                timerProbeListener.unregister();
-                probeFactory.unregisterProbeProvider(timerProbeNotifier);
+    private void unregisterQuietly(Runnable unregister) {
+        if (unregister != null) {
+            try {
+                unregister.run();
+            } catch (RuntimeException ex) {
+                _logger.log(Level.FINE, "Error unregistering a probe listener", ex);
             }
-            if (poolProbeListener != null) {
-                poolProbeListener.unregister();
-            }
-            if (cacheProbeListener != null) {
-                cacheProbeListener.unregister();
-                if (cacheProbeNotifier != null) {
-                    probeFactory.unregisterProbeProvider(cacheProbeNotifier);
-                }
-            }
+        }
+    }
 
-            executorProbeListener.unregister();
-        } catch (Exception ex) {
-            if (_logger.isLoggable(Level.FINE)) {
-                _logger.log(Level.FINE, "Error unregistering the ProbeProvider");
+    private void releaseQuietly(ProbeProviderFactory probeFactory, Object notifier) {
+        if (notifier != null && probeFactory != null) {
+            try {
+                probeFactory.unregisterProbeProvider(notifier);
+            } catch (RuntimeException ex) {
+                _logger.log(Level.FINE, "Error unregistering the ProbeProvider", ex);
             }
         }
     }
@@ -4767,10 +4804,10 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
                         com.sun.enterprise.util.io.FileUtils.makeFriendlyFilename(archiveuri);
             }
             ejbName = ejbDescriptor.getName();
-            containerInfo = new ContainerInfo(appName, modName, ejbName);
+            containerInfo = new ContainerInfo(deploymentToken, appName, modName, ejbName);
 
             isMonitorRegistryMediatorCreated = true;
-            registerEjbMonitoringProbeProvider(appName, modName, ejbName);
+            registerEjbMonitoringProbeProvider(containerInfo.invokerId);
             ejbProbeListener = getMonitoringStatsProvider(appName, modName, ejbName);
             ejbProbeListener.addMethods(getContainerId(), appName, modName, ejbName, getMonitoringMethodsArray());
             ejbProbeListener.register();
@@ -4782,22 +4819,21 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
         } catch (Exception ex) {
             _logger.log(Level.SEVERE, COULD_NOT_CREATE_MONITORREGISTRYMEDIATOR, new Object[]{EjbMonitoringUtils.getDetailedLoggingName(appName, modName, ejbName), ex});
             if (!isMonitorRegistryMediatorCreated) {
-                registerEjbMonitoringProbeProvider(appName, modName, ejbName);
+                registerEjbMonitoringProbeProvider(EjbMonitoringUtils.getInvokerId(deploymentToken, appName, modName, ejbName));
             }
         }
     }
 
-    private void registerEjbMonitoringProbeProvider(String appName, String modName, String ejbName) {
+    private void registerEjbMonitoringProbeProvider(String invokerId) {
         // Always create to avoid NPE
         try {
             ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
-            String invokerId = EjbMonitoringUtils.getInvokerId(appName, modName, ejbName);
             ejbProbeNotifier = probeFactory.getProbeProvider(EjbMonitoringProbeProvider.class, invokerId);
             if (_logger.isLoggable(Level.FINE)) {
                 _logger.log(Level.FINE, "Got ProbeProvider: " + ejbProbeNotifier.getClass().getName());
             }
         } catch (Exception ex) {
-            ejbProbeNotifier = new EjbMonitoringProbeProvider();
+            ejbProbeNotifier = new EjbMonitoringProbeProvider() {};
             if (_logger.isLoggable(Level.FINE)) {
                 _logger.log(Level.FINE, "Error getting the EjbMonitoringProbeProvider");
             }
@@ -4843,21 +4879,20 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
 
     protected void registerTimerMonitorableComponent() {
         if (isTimedObject()) {
-            String invokerId = EjbMonitoringUtils.getInvokerId(containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
             try {
                 ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
-                timerProbeNotifier = probeFactory.getProbeProvider(EjbTimedObjectProbeProvider.class, invokerId);
+                timerProbeNotifier = probeFactory.getProbeProvider(EjbTimedObjectProbeProvider.class, containerInfo.invokerId);
                 if (_logger.isLoggable(Level.FINE)) {
                     _logger.log(Level.FINE, "Got TimerProbeProvider: " + timerProbeNotifier.getClass().getName());
                 }
             } catch (Exception ex) {
-                timerProbeNotifier = new EjbTimedObjectProbeProvider();
+                timerProbeNotifier = new EjbTimedObjectProbeProvider() {};
                 if (_logger.isLoggable(Level.FINE)) {
                     _logger.log(Level.FINE, "Error getting the TimerProbeProvider");
                 }
             }
             timerProbeListener = new EjbTimedObjectStatsProvider(
-                    containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
+                    containerInfo.invokerId, containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
             timerProbeListener.register();
         }
         _logger.log(Level.FINE, "[BaseContainer] registered timer monitorable");
@@ -4978,11 +5013,14 @@ public abstract class BaseContainer implements Container, EjbContainerFacade, Ja
         public String appName;
         public String modName;
         public String ejbName;
+        /** The dispatch key of the probe providers and stats providers of this container. */
+        public final String invokerId;
 
-        ContainerInfo(String appName, String modName, String ejbName) {
+        ContainerInfo(long deploymentToken, String appName, String modName, String ejbName) {
             this.appName = appName;
             this.modName = modName;
             this.ejbName = ejbName;
+            this.invokerId = EjbMonitoringUtils.getInvokerId(deploymentToken, appName, modName, ejbName);
         }
     } //ContainerInfo
 

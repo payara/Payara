@@ -55,7 +55,6 @@ import com.sun.ejb.containers.util.cache.LruSessionCache;
 import com.sun.ejb.monitoring.probes.EjbCacheProbeProvider;
 import com.sun.ejb.monitoring.stats.EjbCacheStatsProvider;
 import com.sun.ejb.monitoring.stats.EjbMonitoringStatsProvider;
-import com.sun.ejb.monitoring.stats.EjbMonitoringUtils;
 import com.sun.ejb.monitoring.stats.StatefulSessionBeanStatsProvider;
 import com.sun.ejb.spi.container.SFSBContainerCallback;
 import com.sun.ejb.spi.container.StatefulEJBContext;
@@ -492,18 +491,16 @@ public final class StatefulSessionContainer
     protected void registerMonitorableComponents() {
         super.registerMonitorableComponents();
         cacheProbeListener = new EjbCacheStatsProvider( //
-            sessionBeanCache, getContainerId(), //
+            sessionBeanCache, getContainerId(), containerInfo.invokerId, //
             containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
         cacheProbeListener.register();
 
         try {
             ProbeProviderFactory probeFactory = ejbContainerUtilImpl.getProbeProviderFactory();
-            String invokerId = EjbMonitoringUtils.getInvokerId( //
-                containerInfo.appName, containerInfo.modName, containerInfo.ejbName);
-            cacheProbeNotifier = probeFactory.getProbeProvider(EjbCacheProbeProvider.class, invokerId);
+            cacheProbeNotifier = probeFactory.getProbeProvider(EjbCacheProbeProvider.class, containerInfo.invokerId);
             _logger.log(Level.FINE, () -> "Got ProbeProvider: " + cacheProbeNotifier.getClass().getName());
         } catch (Exception ex) {
-            cacheProbeNotifier = new EjbCacheProbeProvider();
+            cacheProbeNotifier = new EjbCacheProbeProvider() {};
             _logger.log(Level.FINE, "Error getting the EjbMonitoringProbeProvider");
         }
 
@@ -531,7 +528,7 @@ public final class StatefulSessionContainer
     @Override
     protected EjbMonitoringStatsProvider getMonitoringStatsProvider(String appName, String modName, String ejbName) {
         StatefulSessionBeanStatsProvider statsProvider = //
-            new StatefulSessionBeanStatsProvider(this, getContainerId(), appName, modName, ejbName);
+            new StatefulSessionBeanStatsProvider(this, getContainerId(), containerInfo.invokerId, appName, modName, ejbName);
         try {
             statsProvider.setPassiveCount(backingStore.size());
         } catch (BackingStoreException e) {

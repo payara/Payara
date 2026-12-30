@@ -55,21 +55,33 @@ import com.sun.jsftemplating.annotation.Handler;
 import com.sun.jsftemplating.annotation.HandlerInput;
 import com.sun.jsftemplating.annotation.HandlerOutput;
 import com.sun.jsftemplating.handlers.NavigationHandlers;
+import com.sun.jsftemplating.layout.LayoutDefinitionManager;
 import com.sun.jsftemplating.layout.descriptors.handler.HandlerContext;
+import com.sun.jsftemplating.layout.descriptors.handler.HandlerDefinition;
+import com.sun.jsftemplating.layout.descriptors.handler.OutputTypeManager;
 import com.sun.jsftemplating.util.Util;
 
 import java.io.IOException;
 import java.io.Serializable;
+import java.io.UnsupportedEncodingException;
+import java.net.URLDecoder;
 import java.text.DateFormat;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.StringTokenizer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+
+import org.glassfish.admingui.common.util.JsonUtil;
 
 import jakarta.faces.component.UIComponent;
 import jakarta.faces.component.UIInput;
@@ -440,26 +452,36 @@ public class CommonHandlers {
     }
 
     /**
-     *	<p> This handler returns the requestParameter value based on the key.
-     *	    If it doesn't exists, then it will look at the request
-     *	    attribute.  If there is no request attribute, it will return the
-     *	    default, if specified.</p>
+     * Returns the request parameter value for the given key, applying the
+     * declared {@code valueRestriction} to validate and sanitise it before
+     * use in templates.
      *
-     *	<p> This method will "html escape" any &lt;, &gt;, or &amp; characters
-     *	    that appear in a String from the QUERY_STRING.  This is to help
-     *	    prevent XSS vulnerabilities.</p>
-     *  <p> orig without escape is available, but be very cautious when using it.
+     * <p>Lookup order: HTTP query-string → request attribute → {@code default}.
+     * Validation and transformation are applied only to query-string values;
+     * request-attribute and default values are passed through unchanged because
+     * they originate from server-side code.</p>
      *
-     * 	<p> Input value: "key" -- Type: <code>String</code></p>
+     * <p>Supported {@code valueRestriction} values:</p>
+     * <ul>
+     *   <li><b>identifier</b> (default) — value must match
+     *       {@code [A-Za-z0-9_][A-Za-z0-9\-_./;:#]*}; HTTP 400 on mismatch;
+     *       HTML-escapes {@code &lt; &gt; &amp;}</li>
+     *   <li><b>html</b> — HTML-escapes {@code &lt; &gt; &amp; &quot;}</li>
+     *   <li><b>url</b> — {@code URLEncoder.encode(UTF-8)}</li>
+     *   <li><b>redirect</b> — rejects values that start with {@code http://},
+     *       {@code https://}, or {@code //}, or that contain {@code '} or
+     *       {@code \}; HTTP 400 on mismatch; HTML-escapes
+     *       {@code &lt; &gt; &amp; &quot;}</li>
+     * </ul>
      *
-     *	<p> Output value: "value" -- Type: <code>String</code></p>
-     *  <p> Output value: "orig" -- Type: <code>String</code></p>
-     *
+     * <p>The {@code orig} output always carries the raw, unescaped value —
+     * use it with extreme caution.</p>
      */
     @Handler(id="getRequestValue",
     input={
         @HandlerInput(name="key", type=String.class, required=true),
-        @HandlerInput(name="default", type=String.class)},
+        @HandlerInput(name="default", type=String.class),
+        @HandlerInput(name="valueRestriction", type=String.class)},
     output={
         @HandlerOutput(name="value", type=Object.class),
         @HandlerOutput(name="orig", type=Object.class)}
@@ -467,24 +489,38 @@ public class CommonHandlers {
     public static void getRequestValue(HandlerContext handlerCtx) {
         String key = (String) handlerCtx.getInputValue("key");
         Object defaultValue = handlerCtx.getInputValue("default");
+        String restriction = (String) handlerCtx.getInputValue("valueRestriction");
+
         Object value = handlerCtx.getFacesContext().getExternalContext().getRequestParameterMap().get(key);
         Object orig = value;
-        if ((value == null) || "".equals(value)) {
+        if (value == null || "".equals(value)) {
             value = handlerCtx.getFacesContext().getExternalContext().getRequestMap().get(key);
-            if ((value == null) && (defaultValue != null)){
+            if (value == null && defaultValue != null) {
                 value = defaultValue;
             }
-        } else {
-	    // For URLs, the following could be used, but it URLEncodes  the
-	    // values, which are not ideal for displaying in HTML... so I will
-	    // instead call htmlEscape()
-	    //value = GuiUtil.encode(value, "#=@%+;-&_.?:/()", "UTF-8");
-
-	    // Only need to do this for QUERY_STRING values...
-	    value = Util.htmlEscape((String) value);
-        }
+         } else {
+             try {
+                 value = RequestValueRestriction.apply(key, (String) value, restriction);
+             } catch (IllegalArgumentException e) {
+                 GuiUtil.getLogger().log(Level.WARNING,
+                         "Rejected request parameter ''{0}'': {1}", new Object[]{key, e.getMessage()});
+                 sendBadRequest(handlerCtx);
+                 return;
+             }
+         }
         handlerCtx.setOutputValue("value", value);
         handlerCtx.setOutputValue("orig", orig);
+    }
+
+    private static void sendBadRequest(HandlerContext handlerCtx) {
+        try {
+            HttpServletResponse response =
+                    (HttpServletResponse) handlerCtx.getFacesContext().getExternalContext().getResponse();
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            handlerCtx.getFacesContext().responseComplete();
+        } catch (IOException e) {
+            GuiUtil.getLogger().log(Level.WARNING, "Failed to send 400 response for invalid request parameter", e);
+        }
     }
    
     /**
@@ -907,5 +943,153 @@ public class CommonHandlers {
         root.getAttributes().put("_ps", map);
         return map;
     }
-    
+
+    // -------------------------------------------------------------------------
+    // Generic handler invocation (used by admingui.ajax.invoke in adminjsf.js)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Allowlist of handler IDs that may be invoked via the generic
+     * {@code gf.invokeHandler} / {@code admingui.ajax.invoke} mechanism.
+     * Only handlers that are legitimately called from JavaScript are permitted;
+     * any other handler name is rejected with an {@link IllegalArgumentException}.
+     * This prevents an authenticated attacker from leveraging the generic dispatch
+     * to invoke arbitrary registered handlers (CVE-2026-2586).
+     */
+    private static final Set<String> INVOKABLE_HANDLERS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(
+                    // adminjsf.js / gadget.js (AJAX infrastructure)
+                    "getPreference",
+                    "setPreference",
+                    "calculateHelpUrl",
+                    "gf.serveResource",
+                    "gf.restRequest",
+                    // web/grizzly/http.layout — HTTP listener save
+                    "changeNetworkListenersInVS",
+                    // web/configuration/virtualServers.jsf — VS delete
+                    "checkVsOfAppRef"
+            )));
+
+    /**
+     * <p> This handler will invoke another handler.  This allows a generic
+     *     handler to invoke another one and return the response(s), if
+     *     any.</p>
+     *
+     * <p> The following inputs are supported:</p>
+     *     <ul><li><b>handler</b> - (required) This input specifies the
+     *             handler which should be invoked.  Must be one of the
+     *             entries in {@link #INVOKABLE_HANDLERS}.</li>
+     *         <li><b>args</b> - (required) This specifies all of the
+     *             arguments to be passed to the handler (both input and
+     *             output arguments).  The value of this should be a String
+     *             formatted as a comma separated list of name-value pairs
+     *             (which are themselves separated by colons (:)).  The value
+     *             of the name-value pairs should be URL encoded (so that
+     *             commas are escaped).</li>
+     *         <li><b>depth</b> - (optional) This property specifies the max
+     *             depth of nesting for any output values from the handler.
+     *             Output values are encoded in JSON.  This prevents infinite
+     *             looping in the case where an Object refers to itself.</li></ul>
+     */
+    @Handler(id="gf.invokeHandler",
+        input = {
+            @HandlerInput(name="handler", type=String.class, required=true),
+            @HandlerInput(name="args", type=String.class, required=true),
+            @HandlerInput(name="depth", type=Integer.class, required=false)
+        },
+        output = {
+            @HandlerOutput(name="values", type=String.class)
+        })
+    public static Object invokeHandler(HandlerContext handlerCtx) {
+        String handlerName = (String) handlerCtx.getInputValue("handler");
+
+        // Security: only permit known-safe handlers (CVE-2026-2586).
+        if (!INVOKABLE_HANDLERS.contains(handlerName)) {
+            Logger.getLogger(CommonHandlers.class.getName()).log(Level.WARNING,
+                    "gf.invokeHandler: rejected attempt to invoke handler ''{0}''", handlerName);
+            throw new IllegalArgumentException(
+                    "Handler '" + handlerName + "' is not permitted via gf.invokeHandler.");
+        }
+
+        HandlerDefinition handlerDef = LayoutDefinitionManager.getGlobalHandlerDefinition(handlerName);
+        if (handlerDef == null) {
+            throw new IllegalArgumentException("Handler '" + handlerName + "' not found!");
+        }
+
+        // Save the current handler context before creating the child handler.
+        com.sun.jsftemplating.layout.descriptors.handler.Handler oldHandler =
+                handlerCtx.getHandler();
+
+        com.sun.jsftemplating.layout.descriptors.handler.Handler handler =
+                new com.sun.jsftemplating.layout.descriptors.handler.Handler(handlerDef);
+
+        // Parse the comma-separated name:value argument string.
+        List<String> outputNames = new ArrayList<>();
+        String args = (String) handlerCtx.getInputValue("args");
+        StringTokenizer tok = new StringTokenizer(args, ",");
+        String nvp, name, value;
+        Object val = null;
+        int colon;
+        while (tok.hasMoreTokens()) {
+            nvp = tok.nextToken();
+            colon = nvp.indexOf(':');
+            if (colon == -1) {
+                throw new IllegalArgumentException(
+                        "Handler I/O name:value must be separated by a ':'!");
+            }
+            name = nvp.substring(0, colon).trim();
+            value = nvp.substring(colon + 1).trim();
+
+            try {
+                value = URLDecoder.decode(value, "UTF-8");
+            } catch (UnsupportedEncodingException ex) {
+                throw new IllegalArgumentException(
+                        "Unable to decode value, this is not normal!", ex);
+            }
+
+            if (handlerDef.getInputDef(name) != null) {
+                if (value.startsWith("{") && value.endsWith("}")) {
+                    val = parseInvokeHandlerMap(value.substring(1, value.length() - 1));
+                } else {
+                    val = value;
+                }
+                handler.setInputValue(name, val);
+            } else {
+                // Assume it's an output mapping.
+                handler.setOutputMapping(name, String.valueOf(val), OutputTypeManager.EL_TYPE);
+                outputNames.add(name);
+            }
+        }
+
+        List<com.sun.jsftemplating.layout.descriptors.handler.Handler> handlers =
+                new ArrayList<>(1);
+        handlers.add(handler);
+        Object result = handlerCtx.getLayoutElement()
+                .dispatchHandlers(handlerCtx, handlers);
+
+        Map<String, Object> outputValues = new HashMap<>();
+        for (String outName : outputNames) {
+            outputValues.put(outName, handler.getOutputValue(handlerCtx, outName));
+        }
+
+        handlerCtx.setHandler(oldHandler);
+
+        handlerCtx.setOutputValue("values", JsonUtil.getJsonValue(outputValues).toString());
+        return result;
+    }
+
+    /**
+     * Parses a {@code key=value,...} string into a {@link Map}.
+     * Used internally by {@link #invokeHandler}.
+     */
+    private static Map<String, String> parseInvokeHandlerMap(String text) {
+        Map<String, String> map = new HashMap<>();
+        for (String entry : text.split(",")) {
+            entry = entry.trim();
+            int eq = entry.indexOf('=');
+            map.put(entry.substring(0, eq), entry.substring(eq + 1));
+        }
+        return map;
+    }
+
 }

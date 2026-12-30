@@ -49,10 +49,6 @@
 						org.glassfish.admin.rest.resources.composite, \
 						org.glassfish.admin.rest.wadl, \
 						org.glassfish.admin.rest.utils.xml
-DynamicImport-Package: \
-                        org.glassfish.flashlight, \
-                        org.glassfish.flashlight.datatree
-
 # logging packages are not always available in every distribution, 
 # e.g., in some embedded setup, we may disable logging altogether.
 # So, we need to mark it as an optional dependency. We can remove this

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2017-2025 Payara Foundation and/or its affiliates
+// Portions Copyright 2017-2026 Payara Foundation and/or its affiliates
 
 package com.sun.gjc.spi;
 
@@ -50,6 +50,7 @@ import com.sun.gjc.util.SQLTraceDelegator;
 import com.sun.gjc.util.SQLTraceLogger;
 import com.sun.gjc.util.SecurityUtils;
 import com.sun.logging.LogDomains;
+import fish.payara.jdbc.JdbcTelemetry;
 import java.io.Externalizable;
 import java.io.IOException;
 import java.io.ObjectInput;
@@ -112,6 +113,9 @@ public abstract class ManagedConnectionFactoryImpl implements jakarta.resource.s
 
     //Jdbc Stats provider that is created
     private JdbcStatsProvider jdbcStatsProvider = null;
+
+    /** What JDBC telemetry says about this pool's database, computed on first traced execution. */
+    private transient volatile JdbcTelemetry.Target telemetryTarget;
 
     protected static final StringManager localStrings =
             StringManager.getManager(DataSourceObjectBuilder.class);
@@ -1094,6 +1098,14 @@ public abstract class ManagedConnectionFactoryImpl implements jakarta.resource.s
 
     public String getPoolName() {
         return spec.getDetail(DataSourceSpec.POOLNAME);
+    }
+
+    public JdbcTelemetry.Target getTelemetryTarget() {
+        return telemetryTarget;
+    }
+
+    public void setTelemetryTarget(JdbcTelemetry.Target target) {
+        this.telemetryTarget = target;
     }
 
     public void setPoolName(String value) {

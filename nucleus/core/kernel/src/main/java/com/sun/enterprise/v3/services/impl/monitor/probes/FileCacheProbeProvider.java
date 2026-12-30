@@ -38,6 +38,8 @@
  * holder.
  */
 
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.v3.services.impl.monitor.probes;
 
 import org.glassfish.external.probe.provider.annotations.Probe;
@@ -50,46 +52,46 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * @author Alexey Stashok
  */
 @ProbeProvider (moduleProviderName="glassfish", moduleName="kernel", probeProviderName="file-cache")
-public class FileCacheProbeProvider {
+public interface FileCacheProbeProvider {
     @Probe(name="countHitEvent")
-    public void countHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
+    default void countHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
 
     @Probe(name="countMissEvent")
-    public void countMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
+    default void countMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
 
     @Probe(name="countInfoHitEvent")
-    public void countInfoHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
+    default void countInfoHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
 
     @Probe(name="countInfoMissEvent")
-    public void countInfoMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
+    default void countInfoMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
 
     @Probe(name="countContentHitEvent")
-    public void countContentHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
+    default void countContentHitEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
 
     @Probe(name="countContentMissEvent")
-    public void countContentMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
+    default void countContentMissEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
 
     @Probe(name="incOpenCacheEntriesEvent")
-    public void incOpenCacheEntriesEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
+    default void incOpenCacheEntriesEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
 
     @Probe(name="decOpenCacheEntriesEvent")
-    public void decOpenCacheEntriesEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
+    default void decOpenCacheEntriesEvent(@ProbeParam("fileCacheName") String fileCacheName) {}
 
     @Probe(name="addHeapSizeEvent")
-    public void addHeapSizeEvent(@ProbeParam("fileCacheName") String fileCacheName,
+    default void addHeapSizeEvent(@ProbeParam("fileCacheName") String fileCacheName,
             @ProbeParam("size") long size) {}
 
     @Probe(name="subHeapSizeEvent")
-    public void subHeapSizeEvent(@ProbeParam("fileCacheName") String fileCacheName,
+    default void subHeapSizeEvent(@ProbeParam("fileCacheName") String fileCacheName,
             @ProbeParam("size") long size) {}
 
     @Probe(name="addMappedMemorySizeEvent")
-    public void addMappedMemorySizeEvent(
+    default void addMappedMemorySizeEvent(
             @ProbeParam("fileCacheName") String fileCacheName,
             @ProbeParam("size") long size) {}
 
     @Probe(name="subMappedMemorySizeEvent")
-    public void subMappedMemorySizeEvent(
+    default void subMappedMemorySizeEvent(
             @ProbeParam("fileCacheName") String fileCacheName,
             @ProbeParam("size") long size) {}
 }

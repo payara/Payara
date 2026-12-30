@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright 2019-2026 Payara Foundation and/or affiliates
 
 package org.glassfish.admin.rest.generator.client;
 
@@ -142,14 +142,7 @@ public class PythonClientGenerator extends ClientGenerator {
             ZipEntry entry = new ZipEntry(sourcePath);
             target.putNextEntry(entry);
 
-            byte[] buffer = new byte[1024];
-            while (true) {
-                int count = source.read(buffer);
-                if (count == -1) {
-                    break;
-                }
-                target.write(buffer, 0, count);
-            }
+            source.transferTo(target);
             target.closeEntry();
         } finally {
             if (source != null) {

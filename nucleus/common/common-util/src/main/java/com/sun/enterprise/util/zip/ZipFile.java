@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 /* Byron Nevins, April 2000
  * ZipFile -- A utility class for exploding archive (zip) files.
@@ -153,12 +154,7 @@ public class ZipFile {
 
                 bos = new BufferedOutputStream(getOutputStream(f), BUFFER_SIZE);
 
-                int totalBytes = 0;
-
-                for (int numBytes = zin.read(buffer); numBytes > 0; numBytes = zin.read(buffer)) {
-                    bos.write(buffer, 0, numBytes);
-                    totalBytes += numBytes;
-                }
+                zin.transferTo(bos);
                 bos.close();
                 bos = null;
                 files.add(filename);
@@ -359,7 +355,6 @@ public class ZipFile {
     private File explodeDir = null;
     private ArrayList<String> files = null;
     private static final String specialDir = "META-INF/";//NOI18N
-    private byte[] buffer = new byte[BUFFER_SIZE];
     private ZipInputStream zipStream = null;
     private static final Logger _utillogger = CULoggerInfo.getLogger();
     private File zipFile = null;

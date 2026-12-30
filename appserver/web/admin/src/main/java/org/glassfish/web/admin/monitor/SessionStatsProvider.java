@@ -23,7 +23,6 @@
  * Modifications:
  * If applicable, add the following below the License Header, with the fields
  * enclosed by brackets [] replaced by your own identifying information:
- * "Portions Copyright [2016] [Payara Foundation]"
  *
  * Contributor(s):
  * If you wish your version of this file to be governed by only the CDDL or
@@ -38,7 +37,7 @@
  * holder.
  */
 
-// Portions Copyright [2016] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.web.admin.monitor;
 
@@ -64,7 +63,7 @@ import org.glassfish.web.admin.LogFacade;
 @AMXMetadata(type="session-mon", group="monitoring")
 @ManagedObject
 @Description( "Web Container Session Statistics" )
-public class SessionStatsProvider{
+public class SessionStatsProvider implements SessionProbeProvider {
 
     private static final Logger logger = LogFacade.getLogger();
 
@@ -164,7 +163,7 @@ public class SessionStatsProvider{
         return activatedSessionsTotal;
     }
    
-    @ProbeListener("glassfish:web:session:sessionCreatedEvent")
+    @Override
     public void sessionCreatedEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,
@@ -182,7 +181,7 @@ public class SessionStatsProvider{
         }        
     }
 
-    @ProbeListener("glassfish:web:session:sessionDestroyedEvent")
+    @Override
     public void sessionDestroyedEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,
@@ -202,7 +201,7 @@ public class SessionStatsProvider{
         }
     }
 
-    @ProbeListener("glassfish:web:session:sessionRejectedEvent")
+    @Override
     public void sessionRejectedEvent(
             @ProbeParam("maxThresholdSize") int maxSessions,
             @ProbeParam("appName") String appName,
@@ -218,7 +217,7 @@ public class SessionStatsProvider{
         }
     }
 
-    @ProbeListener("glassfish:web:session:sessionExpiredEvent")
+    @Override
     public void sessionExpiredEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,
@@ -234,7 +233,7 @@ public class SessionStatsProvider{
         }
     }
 
-    @ProbeListener("glassfish:web:session:sessionPersistedStartEvent")
+    @Override
     public void sessionPersistedStartEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,
@@ -247,7 +246,7 @@ public class SessionStatsProvider{
         }
     }
 
-    @ProbeListener("glassfish:web:session:sessionPersistedEndEvent")
+    @Override
     public void sessionPersistedEndEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,
@@ -263,7 +262,7 @@ public class SessionStatsProvider{
         }
     }
 
-    @ProbeListener("glassfish:web:session:sessionActivatedStartEvent")
+    @Override
     public void sessionActivatedStartEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,
@@ -276,7 +275,7 @@ public class SessionStatsProvider{
         }
     }
 
-    @ProbeListener("glassfish:web:session:sessionActivatedEndEvent")
+    @Override
     public void sessionActivatedEndEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,
@@ -299,7 +298,7 @@ public class SessionStatsProvider{
         }
     }
 
-    @ProbeListener("glassfish:web:session:sessionPassivatedStartEvent")
+    @Override
     public void sessionPassivatedStartEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,
@@ -312,7 +311,7 @@ public class SessionStatsProvider{
         }
     }
 
-    @ProbeListener("glassfish:web:session:sessionPassivatedEndEvent")
+    @Override
     public void sessionPassivatedEndEvent(
             @ProbeParam("sessionId") String sessionId,
             @ProbeParam("appName") String appName,

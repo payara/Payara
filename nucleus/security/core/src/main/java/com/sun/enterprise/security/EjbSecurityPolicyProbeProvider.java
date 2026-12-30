@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2018-2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.security;
 
 import org.glassfish.external.probe.provider.annotations.Probe;
@@ -45,18 +45,18 @@ import org.glassfish.external.probe.provider.annotations.ProbeParam;
 import org.glassfish.external.probe.provider.annotations.ProbeProvider;
 
 @ProbeProvider(moduleProviderName = "glassfish", moduleName = "security", probeProviderName = "ejbpolicy")
-public class EjbSecurityPolicyProbeProvider {
+public interface EjbSecurityPolicyProbeProvider {
 
     @Probe(name = "policyCreationEvent")
-    public void policyCreationEvent(@ProbeParam("contextId") String contextId) {
+    default void policyCreationEvent(@ProbeParam("contextId") String contextId) {
     }
 
     @Probe(name = "policyCreationStartedEvent")
-    public void policyCreationStartedEvent(@ProbeParam("appName") String appName) {
+    default void policyCreationStartedEvent(@ProbeParam("appName") String appName) {
     }
 
     @Probe(name = "policyCreationEndedEvent")
-    public void policyCreationEndedEvent(@ProbeParam("appName") String appName) {
+    default void policyCreationEndedEvent(@ProbeParam("appName") String appName) {
     }
 
 }

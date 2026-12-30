@@ -37,10 +37,11 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016] [Payara Foundation]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package com.sun.ejb.monitoring.stats;
 
+import com.sun.ejb.monitoring.probes.EjbMonitoringProbeProvider;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -62,10 +63,11 @@ import com.sun.ejb.containers.EjbContainerUtilImpl;
  */
 // @AMXMetadata and @ManagedObject should NOT be added here on this base class.
 // Need to be added to derived classes to define the individual types.
-public abstract class EjbMonitoringStatsProvider {
+public abstract class EjbMonitoringStatsProvider implements EjbMonitoringProbeProvider {
 
     Map<String, EjbMethodStatsProvider> methodMonitorMap;
 
+    String invokerId;
     String appName = null;
     String moduleName = null;
     String beanName = null;
@@ -80,9 +82,10 @@ public abstract class EjbMonitoringStatsProvider {
 
     static final Logger _logger = EjbContainerUtilImpl.getLogger();
 
-    public EjbMonitoringStatsProvider(long beanId, String appName, String moduleName,
+    public EjbMonitoringStatsProvider(long beanId, String invokerId, String appName, String moduleName,
             String beanName) {
         this.beanId = beanId;
+        this.invokerId = invokerId;
         this.appName = appName;
         this.moduleName = moduleName;
         this.beanName = beanName;
@@ -112,7 +115,6 @@ public abstract class EjbMonitoringStatsProvider {
     }
 
     public void register() {
-        String invokerId = EjbMonitoringUtils.getInvokerId(appName, moduleName, beanName);
         String beanSubTreeNode = EjbMonitoringUtils.registerComponent(
                 appName, moduleName, beanName, this, invokerId);
         if (beanSubTreeNode != null) {
@@ -154,7 +156,7 @@ public abstract class EjbMonitoringStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:methodStartEvent")
+    @Override
     public void ejbMethodStartEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -170,7 +172,7 @@ public abstract class EjbMonitoringStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:methodEndEvent")
+    @Override
     public void ejbMethodEndEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -187,7 +189,7 @@ public abstract class EjbMonitoringStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:beanCreatedEvent")
+    @Override
     public void ejbBeanCreatedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,
@@ -199,7 +201,7 @@ public abstract class EjbMonitoringStatsProvider {
         }
     }
 
-    @ProbeListener("glassfish:ejb:bean:beanDestroyedEvent")
+    @Override
     public void ejbBeanDestroyedEvent(
             @ProbeParam("beanId") long beanId,
             @ProbeParam("appName") String appName,

@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.resource.pool.monitor;
 
@@ -52,7 +53,7 @@ import org.glassfish.external.probe.provider.annotations.ProbeProvider;
  * @author Shalini M
  */
 @ProbeProvider(moduleProviderName="glassfish", moduleName="connector-pool", probeProviderName="applications")
-public class ConnectorConnPoolAppProbeProvider extends ConnectionPoolAppProbeProvider {
+public interface ConnectorConnPoolAppProbeProvider extends ConnectionPoolAppProbeProvider {
     /**
      * Emits probe event/notification that the given connector connection pool
      * <code>poolName</code> for the <code>appName</code> has got a
@@ -62,7 +63,8 @@ public class ConnectorConnPoolAppProbeProvider extends ConnectionPoolAppProbePro
      * @param appName for which decrement numConnUsed is got
      */
     @Probe(name="decrementConnectionUsedEvent")
-    public void decrementConnectionUsedEvent(
+    @Override
+    default void decrementConnectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) { }
 
@@ -75,7 +77,8 @@ public class ConnectorConnPoolAppProbeProvider extends ConnectionPoolAppProbePro
      * @param appName for which increment numConnUsed is got
      */
     @Probe(name="connectionUsedEvent")
-    public void connectionUsedEvent(
+    @Override
+    default void connectionUsedEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) { }
 
@@ -88,7 +91,8 @@ public class ConnectorConnPoolAppProbeProvider extends ConnectionPoolAppProbePro
      * @param appName
      */
     @Probe(name="connectionAcquiredEvent")
-    public void connectionAcquiredEvent(
+    @Override
+    default void connectionAcquiredEvent(
             @ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) { }
 
@@ -101,7 +105,8 @@ public class ConnectorConnPoolAppProbeProvider extends ConnectionPoolAppProbePro
      * @param appName
      */
     @Probe(name="connectionReleasedEvent")
-    public void connectionReleasedEvent(@ProbeParam("poolName") String poolName,
+    @Override
+    default void connectionReleasedEvent(@ProbeParam("poolName") String poolName,
             @ProbeParam("appName") String appName) { }
 
 }

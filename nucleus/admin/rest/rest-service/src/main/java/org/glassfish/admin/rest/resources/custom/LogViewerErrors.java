@@ -40,6 +40,7 @@
 package org.glassfish.admin.rest.resources.custom;
 
 import com.sun.enterprise.server.logging.logviewer.backend.LogViewingNotSupportedException;
+import com.sun.enterprise.server.logging.logviewer.backend.UnknownInstanceException;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.ws.rs.core.MediaType;
@@ -49,11 +50,22 @@ public final class LogViewerErrors {
     private LogViewerErrors() {}
 
     static Response notSupported(LogViewingNotSupportedException logViewingNotSupportedException) {
+        return json(Response.Status.NOT_IMPLEMENTED, logViewingNotSupportedException.getMessage());
+    }
+
+    static Response unknownInstance(UnknownInstanceException unknownInstanceException) {
+        return json(Response.Status.NOT_FOUND, unknownInstanceException.getMessage());
+    }
+
+    static Response text(Response.Status status, String message) {
+        return Response.status(status).type("text/plain;charset=UTF-8").entity(message).build();
+    }
+
+    private static Response json(Response.Status status, String message) {
         JsonObject json = Json.createObjectBuilder()
                 .add("exit_code", "FAILURE")
-                .add("message", logViewingNotSupportedException.getMessage())
+                .add("message", message)
                 .build();
-        return Response.status(Response.Status.NOT_IMPLEMENTED)
-                .type(MediaType.APPLICATION_JSON).entity(json).build();
+        return Response.status(status).type(MediaType.APPLICATION_JSON).entity(json).build();
     }
 }

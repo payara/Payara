@@ -55,7 +55,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 package org.apache.catalina.connector;
 
 import fish.payara.nucleus.healthcheck.stuck.StuckThreadsStore;
@@ -78,7 +78,12 @@ import java.util.logging.Logger;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.http.WebConnection;
 
-import fish.payara.nucleus.requesttracing.RequestTracingService;
+import fish.payara.opentracing.OpenTelemetryService;
+import fish.payara.opentracing.TelemetryContext;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.context.Scope;
 import org.apache.catalina.ContainerEvent;
 import org.apache.catalina.Context;
 import org.apache.catalina.LogFacade;
@@ -96,14 +101,15 @@ import org.glassfish.tyrus.servlet.TyrusHttpUpgradeHandler;
  *
  * @author Remy Maucherat
  */
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 public class InputBuffer extends Reader implements ByteInputChannel, CharChunk.CharInputChannel, CharChunk.CharOutputChannel {
 
     private static final Logger log = LogFacade.getLogger();
     private static final ResourceBundle rb = log.getResourceBundle();
 
-    private RequestTracingService requestTracing;
-    private StuckThreadsStore stuckThreadsStore;
+    // package-private: set by the unit test, the no-arg constructor sets them from the habitat
+    OpenTelemetryService otel;
+    StuckThreadsStore stuckThreadsStore;
 
     // -------------------------------------------------------------- Constants
 
@@ -131,7 +137,7 @@ public class InputBuffer extends Reader implements ByteInputChannel, CharChunk.C
      */
     public InputBuffer() {
         this(DEFAULT_BUFFER_SIZE);
-        requestTracing = org.glassfish.internal.api.Globals.getDefaultHabitat().getService(RequestTracingService.class);
+        otel = org.glassfish.internal.api.Globals.getDefaultHabitat().getService(OpenTelemetryService.class);
         stuckThreadsStore = org.glassfish.internal.api.Globals.getDefaultHabitat().getService(StuckThreadsStore.class);
     }
 
@@ -452,20 +458,49 @@ public class InputBuffer extends Reader implements ByteInputChannel, CharChunk.C
                     prevIsReady = true;
                     // dispatch data available
                     if (dataAvailable.compareAndSet(true, false)) {
+                        // if it's a Tyrus websocket conn.
+                        final boolean webSocket = isWebSocketRequest();
+                        boolean threadRegistered = false;
                         try {
                             context.fireContainerEvent(ContainerEvent.BEFORE_READ_LISTENER_ON_DATA_AVAILABLE, readListener);
-                            // if it's a Tyrus websocket conn.
-                            if (isWebSocketRequest()) {
-                                requestTracing.startTrace("processWebsocketRequest");
-                                stuckThreadsStore.registerThread(Thread.currentThread().getId());
+                            Span receiveSpan = null;
+                            if (webSocket) {
+                                if (stuckThreadsStore != null) {
+                                    stuckThreadsStore.registerThread(Thread.currentThread().getId());
+                                    threadRegistered = true;
+                                }
+                                // After the container event: in application mode the application invocation is pushed by
+                                // now, so the tracer of the application resolves. A message has no HTTP request around
+                                // it, so every callback is an entry point of its own.
+                                TelemetryContext telemetry = otel == null ? null : otel.getCurrentContext();
+                                if (telemetry != null) {
+                                    receiveSpan = telemetry.tracer().spanBuilder("WebSocket receive")
+                                            .setSpanKind(SpanKind.INTERNAL).setNoParent().startSpan();
+                                }
                             }
-                            readListener.onDataAvailable();
+                            // The span covers the callback only. onError below runs after the scope is closed and the
+                            // span has ended: what it creates is not part of the span, nor is the Request Tracing trace
+                            // of the span still open then.
+                            try (Scope ignored = receiveSpan != null ? receiveSpan.makeCurrent() : null) {
+                                readListener.onDataAvailable();
+                            } catch (Throwable t) {
+                                if (receiveSpan != null) {
+                                    receiveSpan.recordException(t);
+                                    receiveSpan.setStatus(StatusCode.ERROR);
+                                }
+                                throw t;
+                            } finally {
+                                if (receiveSpan != null) {
+                                    receiveSpan.end();
+                                }
+                            }
                         } catch (Throwable t) {
+                            // also the way out for a failure of the telemetry code: it ends the connection like any
+                            // other throw from the container event or from onDataAvailable
                             disable = true;
                             readListener.onError(t);
                         } finally {
-                            if (isWebSocketRequest()) {
-                                requestTracing.endTrace();
+                            if (threadRegistered) {
                                 stuckThreadsStore.deregisterThread(Thread.currentThread().getId());
                             }
                             context.fireContainerEvent(ContainerEvent.AFTER_READ_LISTENER_ON_DATA_AVAILABLE, readListener);
@@ -516,7 +551,7 @@ public class InputBuffer extends Reader implements ByteInputChannel, CharChunk.C
         }
 
         private boolean isWebSocketRequest() {
-            return readListener != null && readListener instanceof TyrusHttpUpgradeHandler && requestTracing.isRequestTracingEnabled();
+            return readListener instanceof TyrusHttpUpgradeHandler;
         }
 
     }

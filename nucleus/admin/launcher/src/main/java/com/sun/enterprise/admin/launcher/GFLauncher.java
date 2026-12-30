@@ -206,7 +206,6 @@ public abstract class GFLauncher {
 
         secureAdminEnabled = parser.getSecureAdminEnabled();
 
-        setupMonitoring(parser);
         sysPropsFromXml = parser.getSystemProperties();
         asenvProps.put(INSTANCE_ROOT_PROPERTY, getInfo().getInstanceRootDir().getPath());
 
@@ -910,54 +909,6 @@ public abstract class GFLauncher {
         }
     }
 
-    private void setupMonitoring(MiniXmlParser parser) throws GFLauncherException {
-        // As usual we have to be very careful.
-
-        // If it is NOT enabled -- we are out of here!!!
-        if (!parser.isMonitoringEnabled()) {
-            return;
-        }
-
-        // if the user has a hard-coded "-javaagent" jvm-option that uses OUR jar
-        // then we do NOT want to add our own.
-        Set<String> plainKeys = jvmOptions.plainProps.keySet();
-        for (String key : plainKeys) {
-            if (key.startsWith("javaagent:")) {
-                // complications -- of course!!  They may have mix&match forward and back slashes
-                key = key.replace('\\', '/');
-                if (key.contains(FLASHLIGHT_AGENT_NAME))
-                    return; // Done!!!!
-            }
-        }
-
-        // It is not already specified AND monitoring is enabled.
-        try {
-            jvmOptions.plainProps.put(getMonitoringAgentJvmOptionString(), null);
-        }
-        catch (GFLauncherException gfe) {
-            // This has been defined as a non-fatal error.
-            // Silently ignore it -- but do NOT add it as an option
-        }
-    }
-
-    private String getMonitoringAgentJvmOptionString() throws GFLauncherException {
-        File libMonDir = new File(getInfo().getInstallDir(), LIBMON_NAME);
-        File flashlightJarFile = new File(libMonDir, FLASHLIGHT_AGENT_NAME);
-
-        if (flashlightJarFile.isFile())
-            return "javaagent:" + getCleanPath(flashlightJarFile);
-        // No agent jar...
-        else {
-            String msg = STRINGS.get("no_flashlight_agent", flashlightJarFile);
-            GFLauncherLogger.warning(GFLauncherLogger.NO_FLASHLIGHT_AGENT, flashlightJarFile);
-            throw new GFLauncherException(msg);
-        }
-    }
-
-    private static String getCleanPath(File f) {
-        return SmartFile.sanitize(f).getPath().replace('\\', '/');
-    }
-
     private List<String> getSpecialSystemProperties() throws GFLauncherException {
         Map<String, String> props = new HashMap<String, String>();
         props.put(INSTALL_ROOT_PROPERTY, getInfo().getInstallDir().getAbsolutePath());
@@ -1154,7 +1105,7 @@ public abstract class GFLauncher {
         long deadline = System.currentTimeMillis() + 30_000;
         while (System.currentTimeMillis() < deadline) {
             try {
-                String raw = new String(Files.readAllBytes(pidFile.toPath()), StandardCharsets.UTF_8).trim();
+                String raw = Files.readString(pidFile.toPath(), StandardCharsets.UTF_8).trim();
                 if (!raw.isEmpty()) {
                     cmdPid = Integer.parseInt(raw);
                     break;
@@ -1233,7 +1184,7 @@ public abstract class GFLauncher {
 
     private static String readSilently(File file) {
         try {
-            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).trim();
+            return Files.readString(file.toPath(), StandardCharsets.UTF_8).trim();
         } catch (Exception ignored) {
             return "";
         }

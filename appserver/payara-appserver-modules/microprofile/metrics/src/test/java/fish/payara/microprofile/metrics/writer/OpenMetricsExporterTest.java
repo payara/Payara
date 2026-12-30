@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) 2020-2023 Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2020-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -37,9 +37,9 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+
 package fish.payara.microprofile.metrics.writer;
 
-import static java.nio.file.Files.readAllBytes;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -397,7 +397,7 @@ public class OpenMetricsExporterTest {
 
     private String readFile(String file) {
         try {
-            return new String(readAllBytes(Paths.get(getClass().getResource(file).toURI())));
+            return Files.readString(Paths.get(getClass().getResource(file).toURI()));
         } catch (Exception ex) {
             throw new AssertionError(ex);
         }

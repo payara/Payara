@@ -81,6 +81,7 @@ import org.glassfish.deployment.common.DeploymentUtils;
 import org.glassfish.deployment.monitor.DeploymentLifecycleProbeProvider;
 import org.glassfish.deployment.versioning.VersioningSyntaxException;
 import org.glassfish.deployment.versioning.VersioningUtils;
+import org.glassfish.flashlight.dispatch.ProbeDispatchers;
 import org.glassfish.hk2.api.MultiException;
 import org.glassfish.hk2.api.PostConstruct;
 import org.glassfish.hk2.api.PreDestroy;
@@ -123,13 +124,11 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import java.beans.PropertyVetoException;
-import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.file.Files;
 import java.net.URI;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -217,7 +216,7 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
 
     @Override
     public void postConstruct() {
-        deploymentLifecycleProbeProvider = new DeploymentLifecycleProbeProvider();
+        deploymentLifecycleProbeProvider = ProbeDispatchers.get(DeploymentLifecycleProbeProvider.class);
         alcInterceptors = habitat.getAllServices(ApplicationLifecycleInterceptor.class);
 
         // initialize listening services before application startup
@@ -2364,15 +2363,9 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
         final ZipEntry entry = new ZipEntry(entryName);
         zipOS.putNextEntry(entry);
         if ( ! f.isDirectory()) {
-            final byte[] buffer = new byte[1024];
-            final InputStream is = new BufferedInputStream(new FileInputStream(f));
-            int bytesRead;
             try {
-                while ((bytesRead = is.read(buffer)) != -1) {
-                    zipOS.write(buffer, 0, bytesRead);
-                }
+                Files.copy(f.toPath(), zipOS);
             } finally {
-                is.close();
                 zipOS.closeEntry();
             }
         } else {

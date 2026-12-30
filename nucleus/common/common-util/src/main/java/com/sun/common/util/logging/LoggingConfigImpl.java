@@ -38,7 +38,7 @@
  * holder.
  */
 
-// Portions Copyright [2014-2025] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2014-2026 Payara Foundation and/or its affiliates
 
 package com.sun.common.util.logging;
 
@@ -404,10 +404,7 @@ public class LoggingConfigImpl implements LoggingConfig {
                  * add it to the zip file
                  */
                 try (FileInputStream fin = new FileInputStream(file.getAbsolutePath())) {
-                    //create byte buffer
-                    byte[] buffer = new byte[1024];
 
-                    //create object of FileInputStream
                     zout.putNextEntry(new ZipEntry(ignoreLength > -1 ?
                             file.getAbsolutePath().substring(ignoreLength) :
                             file.getAbsolutePath()));
@@ -416,10 +413,7 @@ public class LoggingConfigImpl implements LoggingConfig {
                      * After creating entry in the zip file, actually
                      * write the file.
                      */
-                    int length;
-                    while ((length = fin.read(buffer)) > 0) {
-                        zout.write(buffer, 0, length);
-                    }
+                    fin.transferTo(zout);
 
                     /*
                      * After writing the file to ZipOutputStream, use

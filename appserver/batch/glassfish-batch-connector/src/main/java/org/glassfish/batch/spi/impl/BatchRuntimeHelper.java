@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2025] [Payara Foundation and/or its affiliates]
+// Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.batch.spi.impl;
 
@@ -45,6 +45,7 @@ import com.ibm.jbatch.container.servicesmanager.ServiceTypes;
 import com.ibm.jbatch.spi.*;
 import com.sun.enterprise.config.serverbeans.Config;
 
+import fish.payara.jbatch.OtelBatchThreadPoolService;
 import fish.payara.jbatch.persistence.rdbms.LazyBootPersistenceManager;
 
 import jakarta.batch.runtime.BatchRuntime;
@@ -155,7 +156,7 @@ public class BatchRuntimeHelper
         overrideProperties.put(PAYARA_TABLE_SUFFIX_PROPERTY, batchRuntimeConfiguration != null ? batchRuntimeConfiguration.getTableSuffix() : DEFAULT_TABLE_SUFFIX);
         overrideProperties.put(ServiceTypes.PERSISTENCE_MANAGEMENT_SERVICE, determinePersistenceManagerClass());
         overrideProperties.put(ServiceTypes.CONTAINER_ARTIFACT_FACTORY_SERVICE,"com.ibm.jbatch.container.services.impl.CDIBatchArtifactFactoryImpl" );
-        overrideProperties.put(ServiceTypes.BATCH_THREADPOOL_SERVICE, "com.ibm.jbatch.container.services.impl.SPIDelegatingThreadPoolServiceImpl");
+        overrideProperties.put(ServiceTypes.BATCH_THREADPOOL_SERVICE, OtelBatchThreadPoolService.class.getName());
         overrideProperties.put(ServiceTypes.Name.JAVA_EDITION_IS_SE_DUMMY_SERVICE, "false");
         batchSPIManager.registerBatchContainerOverrideProperties(overrideProperties);
 

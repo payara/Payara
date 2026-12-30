@@ -37,10 +37,10 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
+
 package com.sun.enterprise.admin.util.cache;
 
-import com.sun.enterprise.util.io.FileUtils;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -66,9 +66,7 @@ public class ByteArrayDataProvider implements DataProvider {
 
     @Override
     public Object toInstance(InputStream stream, Class clazz) throws IOException {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        FileUtils.copy(stream, baos, 0);
-        return baos.toByteArray();
+        return stream.readAllBytes();
     }
     
 }

@@ -41,9 +41,7 @@
  */
 package fish.payara.microprofile.telemetry.tracing;
 
-import fish.payara.nucleus.requesttracing.RequestTracingService;
 import fish.payara.opentracing.OpenTelemetryService;
-import io.opentelemetry.api.trace.Tracer;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.ConfigValue;
@@ -118,8 +116,6 @@ public final class PayaraTracingServices {
         }
     }
 
-    private final RequestTracingService requestTracingService;
-
     private final Deployment deployment;
     
     private final OpenTelemetryService openTelemetryService;
@@ -132,29 +128,16 @@ public final class PayaraTracingServices {
     public PayaraTracingServices() {
         final ServiceLocator baseServiceLocator = Globals.getStaticBaseServiceLocator();
 
-        requestTracingService = getFromServiceHandle(baseServiceLocator, RequestTracingService.class);
         deployment = getFromServiceHandle(baseServiceLocator, Deployment.class);
         openTelemetryService = getFromServiceHandle(baseServiceLocator, OpenTelemetryService.class);
     }
 
     /**
-     * @return true if the Request Tracing services are available and have been
-     *         initialised, or false if the services are not available.
+     * @return true if the OpenTelemetry service is available and has been
+     *         initialised, or false if the service is not available.
      */
     public boolean isTracingAvailable() {
-        return requestTracingService != null
-                && openTelemetryService != null;
-    }
-
-    /**
-     * @return {@link RequestTracingService}, or null if the HK2 service couldn't be
-     *         initialised.
-     */
-    public RequestTracingService getRequestTracingService() {
-        if (isTracingAvailable()) {
-            return requestTracingService;
-        }
-        return null;
+        return openTelemetryService != null;
     }
 
     /**
@@ -173,17 +156,6 @@ public final class PayaraTracingServices {
      */
     public Deployment getDeployment() {
         return deployment;
-    }
-
-    /**
-     * @return actually active {@link Tracer} for the current application, or null
-     *         if the tracing service is not available.
-     */
-    public Tracer getActiveTracer() {
-        if (isTracingAvailable()) {
-            return openTelemetryService.getCurrentTracer();
-        }
-        return null;
     }
 
     /**

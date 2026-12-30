@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<job id="otel-sample-failing-job" xmlns="https://jakarta.ee/xml/ns/jakartaee" version="2.0">
+    <step id="only-step">
+        <batchlet ref="fish.payara.samples.otel.batch.FailingBatchlet"/>
+    </step>
+</job>
