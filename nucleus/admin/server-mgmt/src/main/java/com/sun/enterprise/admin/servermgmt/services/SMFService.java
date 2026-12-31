@@ -37,6 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.admin.servermgmt.services;
 
 import com.sun.enterprise.universal.process.ProcessManager;
@@ -52,7 +53,6 @@ import com.sun.enterprise.util.io.ServerDirs;
 
 import java.io.File;
 import java.io.BufferedInputStream;
-import java.io.FileInputStream;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;

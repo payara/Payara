@@ -46,9 +46,6 @@ import java.net.JarURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
-import java.nio.channels.Channels;
-import java.nio.channels.FileChannel;
-import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
@@ -125,25 +122,6 @@ public class Util {
         Files.copy(fin.toPath(), fout.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
-    static void copyWithoutClose(InputStream in, FileOutputStream out, long size) throws IOException {
-
-        ReadableByteChannel inChannel = Channels.newChannel(in);
-        FileChannel outChannel = out.getChannel();
-        outChannel.transferFrom(inChannel, 0, size);
-
-    }
-
-    static void copy(InputStream in, FileOutputStream out, long size) throws IOException {
-
-        try {
-            copyWithoutClose(in, out, size);
-        } finally {
-            if (in != null)
-                in.close();
-            if (out != null)
-                out.close();
-        }
-    }
 
     static URI whichJar(Class clazz) {
         URL url = clazz.getClassLoader().getResource(

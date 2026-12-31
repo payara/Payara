@@ -49,7 +49,7 @@ import com.sun.enterprise.util.HostAndPort;
 import com.sun.enterprise.util.JDK;
 import com.sun.enterprise.util.StringUtils;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -358,7 +358,7 @@ public class MiniXmlParser {
 
     /////////////////////  all private below  /////////////////////////
 
-    private void read() throws XMLStreamException, EndDocumentException, FileNotFoundException {
+    private void read() throws XMLStreamException, EndDocumentException, IOException {
         createParser();
         getConfigRefName();
         try {
@@ -377,8 +377,8 @@ public class MiniXmlParser {
         finalTouches();
     }
 
-    private void createParser() throws FileNotFoundException, XMLStreamException {
-        reader = new InputStreamReader(new FileInputStream(domainXml), StandardCharsets.UTF_8);
+    private void createParser() throws IOException, XMLStreamException {
+        reader = Files.newBufferedReader(domainXml.toPath());
         XMLInputFactory xif = getXmlInputFactory();
         // Set the resolver so that any external entity references, such
         // as a reference to a DTD, return an empty file.  The domain.xml
@@ -1154,7 +1154,7 @@ public class MiniXmlParser {
     private LoggingConfigImpl loggingConfig;
     private File domainXml;
     private XMLStreamReader parser;
-    private InputStreamReader reader;
+    private BufferedReader reader;
     private String serverName;
     private String configRef;
     private List<JvmOption> jvmOptions = new ArrayList<>();

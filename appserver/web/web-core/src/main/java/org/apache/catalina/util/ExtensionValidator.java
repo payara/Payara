@@ -55,10 +55,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright 2018-2022 Payara Foundation and/or affiliates
+// Portions Copyright 2018-2026 Payara Foundation and/or affiliates
 
 package org.apache.catalina.util;
 
+import java.nio.file.Files;
 import org.apache.catalina.LogFacade;
 import org.apache.catalina.core.StandardContext;
 import org.apache.naming.resources.Resource;
@@ -68,7 +69,6 @@ import javax.naming.NamingEnumeration;
 import javax.naming.NamingException;
 import javax.naming.directory.DirContext;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.MessageFormat;
@@ -428,7 +428,7 @@ public final class ExtensionValidator {
      */
     private static void addSystemResource(File jarFile) throws IOException {
 
-        try (FileInputStream fio = new FileInputStream(jarFile)) {
+        try (InputStream fio = Files.newInputStream(jarFile.toPath())) {
             Manifest manifest = getManifest(fio);
             if (manifest != null) {
                 ManifestResource mre

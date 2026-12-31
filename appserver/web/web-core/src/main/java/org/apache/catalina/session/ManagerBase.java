@@ -61,6 +61,7 @@ package org.apache.catalina.session;
 
 import com.sun.enterprise.util.uuid.UuidGenerator;
 import com.sun.enterprise.util.uuid.UuidGeneratorImpl;
+import java.nio.file.Files;
 import org.apache.catalina.*;
 import org.apache.catalina.core.StandardContext;
 import org.apache.catalina.core.StandardHost;
@@ -76,7 +77,6 @@ import java.beans.PropertyChangeSupport;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
@@ -250,11 +250,11 @@ public abstract class ManagerBase implements Manager {
     private class PrivilegedSetRandomFile implements PrivilegedAction<DataInputStream>{
         @Override
         public DataInputStream run(){               
-            FileInputStream fileInputStream = null;
+            InputStream fileInputStream = null;
             try {
                 File f=new File( devRandomSource );
                 if( ! f.exists() ) return null;
-                fileInputStream = new FileInputStream(f);
+                fileInputStream = Files.newInputStream(f.toPath());
                 randomIS= new DataInputStream( fileInputStream );
                 randomIS.readLong();
                 if( log.isLoggable(Level.FINE))
@@ -531,12 +531,12 @@ public abstract class ManagerBase implements Manager {
         if (Globals.IS_SECURITY_ENABLED){
             randomIS = AccessController.doPrivileged(new PrivilegedSetRandomFile());
         } else {
-            FileInputStream fileInputStream = null;
+            InputStream fileInputStream = null;
             try{
                 devRandomSource=s;
                 File f=new File( devRandomSource );
                 if( ! f.exists() ) return;
-                fileInputStream = new FileInputStream(f);
+                fileInputStream = Files.newInputStream(f.toPath());
                 randomIS= new DataInputStream( fileInputStream);
                 randomIS.readLong();
                 if (log.isLoggable(Level.FINE))

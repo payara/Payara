@@ -64,9 +64,9 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
@@ -591,7 +591,7 @@ public class DefaultServlet extends HttpServlet {
         // Assume just one range is specified for now
         if (range != null) {
             contentFile = executePartialPut(req, range, path);
-            resourceInputStream = new FileInputStream(contentFile);
+            resourceInputStream = Files.newInputStream(contentFile.toPath());
         } else {
             resourceInputStream = req.getInputStream();
         }
@@ -1756,26 +1756,7 @@ public class DefaultServlet extends HttpServlet {
         if (globalXsltFile!=null) {
             File f = validateGlobalXsltFile();
             if (f != null){
-                FileInputStream fis = null;
-                try {
-                    fis = new FileInputStream(f);
-                    long len = f.length();
-                    byte b[] = new byte[(int)len]; /* danger! */
-                    if (len != fis.read(b)) {
-                        throw new IOException(MessageFormat.format(rb.getString(LogFacade.READ_FILE_EXCEPTION), f.getAbsolutePath()));
-                    }
-                    return new StreamSource(new ByteArrayInputStream(b));
-                } finally {
-                    if (fis != null) {
-                        try {
-                            fis.close();
-                        } catch (IOException ioe) {
-                            if (debug > 10) {
-                                log(ioe.getMessage(), ioe);
-                            }
-                        }
-                    }
-                }
+                return new StreamSource(new ByteArrayInputStream(Files.readAllBytes(f.toPath())));
             }
         }
 

@@ -42,11 +42,10 @@
 package org.glassfish.embeddable.archive;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -89,7 +88,7 @@ class Assembler {
                             Map<String, File> metadatas) throws IOException {
         File ear = new File(System.getProperty("java.io.tmpdir"), name + ".ear");
         ear.deleteOnExit();
-        try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(ear))) {
+        try (JarOutputStream jos = new JarOutputStream(Files.newOutputStream(ear.toPath()))) {
             for (Map.Entry<String, File> me : metadatas.entrySet()) {
                 tranferFile(me.getValue(), jos, me.getKey(), false);
             }
@@ -111,7 +110,7 @@ class Assembler {
         File archive = new File(System.getProperty("java.io.tmpdir"), name + ".war");
         archive.deleteOnExit();
 
-        try(JarOutputStream jos = new JarOutputStream(new FileOutputStream(archive))) {
+        try(JarOutputStream jos = new JarOutputStream(Files.newOutputStream(archive.toPath()))) {
             transferDir(rootDirectory, jos, "");
             for (Map.Entry<String, File> me : metadatas.entrySet()) {
                 tranferFile(me.getValue(), jos, me.getKey(), false);
@@ -132,7 +131,7 @@ class Assembler {
                     Map<String, File> metadatas) throws IOException {
         File archive = new File(System.getProperty("java.io.tmpdir"), name + ".jar");
         archive.deleteOnExit();
-        try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(archive))) {
+        try (JarOutputStream jos = new JarOutputStream(Files.newOutputStream(archive.toPath()))) {
             transferDir(rootDirectory, jos, "");
             for (Map.Entry<String, File> me : metadatas.entrySet()) {
                 tranferFile(me.getValue(), jos, me.getKey(), false);
@@ -152,7 +151,7 @@ class Assembler {
                     Map<String, File> metadatas) throws IOException {
         File rar = new File(System.getProperty("java.io.tmpdir"), name + ".rar");
         rar.deleteOnExit();
-        try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(rar))) {
+        try (JarOutputStream jos = new JarOutputStream(Files.newOutputStream(rar.toPath()))) {
             transferDir(rootDirectory, jos, "");
             for (Map.Entry<String, File> me : metadatas.entrySet()) {
                 tranferFile(me.getValue(), jos, me.getKey(), false);
@@ -233,7 +232,7 @@ class Assembler {
         } catch (ZipException ex) {
             return;
         }
-        try(FileInputStream fin = new FileInputStream(file)) {
+        try(InputStream fin = Files.newInputStream(file.toPath())) {
             transferContents(fin, jos);
             jos.closeEntry();
         }

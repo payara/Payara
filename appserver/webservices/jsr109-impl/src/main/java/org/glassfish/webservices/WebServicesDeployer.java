@@ -48,6 +48,7 @@ import com.sun.enterprise.deployment.util.DOLUtils;
 import com.sun.enterprise.deployment.web.AppListenerDescriptor;
 import com.sun.enterprise.util.io.FileUtils;
 import com.sun.tools.ws.util.xml.XmlUtil;
+import java.nio.file.StandardOpenOption;
 import org.glassfish.api.container.RequestDispatcher;
 import org.glassfish.api.deployment.DeploymentContext;
 import org.glassfish.api.deployment.MetaData;
@@ -384,7 +385,7 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
             throw new Exception(format(resourceBundle.getString(LogUtils.FILECREATION_ERROR), toFile.getAbsolutePath()));
         }
         try (InputStream is = httpUrl.openStream();
-             FileOutputStream os = new FileOutputStream(toFile, true)) {
+             OutputStream os = Files.newOutputStream(toFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
             is.transferTo(os);
             os.flush();
         }

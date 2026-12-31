@@ -55,13 +55,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.apache.catalina.startup;
 
+import java.nio.file.Files;
 import org.apache.catalina.LogFacade;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.InputStream;
 import java.net.URL;
 import java.util.Enumeration;
@@ -134,7 +135,7 @@ public class CatalinaProperties {
                 File home = new File(getCatalinaHome());
                 File conf = new File(home, "conf");
                 File properties = new File(conf, "catalina.properties");
-                is = new FileInputStream(properties);
+                is = Files.newInputStream(properties.toPath());
             } catch (Throwable t) {
                 // Ignore
             }

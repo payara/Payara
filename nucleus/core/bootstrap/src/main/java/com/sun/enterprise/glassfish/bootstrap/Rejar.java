@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2018-2026] [Payara Foundation and/or its affiliates]
 
 package com.sun.enterprise.glassfish.bootstrap;
 
@@ -47,6 +47,7 @@ import java.util.jar.*;
 import java.nio.channels.*;
 import java.nio.ByteBuffer;
 
+import java.nio.file.Files;
 /**
  * Created by IntelliJ IDEA.
  * User: dochez
@@ -62,7 +63,7 @@ public class Rejar {
     public void rejar(File out, File modules) throws IOException {
 
         Map<String, ByteArrayOutputStream> metadata = new HashMap<>();
-        try (FileOutputStream fos = new FileOutputStream(out)) {
+        try (OutputStream fos = Files.newOutputStream(out.toPath())) {
             Set<String> names = new HashSet<>();
             names.add(Attributes.Name.MAIN_CLASS.toString());
             try (JarOutputStream jos = new JarOutputStream(fos, getManifest())) {

@@ -44,7 +44,7 @@ package org.glassfish.admingui.common.servlet;
 import java.io.File;
 import java.io.InputStream;
 
-import java.io.FileInputStream;
+import java.nio.file.Files;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -98,7 +98,7 @@ public class ClientStubsContentSource  implements DownloadServlet.ContentSource 
             File file = new File(tempDir, fileName);
             attrsMap.put("localDir", file.getAbsolutePath()); // CAUTION: file instead of dir
             RestUtil.getRestRequestFromServlet(request, endpoint, attrsMap, true, true);
-            tmpFile = new FileInputStream(file);
+            tmpFile = Files.newInputStream(file.toPath());
             file.delete();
         } catch (Exception ex) {
             throw new RuntimeException(ex);

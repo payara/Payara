@@ -44,11 +44,11 @@ package org.glassfish.admin.rest.utils;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
 import org.glassfish.admin.rest.provider.ProviderUtil;
 
 import jakarta.ws.rs.client.Client;
@@ -500,7 +500,7 @@ public class Util {
             }
 
 
-            out = new BufferedOutputStream(new FileOutputStream(f));
+            out = new BufferedOutputStream(Files.newOutputStream(f.toPath()));
             fileStream.transferTo(out);
             return f;
         } catch (IOException ex) {

@@ -44,10 +44,11 @@ import fish.payara.micro.PayaraMicro;
 import fish.payara.micro.boot.loader.Launcher;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
 import java.security.ProtectionDomain;
@@ -69,7 +70,7 @@ public class RootDirLauncher {
         System.setProperty(BOOT_JAR_URL, bootJar.toURI().toString());
         System.setProperty(ROOT_DIR_PATH, rootDir);
 
-        try (FileInputStream fis = new FileInputStream(Path.of(rootDir, CONFIG_DIR_NAME, BOOT_PROPS_FILE_NAME).toString())) {
+        try (InputStream fis = Files.newInputStream(Path.of(rootDir, CONFIG_DIR_NAME, BOOT_PROPS_FILE_NAME))) {
             Launcher.setPayaraBootProperties(fis);
         } catch (IOException ioe) {
             LOGGER.log(Level.WARNING, "Could not load the expected boot system properties file", ioe);

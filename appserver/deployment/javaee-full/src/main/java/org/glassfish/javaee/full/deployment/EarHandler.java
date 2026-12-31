@@ -49,13 +49,13 @@ import static javax.xml.stream.XMLStreamConstants.START_ELEMENT;
 import static org.glassfish.deployment.common.DeploymentProperties.COMPATIBILITY;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.security.AccessController;
 import java.security.PermissionCollection;
 import java.security.PrivilegedAction;
@@ -626,7 +626,7 @@ public class EarHandler extends AbstractArchiveHandler implements CompositeHandl
             if (runtimeAltDDFile != null && runtimeAltDDFile.getPath().indexOf(DescriptorConstants.PAYARA_PREFIX) != -1 && runtimeAltDDFile.exists()
                     && runtimeAltDDFile.isFile()) {
                 DOLUtils.validateRuntimeAltDDPath(runtimeAltDDFile.getPath());
-                input = new FileInputStream(runtimeAltDDFile);
+                input = Files.newInputStream(runtimeAltDDFile.toPath());
             } else {
                 input = archive.getEntry("META-INF/payara-application.xml");
             }
@@ -664,7 +664,7 @@ public class EarHandler extends AbstractArchiveHandler implements CompositeHandl
                 if (runtimeAltDDFile != null && runtimeAltDDFile.getPath().indexOf(DescriptorConstants.PAYARA_PREFIX) != -1 && runtimeAltDDFile.exists()
                         && runtimeAltDDFile.isFile()) {
                     DOLUtils.validateRuntimeAltDDPath(runtimeAltDDFile.getPath());
-                    input = new FileInputStream(runtimeAltDDFile);
+                    input = Files.newInputStream(runtimeAltDDFile.toPath());
                 } else {
                     input = archive.getEntry("META-INF/payara-application.xml");
                 }
@@ -767,7 +767,7 @@ public class EarHandler extends AbstractArchiveHandler implements CompositeHandl
             if (runtimeAltDDFile != null && runtimeAltDDFile.getPath().indexOf(DescriptorConstants.GF_PREFIX) != -1 && runtimeAltDDFile.exists()
                     && runtimeAltDDFile.isFile()) {
                 DOLUtils.validateRuntimeAltDDPath(runtimeAltDDFile.getPath());
-                input = new FileInputStream(runtimeAltDDFile);
+                input = Files.newInputStream(runtimeAltDDFile.toPath());
             } else {
                 input = archive.getEntry("META-INF/glassfish-application.xml");
             }
@@ -806,7 +806,7 @@ public class EarHandler extends AbstractArchiveHandler implements CompositeHandl
                 if (runtimeAltDDFile != null && runtimeAltDDFile.getPath().indexOf(DescriptorConstants.GF_PREFIX) != -1 && runtimeAltDDFile.exists()
                         && runtimeAltDDFile.isFile()) {
                     DOLUtils.validateRuntimeAltDDPath(runtimeAltDDFile.getPath());
-                    input = new FileInputStream(runtimeAltDDFile);
+                    input = Files.newInputStream(runtimeAltDDFile.toPath());
                 } else {
                     input = archive.getEntry("META-INF/glassfish-application.xml");
                 }
@@ -902,11 +902,11 @@ public class EarHandler extends AbstractArchiveHandler implements CompositeHandl
         private XMLStreamReader parser = null;
         private String compatValue = null;
 
-        SunApplicationXmlParser(File baseDir) throws XMLStreamException, FileNotFoundException {
+        SunApplicationXmlParser(File baseDir) throws XMLStreamException, IOException {
             InputStream input = null;
             File f = new File(baseDir, "META-INF/sun-application.xml");
             if (f.exists()) {
-                input = new FileInputStream(f);
+                input = Files.newInputStream(f.toPath());
                 try {
                     read(input);
                 } catch (Throwable t) {

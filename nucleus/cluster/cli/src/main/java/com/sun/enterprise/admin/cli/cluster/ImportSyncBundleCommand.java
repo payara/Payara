@@ -37,16 +37,18 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2017-2024] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2017-2026] [Payara Foundation and/or its affiliates]
 
 package com.sun.enterprise.admin.cli.cluster;
 
 import com.sun.enterprise.admin.cli.remote.RemoteCLICommand;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.IOException;
 
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.zip.ZipEntry;
@@ -61,7 +63,6 @@ import org.glassfish.api.Param;
 import org.glassfish.api.admin.*;
 import static com.sun.enterprise.admin.cli.CLIConstants.*;
 import com.sun.enterprise.util.io.FileUtils;
-import java.io.FileInputStream;
 import org.glassfish.admin.payload.PayloadImpl;
 import org.glassfish.admin.payload.PayloadFilesManager.Perm;
 import org.glassfish.hk2.api.PerLookup;
@@ -261,10 +262,10 @@ public class ImportSyncBundleCommand extends LocalInstanceCommand {
 
         writeProperties();
 
-        FileInputStream in = null;
+        InputStream in = null;
         Payload.Inbound payload = null;
         try {
-            in = new FileInputStream(syncBundle);
+            in = Files.newInputStream(Path.of(syncBundle));
             payload = PayloadImpl.Inbound.newInstance("application/zip", in);
         } catch (IOException ex) {
             try {
@@ -324,7 +325,7 @@ public class ImportSyncBundleCommand extends LocalInstanceCommand {
             dasProperties.setProperty(K_DAS_PORT, String.valueOf(DASPort));
             dasProperties.setProperty(K_DAS_IS_SECURE, String.valueOf(dasIsSecure));
             dasProperties.setProperty(K_DAS_PROTOCOL, DASProtocol);
-            try (FileOutputStream fos = new FileOutputStream(dasPropsFile)) {
+            try (OutputStream fos = Files.newOutputStream(dasPropsFile.toPath())) {
                 dasProperties.store(fos, Strings.get("Instance.dasPropertyComment"));
             }
         }

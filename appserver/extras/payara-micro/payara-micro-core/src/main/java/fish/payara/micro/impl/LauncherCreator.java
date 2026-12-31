@@ -42,8 +42,6 @@ package fish.payara.micro.impl;
 
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
@@ -51,6 +49,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
@@ -109,7 +109,7 @@ class LauncherCreator {
      * @throws IOException
      */
     private void buildEnvFile() throws IOException {
-        try (PrintWriter envOut = new PrintWriter(new FileWriter(new File(rootDir, ".env")))) {
+        try (PrintWriter envOut = new PrintWriter(Files.newBufferedWriter(rootDir.toPath().resolve(".env")))) {
             envOut.print("MICRO_CLASSPATH=");
             envOut.println(
                     Stream.concat(Stream.of(LAUNCHER_JAR),Stream.of(classpath))
@@ -153,7 +153,7 @@ class LauncherCreator {
     }
 
     private void writeLauncher(JarFile bootJar, Manifest mf) throws IOException {
-        try (JarOutputStream out = new JarOutputStream(new FileOutputStream(new File(rootDir, LAUNCHER_JAR)), mf)) {
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(rootDir.toPath().resolve(LAUNCHER_JAR)), mf)) {
 
             // Boot classes and API are in boot jar and not in runtime directory, we need those
             // But we don't need MICRO-INF, we are already unpacked

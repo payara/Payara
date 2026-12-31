@@ -37,12 +37,14 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2018-2021] Payara Foundation and/or affiliates
+// Portions Copyright [2018-2026] Payara Foundation and/or affiliates
 
 package com.sun.enterprise.admin.servermgmt.domain;
 
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -74,7 +76,7 @@ public class DomainInfoManager {
      * @param domainDir the directory to create the domain in
      */
     public void process(DomainTemplate domainTemplate, File domainDir) {
-        FileOutputStream outputStream = null;
+        OutputStream outputStream = null;
         try {
             TemplateInfo templateInfo = domainTemplate.getInfo();
             File infoDir = new File(domainDir, DomainConstants.INFO_DIRECTORY);
@@ -82,8 +84,8 @@ public class DomainInfoManager {
                 LOGGER.log(Level.INFO, SLogger.DIR_CREATION_ERROR, infoDir.getAbsolutePath());
                 return;
             }
-            File domainInfoXML = new File(infoDir, DomainConstants.DOMAIN_INFO_XML);
-            outputStream = new FileOutputStream(domainInfoXML);
+            Path domainInfoXML = infoDir.toPath().resolve(DomainConstants.DOMAIN_INFO_XML);
+            outputStream = Files.newOutputStream(domainInfoXML);
             ObjectFactory objFactory = new ObjectFactory();
             DomainInfo domainInfo = objFactory.createDomainInfo();
             String javaHome = System.getenv(JAVA_HOME);

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2019] Payara Foundation and/or affiliates
+// Portions Copyright [2019-2026] Payara Foundation and/or affiliates
 
 package org.glassfish.admin.rest.generator.client;
 
@@ -49,8 +49,8 @@ import org.jvnet.hk2.config.ConfigModel;
 
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Collection;
 import java.util.Locale;
 
@@ -182,7 +182,7 @@ class PythonClientClassWriter implements ClientClassWriter {
                     throw new RuntimeException("Unable to create new file"); //i18n
                 }
                 FileUtils.deleteOnExit(classFile);
-                writer = new BufferedWriter(new FileWriter(classFile));
+                writer = Files.newBufferedWriter(classFile.toPath());
                 writer.append(source.toString());
             } catch (IOException ioe) {
                 throw new RuntimeException(ioe);

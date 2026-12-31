@@ -47,6 +47,7 @@ import com.sun.enterprise.admin.util.CommandModelData;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import java.io.*;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.logging.Level;
 import jakarta.inject.Inject;
@@ -288,7 +289,7 @@ public class LocalOSGiShellCommand extends CLICommand {
             }
 
             try (Terminal osgiShellTerminal = new ExternalTerminal(REMOTE_COMMAND, "",
-                    new FileInputStream(file), new NullOutputStream(), encoding != null ? Charset.forName(encoding) : Charset.defaultCharset())) {
+                    Files.newInputStream(file.toPath()), new NullOutputStream(), encoding != null ? Charset.forName(encoding) : Charset.defaultCharset())) {
 
                  reader = LineReaderBuilder.builder()
                         .terminal(osgiShellTerminal)

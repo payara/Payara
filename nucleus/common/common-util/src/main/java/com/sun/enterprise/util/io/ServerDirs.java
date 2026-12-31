@@ -37,12 +37,12 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2024 Payara Foundation and/or affiliates
+// Portions Copyright 2024-2026 Payara Foundation and/or affiliates
 package com.sun.enterprise.util.io;
 
 import java.io.*;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.logging.Logger;
 
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
@@ -130,7 +130,7 @@ public class ServerDirs {
         localPasswordFile = new File(configDir, "local-password");
 
         String localPasswordBuffer = null;  // need an atomic assign tor localPassword
-        try (BufferedReader r = new BufferedReader(new FileReader(localPasswordFile, StandardCharsets.UTF_8))) {
+        try (BufferedReader r = Files.newBufferedReader(localPasswordFile.toPath())) {
             localPasswordBuffer = r.readLine();
         } catch (Exception e) {
             LOGGER.fine("Error reading local password file: " + localPasswordFile);

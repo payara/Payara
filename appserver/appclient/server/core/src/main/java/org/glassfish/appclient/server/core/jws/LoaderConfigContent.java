@@ -37,14 +37,16 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.appclient.server.core.jws;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 
 /**
  * Abstracts the OSGi configuration information so it can be served easily
@@ -67,7 +69,7 @@ class LoaderConfigContent {
     
     private String loadContent(final URI configFileURI) throws FileNotFoundException, IOException {
         final File configFile = new File(configFileURI);
-        final FileReader fr = new FileReader(configFile);
+        final BufferedReader fr = Files.newBufferedReader(configFile.toPath());
         final StringBuilder sb = new StringBuilder();
         int charsRead;
 

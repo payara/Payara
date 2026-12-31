@@ -45,7 +45,6 @@ import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.AccessDeniedException;
@@ -191,7 +190,7 @@ public class PackageAppClient {
         String[] classPathElements = getJarClassPath(thisJarFile).split(" ");
 
         JarOutputStream os = new JarOutputStream(new BufferedOutputStream(
-                new FileOutputStream(tempFile)));
+                Files.newOutputStream(tempFile.toPath())));
 
         /*
          * Add this JAR file to the output.

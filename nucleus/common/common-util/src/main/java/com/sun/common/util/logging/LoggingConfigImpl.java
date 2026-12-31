@@ -46,11 +46,11 @@ import com.sun.enterprise.util.PropertyPlaceholderHelper;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Enumeration;
@@ -140,7 +140,7 @@ public class LoggingConfigImpl implements LoggingConfig {
         if (!file.exists()) {
             fileInputStream = getDefaultLoggingPropertiesInputStream();
         } else {
-            fileInputStream = new FileInputStream(file);
+            fileInputStream = Files.newInputStream(file.toPath());
         }
         return fileInputStream;
     }
@@ -153,8 +153,8 @@ public class LoggingConfigImpl implements LoggingConfig {
         return new File(pathForLoggingFile, ServerEnvironmentImpl.kLoggingPropertiesFileName);
     }
 
-    private FileInputStream getDefaultLoggingPropertiesInputStream() throws IOException {
-        return new FileInputStream(defaultLogFile);
+    private InputStream getDefaultLoggingPropertiesInputStream() throws IOException {
+        return Files.newInputStream(defaultLogFile.toPath());
     }
 
     private void closePropFile() throws IOException {
@@ -163,7 +163,7 @@ public class LoggingConfigImpl implements LoggingConfig {
         if (!parentFile.exists() && !parentFile.mkdirs()) {
             throw new IOException();
         }
-        try (OutputStream os = new BufferedOutputStream(new FileOutputStream(file))) {
+        try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(file.toPath()))) {
             new SortedLoggingProperties(props).store(os, "GlassFish logging.properties list");
             os.flush();
             fileMonitoring.fileModified(file);
@@ -351,7 +351,7 @@ public class LoggingConfigImpl implements LoggingConfig {
     }
 
     private void add(String sourceDir, String zipFile) throws IOException {
-        try (FileOutputStream fout = new FileOutputStream(zipFile);
+        try (OutputStream fout = Files.newOutputStream(Path.of(zipFile));
              ZipOutputStream zout = new ZipOutputStream(fout)) {
             File fileSource = new File(sourceDir);
             addDirectory(zout, fileSource, fileSource.getAbsolutePath().length() + 1);
@@ -403,7 +403,7 @@ public class LoggingConfigImpl implements LoggingConfig {
                  * we are here means, its file and not directory, so
                  * add it to the zip file
                  */
-                try (FileInputStream fin = new FileInputStream(file.getAbsolutePath())) {
+                try (InputStream fin = Files.newInputStream(Path.of(file.getAbsolutePath()))) {
 
                     zout.putNextEntry(new ZipEntry(ignoreLength > -1 ?
                             file.getAbsolutePath().substring(ignoreLength) :

@@ -37,15 +37,16 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.appclient.server.core.jws;
 
 import com.sun.logging.LogDomains;
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.Collections;
 import java.util.List;
@@ -184,7 +185,7 @@ class ClientJNLPConfigData {
         final Properties p = new Properties();
         InputStream is = null;
         try {
-            is = new BufferedInputStream(new FileInputStream(configFile));
+            is = new BufferedInputStream(Files.newInputStream(configFile.toPath()));
             p.load(is);
             final List<XPathToDeveloperProvidedContentRefs> newRefsToContent = prepareRefsToContent(p);
             final List<CombinedXPath> newCombinedXPaths = prepareCombinedXPaths(p);

@@ -41,7 +41,6 @@
 
 package org.glassfish.internal.deployment;
 
-import com.sun.enterprise.util.io.FileUtils;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -94,7 +93,7 @@ public abstract class GenericHandler implements ArchiveHandler {
               OutputStream os = null;
               try {
                   os = target.putNextEntry(entryName);
-                  FileUtils.copy(is, os, source.getEntrySize(entryName));
+                  is.transferTo(os);
               } finally {
                   if (os!=null) {
                       target.closeEntry();

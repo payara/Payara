@@ -47,11 +47,11 @@ import com.sun.enterprise.config.serverbeans.ServerTags;
 import com.sun.enterprise.v3.admin.CommandRunnerImpl;
 import com.sun.enterprise.admin.report.XMLActionReporter;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -356,7 +356,7 @@ public class DynamicReloader implements Runnable {
         
         private Properties readReloadFile() {
             Properties prop = new Properties();
-            try (InputStream istream = new FileInputStream(reloadFile)) {
+            try (InputStream istream = Files.newInputStream(reloadFile.toPath())) {
                 prop.load(istream);
             } catch (Exception ex) {
                 // skip

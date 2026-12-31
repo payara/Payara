@@ -37,16 +37,17 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package com.sun.enterprise.admin.cli.schemadoc;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Map;
@@ -73,8 +74,8 @@ public class HtmlFormat implements SchemaOutputFormat {
         defs = context.getClassDefs();
         try {
             try {
-                tocWriter = new PrintWriter(new FileWriter(new File(dir, "toc.HTML")));
-                detail = new PrintWriter(new FileWriter(new File(dir, "detail.HTML")));
+                tocWriter = new PrintWriter(Files.newBufferedWriter(dir.toPath().resolve("toc.HTML")));
+                detail = new PrintWriter(Files.newBufferedWriter(dir.toPath().resolve("detail.HTML")));
             } catch (IOException e) {
                 e.printStackTrace();
                 throw new RuntimeException(e.getMessage());

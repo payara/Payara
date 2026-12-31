@@ -61,7 +61,6 @@ import org.glassfish.internal.api.ServerContext;
 import org.glassfish.web.LogFacade;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.BufferOverflowException;
@@ -69,6 +68,8 @@ import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.text.FieldPosition;
 import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
@@ -213,11 +214,6 @@ public final class PEAccessLogValve
      * The <code>FileChannel</code> used to write the access log.
      */
     private FileChannel fileChannel;
-
-    /**
-     * The stream used to store the logs.
-     */
-    private FileOutputStream logFileOutputStream;
 
     /**
      * The interval (in seconds) between writing the logs
@@ -983,7 +979,6 @@ public final class PEAccessLogValve
             // Make sure the byteBuffer is clean
             log();
             fileChannel.close();
-            logFileOutputStream.close();
         } catch (IOException ex){
             ;
         }
@@ -1063,8 +1058,8 @@ public final class PEAccessLogValve
 
             // Open the file and then get a channel from the stream
             logFile = new File(pathname);
-            logFileOutputStream = new FileOutputStream(logFile, true);
-            fileChannel = logFileOutputStream.getChannel();
+            fileChannel = FileChannel.open(logFile.toPath(),
+                    StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
 
             if (maxHistoryFiles > 0) {
                 synchronized (lock) {
@@ -1205,15 +1200,13 @@ public final class PEAccessLogValve
                              * are flushed out to start from a clean file again
                              * after the rename.
                              */
-                            FileOutputStream fileOutputStream = new FileOutputStream(newServerLogFile);
-                            fileOutputStream.close();
+                            Files.writeString(newServerLogFile.toPath(), "");
                         }
 
-                        FileOutputStream oldFileOutputStream = new FileOutputStream(oldLogFile);
-                        oldFileOutputStream.close();
+                        Files.writeString(oldLogFile.toPath(), "");
 
-                        logFileOutputStream = new FileOutputStream(logFile, true);
-                        fileChannel = logFileOutputStream.getChannel();
+                        fileChannel = FileChannel.open(logFile.toPath(),
+                                StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
 
                         if (maxHistoryFiles > 0) {
                             cleanUpHistoryLogFiles();

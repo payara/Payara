@@ -105,7 +105,6 @@ import com.sun.enterprise.config.serverbeans.SecureAdmin;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import com.sun.enterprise.universal.io.SmartFile;
 import com.sun.enterprise.util.StringUtils;
-import com.sun.enterprise.util.io.FileUtils;
 import com.sun.enterprise.util.net.NetUtils;
 
 /**
@@ -1200,7 +1199,7 @@ public class RemoteAdminCommand {
         if (userOut == null) {
             handleResponse(params, in, code);
         } else {
-            FileUtils.copy(in, userOut, 0);
+            in.transferTo(userOut);
         }
     }
 

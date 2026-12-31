@@ -43,10 +43,10 @@ import static java.util.Collections.unmodifiableSet;
 
 import java.beans.PropertyChangeEvent;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.InputStream;
 import java.lang.annotation.Annotation;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -302,11 +302,11 @@ public class MetricsServiceImpl implements MetricsService, ConfigListener {
         File metricsResource = new File(serverEnv.getConfigDirPath(), "metrics.xml");
         if (metricsResource.exists()) {
             try {
-                InputStream userMetrics = new FileInputStream(metricsResource);
+                InputStream userMetrics = Files.newInputStream(metricsResource.toPath());
                 MetricsMetadataConfig extraConfig = JAXB.unmarshal(userMetrics, MetricsMetadataConfig.class);
                 config.addBaseMetadata(extraConfig.getBaseMetadata());
                 config.addVendorMetadata(extraConfig.getVendorMetadata());
-            } catch (FileNotFoundException ex) {
+            } catch (IOException ex) {
                 //ignore
             }
         }

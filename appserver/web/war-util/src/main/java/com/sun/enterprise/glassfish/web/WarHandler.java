@@ -50,12 +50,12 @@ import static javax.xml.stream.XMLStreamConstants.START_ELEMENT;
 
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
 import java.security.PrivilegedActionException;
@@ -714,7 +714,7 @@ public class WarHandler extends AbstractArchiveHandler {
                 throws XMLStreamException, IOException {
 
             if (contextXmlFile.exists()) {
-                try (InputStream is = new FileInputStream(contextXmlFile)) {
+                try (InputStream is = Files.newInputStream(contextXmlFile.toPath())) {
                     init(is);
                 }
             }

@@ -66,6 +66,7 @@ import org.apache.catalina.util.RequestUtil;
 import jakarta.servlet.http.Part;
 import java.io.*;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import org.glassfish.hk2.utilities.CleanerFactory;
 import java.nio.charset.Charset;
 import java.util.*;
@@ -251,7 +252,7 @@ class PartItem
     public InputStream getInputStream()
         throws IOException {
         if (!isInMemory()) {
-            return new FileInputStream(dfos.getFile());
+            return Files.newInputStream(dfos.getFile().toPath());
         }
 
         if (cachedContent == null) {
@@ -434,15 +435,7 @@ class PartItem
      */
     public void write(File file) throws IOException {
         if (isInMemory()) {
-            FileOutputStream fout = null;
-            try {
-                fout = new FileOutputStream(file);
-                fout.write(get());
-            } finally {
-                if (fout != null) {
-                    fout.close();
-                }
-            }
+            Files.write(file.toPath(), get());
         } else {
             File outputFile = getStoreLocation();
             if (outputFile != null) {
@@ -454,30 +447,7 @@ class PartItem
                  * desired file.
                  */
                 if (!outputFile.renameTo(file)) {
-                    BufferedInputStream in = null;
-                    BufferedOutputStream out = null;
-                    try {
-                        in = new BufferedInputStream(
-                            new FileInputStream(outputFile));
-                        out = new BufferedOutputStream(
-                                new FileOutputStream(file));
-                        Streams.copy(in, out, false);
-                    } finally {
-                        if (in != null) {
-                            try {
-                                in.close();
-                            } catch (IOException e) {
-                                // ignore
-                            }
-                        }
-                        if (out != null) {
-                            try {
-                                out.close();
-                            } catch (IOException e) {
-                                // ignore
-                            }
-                        }
-                    }
+                    Files.copy(outputFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 }
             } else {
                 /*
@@ -747,8 +717,7 @@ class PartItem
             if (cachedContent != null) {
                 output.write(cachedContent);
             } else {
-                FileInputStream input = new FileInputStream(dfosFile);
-                Streams.copy(input, output, false);
+                Files.copy(dfosFile.toPath(), output);
                 deleteFile(dfosFile);
                 dfosFile = null;
             }

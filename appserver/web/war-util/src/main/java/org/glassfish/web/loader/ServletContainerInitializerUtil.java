@@ -42,6 +42,8 @@
 package org.glassfish.web.loader;
 
 import fish.payara.web.loader.ServletContainerInitializerBlacklist;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.glassfish.deployment.common.ClassDependencyBuilder;
 import org.glassfish.hk2.classmodel.reflect.*;
 
@@ -49,7 +51,6 @@ import jakarta.servlet.ServletContainerInitializer;
 import jakarta.servlet.annotation.HandlesTypes;
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -402,7 +403,7 @@ public class ServletContainerInitializerUtil {
                     try {
                         InputStream is = null;
                         try {
-                            is = new BufferedInputStream(new FileInputStream(fileName));
+                            is = new BufferedInputStream(Files.newInputStream(Path.of(fileName)));
                             classInfo.loadClassData(is.readAllBytes());
                         } finally {
                             if (is != null) {

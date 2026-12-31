@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  *
- * Portions Copyright [2018] Payara Foundation and/or affiliates
+ * Portions Copyright [2018-2026] Payara Foundation and/or affiliates
  */
 
 package org.glassfish.deployment.common;
@@ -45,6 +45,8 @@ package org.glassfish.deployment.common;
 
 import org.glassfish.api.deployment.archive.Archive;
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Enumeration;
 import java.util.Locale;
 import java.util.jar.JarFile;
@@ -57,7 +59,6 @@ import com.sun.enterprise.deploy.shared.FileArchive;
 import com.sun.enterprise.util.zip.ZipFile;
 import com.sun.enterprise.util.zip.ZipFileException;
 import com.sun.enterprise.util.i18n.StringManager;
-import com.sun.enterprise.util.io.FileUtils;
 
 import org.glassfish.logging.annotation.LogMessageInfo;
 
@@ -99,9 +100,8 @@ public class ModuleExploder {
                     if (!out.getParentFile().exists()) {
                         out.getParentFile().mkdirs();
                     }
-                    try (InputStream is = new BufferedInputStream(jarFile.getInputStream(entry));
-                         FileOutputStream fos = FileUtils.openFileOutputStream(out)) {
-                        FileUtils.copy(is, fos, entry.getSize());
+                    try (InputStream is = new BufferedInputStream(jarFile.getInputStream(entry))) {
+                        Files.copy(is, out.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     }
                 }
             }

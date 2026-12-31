@@ -127,12 +127,12 @@ public final class URIUtils {
             try (InputStream err = connection.getErrorStream()) {
                 if (err != null) {
                     // Dry error stream
-                    FileUtils.copy(err, new OutputStream() {
+                    err.transferTo(new OutputStream() {
                         @Override
                         public void write(int b) {
                             // ignore
                         }
-                    }, 0L);
+                    });
                 }
             } catch (IOException ex) {
                 // ignore

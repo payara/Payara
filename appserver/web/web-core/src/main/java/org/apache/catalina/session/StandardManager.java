@@ -56,10 +56,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2016-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2016-2026] [Payara Foundation and/or its affiliates]
 
 package org.apache.catalina.session;
 
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import org.apache.catalina.*;
 import org.apache.catalina.core.StandardContext;
 import org.apache.catalina.security.SecurityUtil;
@@ -417,14 +420,14 @@ public class StandardManager extends ManagerBase implements Lifecycle, PropertyC
             String msg = MessageFormat.format(rb.getString(LogFacade.LOADING_PERSISTED_SESSION), pathname);
             log.log(Level.FINE, msg);
         }
-        FileInputStream fis = null;
+        InputStream fis = null;
         try {
-            fis = new FileInputStream(file.getAbsolutePath());
+            fis = Files.newInputStream(Path.of(file.getAbsolutePath()));
             readSessions(fis);
             if (log.isLoggable(Level.FINE)) {
                 log.log(Level.FINE, "Finish: Loading persisted sessions");
             }
-        } catch (FileNotFoundException e) {
+        } catch (NoSuchFileException e) {
             if (log.isLoggable(Level.FINE)) {
                 log.log(Level.FINE, "No persisted data file found");
             }
@@ -612,9 +615,9 @@ public class StandardManager extends ManagerBase implements Lifecycle, PropertyC
             if(log.isLoggable(Level.FINE)) {
                 log.log(Level.FINE, LogFacade.SAVING_PERSISTED_SESSION_PATH, pathname);
             }
-            FileOutputStream fos = null;
+            OutputStream fos = null;
             try {
-                fos = new FileOutputStream(file.getAbsolutePath());
+                fos = Files.newOutputStream(Path.of(file.getAbsolutePath()));
                 writeSessions(fos, doExpire);
                 if(log.isLoggable(Level.FINE)) {
                     log.log(Level.FINE, "Unloading complete");

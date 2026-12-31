@@ -52,6 +52,9 @@ import com.sun.enterprise.util.io.FileUtils;
 import com.sun.enterprise.v3.logging.AgentFormatterDelegate;
 import fish.payara.enterprise.server.logging.JSONLogFormatter;
 import fish.payara.enterprise.server.logging.PayaraNotificationLogRotationTimer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.io.*;
 import java.security.PrivilegedAction;
 import java.text.FieldPosition;
@@ -201,7 +204,7 @@ public class GFFileHandler extends StreamHandler implements
         int otherFormatter = 0;
         boolean mustRotate = false;
 
-        try (BufferedReader br = new BufferedReader(new FileReader(logFile))) {
+        try (BufferedReader br = Files.newBufferedReader(logFile.toPath())) {
             while ((strLine = br.readLine()) != null) {
                 strLine = strLine.trim();
                 if (!strLine.equals("")) {
@@ -776,7 +779,7 @@ public class GFFileHandler extends StreamHandler implements
             throw new IOException(LOCAL_STRINGS.getLocalString("parent.dir.create.failed",
                     "Failed to create the parent dir {0}", parent.getAbsolutePath()));
         }
-        FileOutputStream fout = new FileOutputStream(file, true);
+        OutputStream fout = Files.newOutputStream(file.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         BufferedOutputStream bout = new BufferedOutputStream(fout);
         meter = new MeteredStream(bout, file.length());
         setOutputStream(meter);
@@ -875,11 +878,10 @@ public class GFFileHandler extends StreamHandler implements
                                     // We do this to make sure that server.log
                                     // contents are flushed out to start from a
                                     // clean file again after the rename..
-                                    FileOutputStream fo = new FileOutputStream(
-                                            freshServerLogFile);
+                                    OutputStream fo = Files.newOutputStream(freshServerLogFile.toPath());
                                     fo.close();
                                 }
-                                FileOutputStream oldFileFO = new FileOutputStream(oldFile);
+                                OutputStream oldFileFO = Files.newOutputStream(oldFile.toPath());
                                 oldFileFO.close();
                                 openFile(getLogFileName());
                                 absoluteFile = getLogFileName();
@@ -1042,8 +1044,8 @@ public class GFFileHandler extends StreamHandler implements
         boolean status = false;
 
         try (
-            FileInputStream  fis  = new FileInputStream(infile);
-            FileOutputStream fos  = new FileOutputStream(infile.getCanonicalPath() + GZIP_EXTENSION);
+            InputStream fis = Files.newInputStream(infile.toPath());
+            OutputStream fos = Files.newOutputStream(Path.of(infile.getCanonicalPath() + GZIP_EXTENSION));
             GZIPOutputStream gzos = new GZIPOutputStream(fos)
         ) {
             fis.transferTo(gzos);

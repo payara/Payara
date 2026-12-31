@@ -51,6 +51,7 @@ import com.sun.enterprise.web.connector.extension.GrizzlyConfig;
 import com.sun.enterprise.web.connector.grizzly.DummyConnectorLauncher;
 import com.sun.enterprise.web.pwc.connector.coyote.PwcCoyoteRequest;
 import jakarta.servlet.http.HttpServletRequest;
+import java.nio.file.Files;
 import org.apache.catalina.*;
 import org.apache.catalina.connector.Connector;
 import org.glassfish.grizzly.config.dom.*;
@@ -62,7 +63,6 @@ import org.glassfish.web.util.IntrospectionUtils;
 import javax.management.Notification;
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.InputStream;
 import java.text.MessageFormat;
 import java.util.*;
@@ -1011,7 +1011,7 @@ public class PECoyoteConnector extends Connector {
                             propertiesFile.getAbsolutePath()));
         }
 
-        try (InputStream is = new BufferedInputStream(new FileInputStream(propertiesFile))) {
+        try (InputStream is = new BufferedInputStream(Files.newInputStream(propertiesFile.toPath()))) {
             Properties properties = new Properties();
             properties.load(is);
             Enumeration enumeration = properties.keys();

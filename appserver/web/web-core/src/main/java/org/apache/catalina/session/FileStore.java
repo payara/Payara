@@ -55,11 +55,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Portions Copyright [2018-2021] Payara Foundation and/or affiliates
+// Portions Copyright [2018-2026] Payara Foundation and/or affiliates
 
 package org.apache.catalina.session;
 
 
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import org.apache.catalina.Container;
 import org.apache.catalina.Context;
 import org.apache.catalina.LogFacade;
@@ -70,9 +75,6 @@ import jakarta.servlet.ServletContext;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -315,7 +317,7 @@ public final class FileStore extends StoreBase {
             log(msg);
         }
 
-        try (FileInputStream fis = new FileInputStream(file.getAbsolutePath());
+        try (InputStream fis = Files.newInputStream(Path.of(file.getAbsolutePath()));
              BufferedInputStream bis = new BufferedInputStream(fis)) {
             Container container = manager.getContainer();
             try (ObjectInputStream ois = createObjectInputStream(container, bis)) {
@@ -324,7 +326,7 @@ public final class FileStore extends StoreBase {
                 return (session);
             }
             //end HERCULES:mod
-        } catch (FileNotFoundException e) {
+        } catch (NoSuchFileException e) {
             if (debug >= 1)
                 log("No persisted data file found");
             return (null);
@@ -395,7 +397,7 @@ public final class FileStore extends StoreBase {
         }
 
         ObjectOutputStream oos = null;
-        try (FileOutputStream fos = new FileOutputStream(file.getAbsolutePath());
+        try (OutputStream fos = Files.newOutputStream(Path.of(file.getAbsolutePath()));
              BufferedOutputStream bos = new BufferedOutputStream(fos);
         ){
             Container container = manager.getContainer();

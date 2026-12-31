@@ -46,9 +46,9 @@ import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.logging.LogDomains;
 import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -329,7 +329,7 @@ public class AppclientCommandArguments {
             throws IOException, UserError {
         InputStream inputStream = null;
         try {
-            inputStream = new BufferedInputStream(new FileInputStream(pwFile));
+            inputStream = new BufferedInputStream(Files.newInputStream(pwFile.toPath()));
             // XXX Should change this so we don't store the pw in a String even temporarily (as in the Props object)
             Properties props = new Properties();
             props.load(inputStream);

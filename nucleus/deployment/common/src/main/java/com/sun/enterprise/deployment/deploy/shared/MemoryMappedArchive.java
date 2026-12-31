@@ -48,6 +48,7 @@
 package com.sun.enterprise.deployment.deploy.shared;
 
 import com.sun.enterprise.util.shared.ArchivistUtils;
+import java.nio.file.Files;
 import org.glassfish.api.deployment.archive.ReadableArchive;
 import org.jvnet.hk2.annotations.Service;
 import org.glassfish.hk2.api.PerLookup;
@@ -108,9 +109,9 @@ public class MemoryMappedArchive extends JarArchive implements ReadableArchive {
         if (!in.exists()) {
             throw new FileNotFoundException(uri.getSchemeSpecificPart());
         }
-        FileInputStream is = null;
+        InputStream is = null;
         try {
-            is = new FileInputStream(in);
+            is = Files.newInputStream(in.toPath());
             read(is);
         } finally {
             if (is != null) {

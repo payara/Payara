@@ -37,11 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.appclient.server.core;
 
 import com.sun.enterprise.deployment.Application;
 import com.sun.enterprise.deployment.BundleDescriptor;
+import java.nio.file.Files;
 import org.glassfish.deployment.common.ModuleDescriptor;
 import java.io.*;
 import java.util.Collection;
@@ -214,7 +216,7 @@ public class AppClientGroupFacadeGenerator {
 
         //Now manifest is ready to be written.
         final File manifestFile = File.createTempFile("groupMF", ".MF");
-        final OutputStream manifestOutputStream = new BufferedOutputStream(new FileOutputStream(manifestFile)); //facadeArchive.putNextEntry(JarFile.MANIFEST_NAME);
+        final OutputStream manifestOutputStream = new BufferedOutputStream(Files.newOutputStream(manifestFile.toPath())); //facadeArchive.putNextEntry(JarFile.MANIFEST_NAME);
         try {
           manifest.write(manifestOutputStream);
         } finally {
@@ -259,7 +261,7 @@ public class AppClientGroupFacadeGenerator {
                 AppClientDeployerHelper.getModulesDir(serviceLocator), 
                 AppClientDeployerHelper.GF_CLIENT_MODULE_PATH);
         final File mainClassFile = File.createTempFile("main", ".class");
-        final OutputStream os = new BufferedOutputStream(new FileOutputStream(mainClassFile));
+        final OutputStream os = new BufferedOutputStream(Files.newOutputStream(mainClassFile.toPath()));
         InputStream is = null;
         JarFile jf = null;
         try {

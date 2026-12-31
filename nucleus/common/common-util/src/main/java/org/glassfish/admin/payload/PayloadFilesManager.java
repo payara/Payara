@@ -46,7 +46,6 @@ import com.sun.enterprise.util.io.FileUtils;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -613,7 +612,7 @@ public abstract class PayloadFilesManager {
 
             final boolean isDir = extractedFile.isDirectory();
 
-            os = isDir ? null :new BufferedOutputStream(new FileOutputStream(extractedFile));
+            os = isDir ? null :new BufferedOutputStream(Files.newOutputStream(extractedFile.toPath()));
             is = part.getInputStream();
             int bytesRead;
             byte[] buffer = new byte[1024 * 64];

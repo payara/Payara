@@ -47,9 +47,8 @@ import com.sun.enterprise.security.SecurityLoggerInfo;
 import com.sun.enterprise.util.StringUtils;
 import com.sun.enterprise.util.io.FileUtils;
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileReader;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -191,10 +190,10 @@ public class EmbeddedSecurityUtil implements EmbeddedSecurity {
         private static final String FILE = "file";
         private static final String INSTANCE_DIR_PLACEHOLDER = "${com.sun.aas.instanceRoot}";
 
-        DomainXmlSecurityParser(File domainXml) throws XMLStreamException, FileNotFoundException {
+        DomainXmlSecurityParser(File domainXml) throws XMLStreamException, IOException {
             xif.setProperty("javax.xml.stream.isSupportingExternalEntities", false);
             xif.setProperty("javax.xml.stream.isValidating", true);
-            xmlReader = xif.createXMLStreamReader(new FileReader(domainXml));
+            xmlReader = xif.createXMLStreamReader(Files.newBufferedReader(domainXml.toPath()));
         }
 
         private String replaceInstanceDir(String fromInstanceDir, String keyFileName) {

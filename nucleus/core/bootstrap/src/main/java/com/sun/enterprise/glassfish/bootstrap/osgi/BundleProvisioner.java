@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2017-2021] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2017-2026] [Payara Foundation and/or its affiliates]
 
 package com.sun.enterprise.glassfish.bootstrap.osgi;
 
@@ -48,6 +48,9 @@ import java.io.*;
 import java.lang.reflect.Constructor;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -749,7 +752,7 @@ public class BundleProvisioner {
         logger.log(INFO, STARTING_BUNDLEPROVISIONER);
 
         Properties props = new Properties();
-        props.load(new FileInputStream(args[0]));
+        props.load(Files.newInputStream(Path.of(args[0])));
         Util.substVars(props);
         long t0 = System.currentTimeMillis();
 
@@ -797,7 +800,7 @@ public class BundleProvisioner {
         long t5 = System.currentTimeMillis();
         logger.log(Level.INFO, LogFacade.BUNDLE_STOP_TIME, (t5 - t4));
         logger.log(Level.INFO, LogFacade.TOTAL_TIME, (t5-t0));
-        try (PrintStream out = new PrintStream(new FileOutputStream(args[1], true))) {
+        try (PrintStream out = new PrintStream(Files.newOutputStream(Path.of(args[1]), StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
             out.printf("%d,%d,%d,%d,%d,%d,%d\n", t1-t0, t2-t1, t3-t2, t4-t3, t4-t0, t5-t4, t5-t0);
         }
     }

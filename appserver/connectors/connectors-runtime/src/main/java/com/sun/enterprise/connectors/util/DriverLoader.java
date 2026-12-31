@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright 2018-2022 Payara Foundation and/or affiliates
+// Portions Copyright 2018-2026 Payara Foundation and/or affiliates
 
 package com.sun.enterprise.connectors.util;
 
@@ -47,12 +47,12 @@ import com.sun.enterprise.util.SystemPropertyConstants;
 import com.sun.logging.LogDomains;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Modifier;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashSet;
@@ -150,7 +150,7 @@ public class DriverLoader implements ConnectorConstants {
     public static Properties loadFile(File mappingFile) {
         Properties fileProperties = new Properties();
         if (mappingFile != null && mappingFile.exists()) {
-            try (FileInputStream fis = new FileInputStream(mappingFile)) {
+            try (InputStream fis = Files.newInputStream(mappingFile.toPath())) {
                 fileProperties.load(fis);
             } catch (IOException ioe) {
                 if (logger.isLoggable(Level.FINE)) {

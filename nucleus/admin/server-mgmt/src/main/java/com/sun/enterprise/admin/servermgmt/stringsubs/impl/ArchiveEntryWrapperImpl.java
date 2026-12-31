@@ -43,10 +43,10 @@ package com.sun.enterprise.admin.servermgmt.stringsubs.impl;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -231,7 +231,7 @@ public class ArchiveEntryWrapperImpl implements ArchiveEntryWrapper {
         BufferedOutputStream outputStream = null;
         try {
             in = jar.getInputStream(jarEntry);
-            outputStream = new BufferedOutputStream(new FileOutputStream(file));
+            outputStream = new BufferedOutputStream(Files.newOutputStream(file.toPath()));
             in.transferTo(outputStream);
         } finally {
             if (in != null) {
@@ -272,14 +272,14 @@ public class ArchiveEntryWrapperImpl implements ArchiveEntryWrapper {
         }
         File tempJarFile = null;
         File jarFile = null;
-        FileOutputStream fos = null;
+        OutputStream fos = null;
         JarOutputStream jos = null;
         boolean success = false;
         try {
             String jarEntryName = null;
             jarFile = new File(jar.getName());
             tempJarFile = File.createTempFile("helper", ".jar", jarFile.getParentFile());
-            fos = new FileOutputStream(tempJarFile);
+            fos = Files.newOutputStream(tempJarFile.toPath());
             jos = new JarOutputStream(fos);
             InputStream is = null;
             Set<String> extractedJarEntries = extractedEntries.keySet();
@@ -290,7 +290,7 @@ public class ArchiveEntryWrapperImpl implements ArchiveEntryWrapper {
                     File file = extractedEntries.get(jarEntryName);
                     if(file != null) {
                         JarEntry entry = new JarEntry(jarEntryName);
-                        is = new FileInputStream(file);
+                        is = Files.newInputStream(file.toPath());
                         appendEntry(jos, entry, is);
                     }
                 } else {

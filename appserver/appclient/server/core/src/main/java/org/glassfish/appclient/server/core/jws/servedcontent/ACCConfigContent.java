@@ -41,10 +41,11 @@
 
 package org.glassfish.appclient.server.core.jws.servedcontent;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.glassfish.appclient.server.core.jws.Util;
@@ -134,7 +135,7 @@ public class ACCConfigContent {
         }
 
         protected String loadContent(final File f) throws FileNotFoundException, IOException {
-            FileReader fr = new FileReader(f);
+            BufferedReader fr = Files.newBufferedReader(f.toPath());
             StringBuilder sb = new StringBuilder();
             int charsRead;
 

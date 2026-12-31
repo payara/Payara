@@ -38,16 +38,16 @@
  * holder.
  */
 
-// Portions Copyright 2016-2024 Payara Foundation and/or affiliates
+// Portions Copyright 2016-2026 Payara Foundation and/or affiliates
 
 package com.sun.appserv.server.util;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileReader;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.nio.file.Files;
 import java.util.stream.Collectors;
 
 /**
@@ -88,9 +88,9 @@ public class Version {
                         return f.getName().endsWith(".properties") && f.canRead();
                     }
                 })) {
-                    FileReader fr = null;
+                    BufferedReader fr = null;
                     try {
-                        fr = new FileReader(f, StandardCharsets.UTF_8);
+                        fr = Files.newBufferedReader(f.toPath());
                         Properties p = new Properties();
                         p.load(fr);
                         VERSION_PROPS.add(p);

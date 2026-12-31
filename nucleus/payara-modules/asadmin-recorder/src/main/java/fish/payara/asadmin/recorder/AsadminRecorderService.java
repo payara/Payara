@@ -1,6 +1,6 @@
 /*
  *
- * Copyright (c) 2016-2024 Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2016-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -38,11 +38,11 @@
  */
 package fish.payara.asadmin.recorder;
 
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -212,8 +212,7 @@ public class AsadminRecorderService implements EventListener {
         TranslatedConfigView.doSubstitution.set(substitutionEnabled);
 
         // Append to file
-        try (Writer writer = new BufferedWriter(new FileWriter(new File(
-                asadminRecorderFileLocation), true))) {
+        try (Writer writer = Files.newBufferedWriter(Path.of(asadminRecorderFileLocation), StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
             writer.write(asadminCommand);
         } catch (IOException ex) {
             Logger.getLogger(AsadminRecorderService.class.getName()).log(Level.SEVERE, null, ex);

@@ -37,7 +37,7 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2022] [Payara Foundation and/or its affiliates]
+// Portions Copyright [2022-2026] [Payara Foundation and/or its affiliates]
 
 package org.glassfish.loader.util;
 
@@ -46,6 +46,8 @@ import com.sun.enterprise.module.HK2Module;
 import com.sun.enterprise.module.ModulesRegistry;
 import com.sun.enterprise.util.OS;
 import com.sun.enterprise.util.io.FileUtils;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.glassfish.api.deployment.DeployCommandParameters;
 import org.glassfish.api.deployment.DeploymentContext;
 import org.glassfish.hk2.api.ServiceLocator;
@@ -54,7 +56,6 @@ import org.glassfish.internal.data.ApplicationRegistry;
 import org.glassfish.internal.data.ApplicationInfo;
 import org.glassfish.api.admin.ServerEnvironment;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
@@ -468,7 +469,7 @@ public class ASClassLoaderUtil {
      * @return   the manifest file for the given module
      */
     public static Manifest getManifest(String rootPath) {
-        try(InputStream is = new FileInputStream(rootPath + File.separator + MANIFEST_ENTRY)) {
+        try(InputStream is = Files.newInputStream(Path.of(rootPath, MANIFEST_ENTRY))) {
             return new Manifest(is);
         } catch (java.io.IOException e) {
             deplLogger.log(Level.WARNING, UNEXPECTED_EXTLIB_OPEN_EXCEPTION, e);

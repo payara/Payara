@@ -62,13 +62,13 @@ package org.apache.catalina.servlets;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Enumeration;
@@ -1259,7 +1259,7 @@ public final class CGIServlet extends HttpServlet {
                     return;
                 }
 
-                try (FileOutputStream fos = new FileOutputStream(f)){
+                try (OutputStream fos = Files.newOutputStream(f.toPath())){
                     synchronized (expandFileLock) {
                         // make sure file doesn't exist
                         if (f.exists()) {

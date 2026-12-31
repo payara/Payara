@@ -37,11 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 
 package org.glassfish.webservices;
 
 import com.sun.enterprise.v3.admin.AdminAdapter;
 import com.sun.enterprise.v3.admin.adapter.AdminConsoleAdapter;
+import java.nio.file.Files;
 import org.glassfish.deployment.common.ModuleDescriptor;
 import org.glassfish.grizzly.config.dom.NetworkListener;
 import com.sun.xml.ws.api.server.SDDocumentSource;
@@ -437,7 +439,7 @@ public class WsUtil {
     public void generateFinalWsdl(URL wsdlFileUrl, WebService webService, WebServerInfo wsi,
                                   File finalWsdlFile) throws Exception {
        OutputStream outputStream =
-            new BufferedOutputStream(new FileOutputStream(finalWsdlFile));
+            new BufferedOutputStream(Files.newOutputStream(finalWsdlFile.toPath()));
         generateFinalWsdl(wsdlFileUrl, webService, wsi, outputStream);
                                       
     }

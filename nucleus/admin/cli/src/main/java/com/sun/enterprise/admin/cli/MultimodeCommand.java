@@ -44,10 +44,10 @@ package com.sun.enterprise.admin.cli;
 import com.sun.enterprise.admin.util.CommandModelData;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.logging.Level;
 import jakarta.inject.Inject;
@@ -160,7 +160,7 @@ public class MultimodeCommand extends CLICommand {
                     throw new CommandException("File: " + file + " can not be read");
                 }
                 Terminal asadminTerminal = new DumbTerminal(ASADMIN, Terminal.TYPE_DUMB,
-                        new FileInputStream(file), OutputStream.nullOutputStream(),
+                        Files.newInputStream(file.toPath()), OutputStream.nullOutputStream(),
                         encoding != null ? Charset.forName(encoding) : Charset.defaultCharset());
                 reader = newLineReaderBuilder()
                         .terminal(asadminTerminal)

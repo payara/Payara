@@ -37,12 +37,15 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
-// Portions Copyright [2016-2024] [Payara Foundation]
+// Portions Copyright [2016-2026] [Payara Foundation]
 
 package org.glassfish.deployment.admin;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -84,7 +87,6 @@ import com.sun.enterprise.config.serverbeans.Applications;
 import com.sun.enterprise.config.serverbeans.Application;
 import com.sun.enterprise.config.serverbeans.Domain;
 import com.sun.enterprise.v3.server.ApplicationLoaderService;
-import java.io.FileOutputStream;
 import java.util.Collection;
 import jakarta.inject.Provider;
 import org.glassfish.api.admin.AccessRequired.AccessCheck;
@@ -324,8 +326,8 @@ public class InstanceDeployCommand extends InstanceDeployCommandParameters
                             "Error creating directory {0}.  No further information about the failure is available.", baseDir.getAbsolutePath()));
                     }
                 } else {
-                    try (FileOutputStream os = new FileOutputStream(outputFile)) {
-                        FileUtils.copy(zipFile.getInputStream(zipEntry), os, zipEntry.getSize());
+                    try (InputStream in = zipFile.getInputStream(zipEntry)) {
+                        Files.copy(in, outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     }
                 }
             }

@@ -61,6 +61,7 @@ package org.apache.catalina.loader;
 
 
 import com.sun.enterprise.deployment.Application;
+import java.nio.file.Files;
 import org.apache.catalina.*;
 import org.apache.catalina.core.StandardContext;
 import org.apache.catalina.util.LifecycleSupport;
@@ -1132,7 +1133,7 @@ public class WebappLoader
 
                     Resource jarResource = (Resource) obj;
 
-                    try (FileOutputStream fos = new FileOutputStream(destFile)) {
+                    try (OutputStream fos = Files.newOutputStream(destFile.toPath())) {
                         if (!copy(jarResource.streamContent(), fos)) {
                             continue;
                         }
@@ -1261,11 +1262,11 @@ public class WebappLoader
                 File currentFile = new File(destDir, name);
                 if (object instanceof Resource) {
                     InputStream is = ((Resource) object).streamContent();
-                    OutputStream os = new FileOutputStream(currentFile);
+                    OutputStream os = Files.newOutputStream(currentFile.toPath());
                     if (!copy(is, os))
                         return false;
                 } else if (object instanceof InputStream) {
-                    OutputStream os = new FileOutputStream(currentFile);
+                    OutputStream os = Files.newOutputStream(currentFile.toPath());
                     if (!copy((InputStream) object, os))
                         return false;
                 } else if (object instanceof DirContext) {

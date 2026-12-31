@@ -372,7 +372,7 @@ public class DeploymentUtils {
             OutputStream os = null;
             try {
                 os = target.putNextEntry(entryName);
-                FileUtils.copy(is, os, source.getEntrySize(entryName));
+                is.transferTo(os);
             } finally {
                 if (os!=null) {
                     target.closeEntry();

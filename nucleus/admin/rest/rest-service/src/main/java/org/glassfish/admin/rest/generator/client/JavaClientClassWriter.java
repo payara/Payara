@@ -37,12 +37,13 @@
  * only if the new code is made subject to such option by the copyright
  * holder.
  */
+// Portions Copyright 2026 Payara Foundation and/or its affiliates
 package org.glassfish.admin.rest.generator.client;
 
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.logging.Level;
@@ -143,7 +144,7 @@ public class JavaClientClassWriter implements ClientClassWriter {
             if (!createSuccess){
                RestLogging.restLogger.log(Level.SEVERE, RestLogging.FILE_CREATION_FAILED, classFile.getName());
             }
-            source = new BufferedWriter(new FileWriter(classFile));
+            source = Files.newBufferedWriter(classFile.toPath());
         } catch (IOException ioe) {
             throw new RuntimeException(ioe);
         }
