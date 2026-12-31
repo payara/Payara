@@ -177,6 +177,12 @@ public class WeldUtils {
         // via OSGi at this early point in time (ApplicationLifecycle#getDeployableTypes)
         cdi.add("org.eclipse.microprofile.rest.client.inject.RegisterRestClient");
 
+        // Jakarta Agentic AI @Agent is a stereotype and @WorkflowScoped a normal scope, both bean-defining. Same as
+        // above: until the API bundle is resolved, which happens lazily during the first agentic deployment, HK2 type
+        // scanning sees neither of them as bean-defining, and agents in an "annotated" bean archive are not discovered
+        cdi.add("jakarta.ai.agent.Agent");
+        cdi.add("jakarta.ai.agent.WorkflowScoped");
+
         cdiEnablingAnnotations = Collections.unmodifiableSet(cdi);
     }
 
