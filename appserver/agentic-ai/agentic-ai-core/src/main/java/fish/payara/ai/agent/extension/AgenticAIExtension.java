@@ -62,12 +62,14 @@ import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.spi.AfterBeanDiscovery;
 import jakarta.enterprise.inject.spi.BeanManager;
+import jakarta.enterprise.inject.spi.BeforeShutdown;
 import jakarta.enterprise.inject.spi.DefinitionException;
 import jakarta.enterprise.inject.spi.Extension;
 import jakarta.enterprise.inject.spi.ProcessAnnotatedType;
 import jakarta.enterprise.inject.spi.ProcessManagedBean;
-import jakarta.enterprise.inject.spi.configurator.AnnotatedTypeConfigurator;
+import jakarta.enterprise.inject.spi.WithAnnotations;
 import jakarta.validation.Validation;
+import jakarta.validation.ValidatorFactory;
 import jakarta.validation.executable.ExecutableValidator;
 
 import java.lang.reflect.Method;
@@ -79,6 +81,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import org.eclipse.microprofile.config.ConfigProvider;
 
@@ -96,21 +100,19 @@ public class AgenticAIExtension implements Extension {
 
     private final List<Class<?>> agentClasses = new ArrayList<>();
     private boolean appProvidesLlm = false;
+    private ValidatorFactory validatorFactory;
 
     /**
-     * Discovers and prepares each {@code @Agent} type during bean discovery.
+     * Collects each {@code @Agent} class, defaulting its scope to
+     * {@code @WorkflowScoped}.
      * <p>
-     * If the agent declares no scope, {@code @WorkflowScoped} is added as the
-     * default. The {@code @Observes} annotation is then removed from the
-     * {@code @Trigger} method so the CDI container does not invoke it directly;
-     * the engine's synthetic observer becomes the single entry point, which
-     * keeps the workflow context active across the whole run and avoids invoking
-     * the trigger twice.
-     *
-     * @param processAnnotatedType the type being processed during bean discovery
-     * @param <X>                  the annotated type's Java type
+     * Removes {@code @Observes} from the {@code @Trigger} method, so the trigger
+     * runs once, through the engine's observer, not a second time by the container.
+     * <p>
+     * Performance optimization: only called for {@code @Agent} classes, i.e. in
+     * agentic apps.
      */
-    <X> void processAgent(@Observes ProcessAnnotatedType<X> processAnnotatedType) {
+    <X> void processAgent(@Observes @WithAnnotations(Agent.class) ProcessAnnotatedType<X> processAnnotatedType) {
         var annotatedType = processAnnotatedType.getAnnotatedType();
         if (!annotatedType.isAnnotationPresent(Agent.class)) {
             return;
@@ -152,43 +154,59 @@ public class AgenticAIExtension implements Extension {
     }
 
     /**
-     * Registers the {@code @WorkflowScoped} context and a synthetic observer for
-     * every discovered agent.
+     * Registers the {@code @WorkflowScoped} context and, for each agent, an
+     * observer that runs its workflow when the {@code @Trigger} event fires.
+     * Agents whose trigger has no event type are skipped.
      * <p>
-     * Each agent's observer listens for its {@code @Trigger} event type and, when
-     * the event fires, runs the complete workflow through the
-     * {@link WorkflowEngine}. Agents whose trigger declares no event type are
-     * skipped (reserved for future programmatic triggering).
+     * Registers a default {@link LargeLanguageModel} if the app doesn't provide
+     * its own.
      * <p>
-     * Finally, when the application supplies no {@link LargeLanguageModel} of its
-     * own (see {@link #watchForLlm}), a default {@code @Dependent} LLM backed by a
-     * no-op backend is registered so injection points resolve without ambiguity.
+     * Performance optimization: the engine and validator are only created for
+     * agentic apps. The LLM backend is created at deployment for agentic apps,
+     * failing fast on a bad configuration.
      */
     void afterBeanDiscovery(@Observes AfterBeanDiscovery afterBeanDiscovery, BeanManager beanManager) {
         WorkflowScopeContext workflowScopeContext = new WorkflowScopeContext();
         afterBeanDiscovery.addContext(workflowScopeContext);
 
-        WorkflowScopeManager workflowScopeManager = new WorkflowScopeManager(workflowScopeContext);
-        WorkflowEngine workflowEngine = new WorkflowEngine(beanManager, workflowScopeManager, resolveExecutableValidator());
+        if (!agentClasses.isEmpty()) {
+            WorkflowScopeManager workflowScopeManager = new WorkflowScopeManager(workflowScopeContext);
+            WorkflowEngine workflowEngine = new WorkflowEngine(beanManager, workflowScopeManager, resolveExecutableValidator());
 
-        for (Class<?> agentClass : agentClasses) {
-            AgentMetadata agentMetadata = buildMetadata(agentClass);
-            Class<?> eventType = agentMetadata.getTriggerEventType();
-            if (eventType == null) {
-                continue;
+            for (Class<?> agentClass : agentClasses) {
+                AgentMetadata agentMetadata = buildMetadata(agentClass);
+                Class<?> eventType = agentMetadata.getTriggerEventType();
+                if (eventType == null) {
+                    continue;
+                }
+                afterBeanDiscovery.addObserverMethod()
+                        .beanClass(agentClass)
+                        .observedType(eventType)
+                        .notifyWith(eventContext -> workflowEngine.execute(agentMetadata, eventContext.getEvent()));
             }
-            afterBeanDiscovery.addObserverMethod()
-                    .beanClass(agentClass)
-                    .observedType(eventType)
-                    .notifyWith(eventContext -> workflowEngine.execute(agentMetadata, eventContext.getEvent()));
         }
 
         if (!appProvidesLlm) {
-            LlmBackend backend = LlmBackendFactory.create(ConfigProvider.getConfig());
+            // the backend may be created later on another thread, so remember whose config to read
+            ClassLoader applicationClassLoader = Thread.currentThread().getContextClassLoader();
+            var llmBackend = new AtomicReference<LlmBackend>();
+            Supplier<LlmBackend> backend = () -> llmBackend.updateAndGet(existing -> existing != null ? existing
+                    : LlmBackendFactory.create(ConfigProvider.getConfig(applicationClassLoader)));
+            if (!agentClasses.isEmpty()) {
+                // fail the deployment on a bad LLM configuration
+                backend.get();
+            }
             afterBeanDiscovery.addBean()
                     .types(LargeLanguageModel.class, Object.class)
                     .scope(Dependent.class)
-                    .createWith(creationalContext -> new LargeLanguageModelImpl(backend));
+                    .createWith(creationalContext -> new LargeLanguageModelImpl(backend.get()));
+        }
+    }
+
+    void beforeShutdown(@Observes BeforeShutdown beforeShutdown) {
+        if (validatorFactory != null) {
+            validatorFactory.close();
+            validatorFactory = null;
         }
     }
 
@@ -267,7 +285,8 @@ public class AgenticAIExtension implements Extension {
      */
     private ExecutableValidator resolveExecutableValidator() {
         try {
-            return Validation.buildDefaultValidatorFactory().getValidator().forExecutables();
+            validatorFactory = Validation.buildDefaultValidatorFactory();
+            return validatorFactory.getValidator().forExecutables();
         } catch (RuntimeException e) {
             return null;
         }
