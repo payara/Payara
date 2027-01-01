@@ -158,12 +158,17 @@ public class WorkflowScopeContext implements AlterableContext {
         if (frames == null) {
             return;
         }
-        Frame frame = frames.poll();
-        if (frame != null) {
-            frame.beans().values().forEach(BeanInstance::destroy);
-        }
-        if (frames.isEmpty()) {
-            FRAMES.remove();
+        Frame frame = frames.peek();
+        try {
+            if (frame != null) {
+                // destroyed while the frame is still current, so a @PreDestroy can use the workflow's other beans
+                frame.beans().values().forEach(BeanInstance::destroy);
+            }
+        } finally {
+            frames.poll();
+            if (frames.isEmpty()) {
+                FRAMES.remove();
+            }
         }
     }
 
