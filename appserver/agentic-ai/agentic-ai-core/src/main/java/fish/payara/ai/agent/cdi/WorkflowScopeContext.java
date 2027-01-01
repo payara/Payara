@@ -48,8 +48,8 @@ import jakarta.enterprise.context.spi.CreationalContext;
 import java.lang.annotation.Annotation;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * CDI {@link AlterableContext} backing the {@code @WorkflowScoped} normal scope.
@@ -69,6 +69,11 @@ import java.util.Map;
  * application may call another on the same thread (e.g. through a remote EJB).
  * Each frame therefore records the context, i.e. the application, that activated
  * it, and a context only ever sees its own frames.
+ * <p>
+ * Agent logic may continue a workflow on another thread through a managed
+ * executor. {@link WorkflowContextProvider} then installs the submitting
+ * thread's frames on the executor thread, so a frame can be used by several
+ * threads at once.
  */
 public class WorkflowScopeContext implements AlterableContext {
     private static final ThreadLocal<Deque<Frame>> FRAMES = new ThreadLocal<>();
@@ -76,10 +81,10 @@ public class WorkflowScopeContext implements AlterableContext {
     /**
      * The beans and attributes of one workflow execution of the owning application.
      */
-    private static final class Frame {
+    static final class Frame {
         final WorkflowScopeContext owner;
-        final Map<Contextual<?>, BeanInstance<?>> beans = new HashMap<>();
-        final Map<Object, Object> attributes = new HashMap<>();
+        final Map<Contextual<?>, BeanInstance<?>> beans = new ConcurrentHashMap<>();
+        final Map<Object, Object> attributes = new ConcurrentHashMap<>();
 
         Frame(WorkflowScopeContext owner) {
             this.owner = owner;
@@ -122,9 +127,16 @@ public class WorkflowScopeContext implements AlterableContext {
         if (existing != null) {
             return existing.instance;
         }
-        T instance = contextual.create(creationalContext);
-        map.put(contextual, new BeanInstance<>(contextual, instance, creationalContext));
-        return instance;
+        // another thread continuing the same workflow may be creating the same bean
+        synchronized (map) {
+            existing = (BeanInstance<T>) map.get(contextual);
+            if (existing != null) {
+                return existing.instance;
+            }
+            T instance = contextual.create(creationalContext);
+            map.put(contextual, new BeanInstance<>(contextual, instance, creationalContext));
+            return instance;
+        }
     }
 
     @Override
@@ -188,6 +200,34 @@ public class WorkflowScopeContext implements AlterableContext {
                 FRAMES.remove();
             }
         }
+    }
+
+    /**
+     * Copies this thread's workflow frames, of every application, so that
+     * {@link #replaceFrames} can continue them on another thread.
+     *
+     * @return the frames, innermost first, or {@code null} when none are active
+     */
+    static Deque<Frame> copyFrames() {
+        Deque<Frame> frames = FRAMES.get();
+        return frames == null ? null : new ArrayDeque<>(frames);
+    }
+
+    /**
+     * Replaces this thread's workflow frames.
+     *
+     * @param frames the frames to install, as returned by {@link #copyFrames}, or
+     *               {@code null} for none
+     * @return the frames previously installed on this thread, to restore later
+     */
+    static Deque<Frame> replaceFrames(Deque<Frame> frames) {
+        Deque<Frame> previous = FRAMES.get();
+        if (frames == null || frames.isEmpty()) {
+            FRAMES.remove();
+        } else {
+            FRAMES.set(new ArrayDeque<>(frames));
+        }
+        return previous;
     }
 
     /**

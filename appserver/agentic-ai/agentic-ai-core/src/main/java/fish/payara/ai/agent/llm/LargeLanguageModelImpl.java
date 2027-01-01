@@ -170,24 +170,29 @@ public class LargeLanguageModelImpl implements LargeLanguageModel {
 
     private String callBackend(String prompt) {
         List<LlmBackend.Turn> conversation = currentConversation();
-        LlmBackend.Turn userTurn = new LlmBackend.Turn("user", prompt);
-        conversation.add(userTurn);
-        try {
-            String response = backend.chat(null, List.copyOf(conversation));
-            conversation.add(new LlmBackend.Turn("assistant", response == null ? "" : response));
-            return response;
-        } catch (LLMException e) {
-            conversation.remove(userTurn);
-            throw e;
-        } catch (Exception e) {
-            conversation.remove(userTurn);
-            throw new LLMException("LLM backend error", e);
+        // a workflow continued on a managed executor may query concurrently; keep each exchange together
+        synchronized (conversation) {
+            LlmBackend.Turn userTurn = new LlmBackend.Turn("user", prompt);
+            conversation.add(userTurn);
+            try {
+                String response = backend.chat(null, List.copyOf(conversation));
+                conversation.add(new LlmBackend.Turn("assistant", response == null ? "" : response));
+                return response;
+            } catch (LLMException e) {
+                conversation.remove(userTurn);
+                throw e;
+            } catch (Exception e) {
+                conversation.remove(userTurn);
+                throw new LLMException("LLM backend error", e);
+            }
         }
     }
 
     /**
      * The conversation of the workflow active on this thread, so it ends with its
-     * workflow; outside a workflow every call starts a fresh conversation.
+     * workflow, also when the workflow continues on a managed executor (see
+     * {@code WorkflowContextProvider}); outside a workflow every call starts a
+     * fresh conversation.
      */
     @SuppressWarnings("unchecked")
     private List<LlmBackend.Turn> currentConversation() {

@@ -39,15 +39,25 @@
  */
 package fish.payara.ai.agent.llm;
 
+import fish.payara.ai.agent.cdi.WorkflowContextProvider;
 import fish.payara.ai.agent.cdi.WorkflowScopeContext;
 import fish.payara.ai.agent.cdi.WorkflowScopeManager;
+import jakarta.enterprise.concurrent.spi.ThreadContextRestorer;
+import jakarta.enterprise.concurrent.spi.ThreadContextSnapshot;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class LargeLanguageModelImplTest {
 
@@ -78,6 +88,69 @@ public class LargeLanguageModelImplTest {
         });
 
         assertEquals(List.of("user:question-from-app-b"), backendOfAppB.lastConversation);
+    }
+
+    @Test
+    public void queryFromAManagedExecutorContinuesTheWorkflowConversation() {
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            inWorkflowOf(contextOfAppA, () -> {
+                llmOfAppA.query("first");
+                runAsManagedTask(executor, () -> llmOfAppA.query("second"));
+                llmOfAppA.query("third");
+            });
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertEquals(List.of("user:first", "assistant:reply", "user:second", "assistant:reply", "user:third"),
+                backendOfAppA.lastConversation);
+    }
+
+    @Test
+    public void concurrentQueriesOfAWorkflowKeepEachExchangeTogether() {
+        int tasks = 20;
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            inWorkflowOf(contextOfAppA, () -> {
+                ThreadContextSnapshot workflow = new WorkflowContextProvider().currentContext(Map.of());
+                List<CompletableFuture<Void>> queries = new ArrayList<>();
+                for (int i = 0; i < tasks; i++) {
+                    String prompt = "q" + i;
+                    queries.add(CompletableFuture.runAsync(() -> inContext(workflow, () -> llmOfAppA.query(prompt)),
+                            executor));
+                }
+                queries.forEach(CompletableFuture::join);
+                llmOfAppA.query("last");
+            });
+        } finally {
+            executor.shutdownNow();
+        }
+
+        List<String> conversation = backendOfAppA.lastConversation;
+        assertEquals(2 * tasks + 1, conversation.size());
+        for (int i = 0; i < conversation.size(); i++) {
+            assertTrue(conversation.get(i), conversation.get(i).startsWith(i % 2 == 0 ? "user:" : "assistant:"));
+        }
+    }
+
+    /** Runs a task on the executor the way a managed executor does, propagating the workflow context. */
+    private static void runAsManagedTask(ExecutorService executor, Runnable task) {
+        ThreadContextSnapshot workflow = new WorkflowContextProvider().currentContext(Map.of());
+        try {
+            executor.submit(() -> inContext(workflow, task)).get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void inContext(ThreadContextSnapshot snapshot, Runnable task) {
+        ThreadContextRestorer restorer = snapshot.begin();
+        try {
+            task.run();
+        } finally {
+            restorer.endContext();
+        }
     }
 
     private static void inWorkflowOf(WorkflowScopeContext context, Runnable workflow) {
