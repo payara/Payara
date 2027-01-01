@@ -56,10 +56,16 @@ public class LargeLanguageModelImpl implements LargeLanguageModel {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\}");
     private final Jsonb jsonb = JsonbBuilder.create();
     private final LlmBackend backend;
+    private final WorkflowScopeContext workflowScopeContext;
     private static final Object CONVERSATION = new Object();
 
-    public LargeLanguageModelImpl(LlmBackend backend) {
+    /**
+     * @param workflowScopeContext the workflow context of the application this
+     *                             facade belongs to, which holds its conversations
+     */
+    public LargeLanguageModelImpl(LlmBackend backend, WorkflowScopeContext workflowScopeContext) {
         this.backend = backend;
+        this.workflowScopeContext = workflowScopeContext;
     }
 
     @Override
@@ -184,8 +190,8 @@ public class LargeLanguageModelImpl implements LargeLanguageModel {
      * workflow; outside a workflow every call starts a fresh conversation.
      */
     @SuppressWarnings("unchecked")
-    private static List<LlmBackend.Turn> currentConversation() {
-        Map<Object, Object> attributes = WorkflowScopeContext.currentAttributes();
+    private List<LlmBackend.Turn> currentConversation() {
+        Map<Object, Object> attributes = workflowScopeContext.currentAttributes();
         if (attributes == null) {
             return new ArrayList<>();
         }

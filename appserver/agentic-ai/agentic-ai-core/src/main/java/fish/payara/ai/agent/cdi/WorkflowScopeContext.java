@@ -64,24 +64,41 @@ import java.util.Map;
  * Each activation therefore pushes its own frame onto a per-thread stack: the
  * nested workflow gets fresh beans and attributes, and deactivating it pops its
  * frame and leaves the enclosing workflow's frame intact.
+ * <p>
+ * The stack is shared by every application on the server, because one
+ * application may call another on the same thread (e.g. through a remote EJB).
+ * Each frame therefore records the context, i.e. the application, that activated
+ * it, and a context only ever sees its own frames.
  */
 public class WorkflowScopeContext implements AlterableContext {
     private static final ThreadLocal<Deque<Frame>> FRAMES = new ThreadLocal<>();
 
     /**
-     * The beans and attributes of one workflow execution.
+     * The beans and attributes of one workflow execution of the owning application.
      */
-    private record Frame(Map<Contextual<?>, BeanInstance<?>> beans, Map<Object, Object> attributes) {
-        Frame() {
-            this(new HashMap<>(), new HashMap<>());
+    private static final class Frame {
+        final WorkflowScopeContext owner;
+        final Map<Contextual<?>, BeanInstance<?>> beans = new HashMap<>();
+        final Map<Object, Object> attributes = new HashMap<>();
+
+        Frame(WorkflowScopeContext owner) {
+            this.owner = owner;
+        }
+
+        Map<Contextual<?>, BeanInstance<?>> beans() {
+            return beans;
+        }
+
+        Map<Object, Object> attributes() {
+            return attributes;
         }
     }
 
     /**
-     * Returns the attributes of the innermost workflow active on this thread, or
-     * {@code null} when no workflow is active.
+     * Returns the attributes of this application's innermost workflow active on
+     * this thread, or {@code null} when none is active.
      */
-    public static Map<Object, Object> currentAttributes() {
+    public Map<Object, Object> currentAttributes() {
         Frame frame = currentFrame();
         return frame == null ? null : frame.attributes();
     }
@@ -144,7 +161,7 @@ public class WorkflowScopeContext implements AlterableContext {
             frames = new ArrayDeque<>();
             FRAMES.set(frames);
         }
-        frames.push(new Frame());
+        frames.push(new Frame(this));
     }
 
     /**
@@ -158,23 +175,36 @@ public class WorkflowScopeContext implements AlterableContext {
         if (frames == null) {
             return;
         }
-        Frame frame = frames.peek();
+        Frame frame = currentFrame();
+        if (frame == null) {
+            return;
+        }
         try {
-            if (frame != null) {
-                // destroyed while the frame is still current, so a @PreDestroy can use the workflow's other beans
-                frame.beans().values().forEach(BeanInstance::destroy);
-            }
+            // destroyed while the frame is still current, so a @PreDestroy can use the workflow's other beans
+            frame.beans().values().forEach(BeanInstance::destroy);
         } finally {
-            frames.poll();
+            frames.removeIf(f -> f == frame);
             if (frames.isEmpty()) {
                 FRAMES.remove();
             }
         }
     }
 
-    private static Frame currentFrame() {
+    /**
+     * The innermost frame on this thread activated by this context, skipping the
+     * frames of other applications.
+     */
+    private Frame currentFrame() {
         Deque<Frame> frames = FRAMES.get();
-        return frames == null ? null : frames.peek();
+        if (frames == null) {
+            return null;
+        }
+        for (Frame frame : frames) {
+            if (frame.owner == this) {
+                return frame;
+            }
+        }
+        return null;
     }
 
     private Map<Contextual<?>, BeanInstance<?>> currentBeans() {

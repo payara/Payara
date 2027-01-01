@@ -197,7 +197,7 @@ public class AgenticAIExtension implements Extension {
             afterBeanDiscovery.addBean()
                     .types(LargeLanguageModel.class, Object.class)
                     .scope(Dependent.class)
-                    .createWith(creationalContext -> new LargeLanguageModelImpl(backend.get()));
+                    .createWith(creationalContext -> new LargeLanguageModelImpl(backend.get(), workflowScopeContext));
         }
     }
 
