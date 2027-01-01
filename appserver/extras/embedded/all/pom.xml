@@ -40,7 +40,7 @@
     holder.
 
 -->
-<!-- Portions Copyright 2016-2025 Payara Foundation and/or its affiliates -->
+<!-- Portions Copyright 2016-2026 Payara Foundation and/or its affiliates. -->
 
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
@@ -53,7 +53,8 @@
     </parent>
 
     <artifactId>payara-embedded-all</artifactId>
-    <name>Embedded Payara All-In-One</name>
+    <name>Payara Embedded-All</name>
+    <description>Embedded-All Distribution of the Payara Project</description>
 
     <!-- Override to stop flatten plugin resolving it to an incorrect URL using parent artifact IDs -->
     <url>https://github.com/payara/Payara/</url>
@@ -63,9 +64,11 @@
         <url>https://github.com/payara/Payara/tree/main</url>
         <connection>scm:git:git://github.com/payara/payara.git</connection>
         <developerConnection>scm:git:ssh://github.com:payara/payara.git</developerConnection>
+        <tag>payara-server-${project.version}</tag>
     </scm>
 
     <properties>
+        <published.pom.skip>false</published.pom.skip>
         <deploy.skip>false</deploy.skip>
     </properties>
 
@@ -122,6 +125,10 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
             </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>

@@ -61,6 +61,9 @@
 
         <maven.assembly.plugin.version>3.8.0</maven.assembly.plugin.version>
         <maven.antrun.plugin.version>3.2.0</maven.antrun.plugin.version>
+        <!-- Modules that publish a flattened pom (the distributions) set this to false to enable the
+             rewrite-published-pom-packaging and verify-published-pom antrun executions below -->
+        <published.pom.skip>true</published.pom.skip>
         <maven.eclipse.plugin.version>2.10</maven.eclipse.plugin.version>
         <maven.invoker.plugin.version>3.10.1</maven.invoker.plugin.version>
         <maven.war.plugin.version>3.5.1</maven.war.plugin.version>
@@ -263,6 +266,168 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-antrun-plugin</artifactId>
                     <version>${maven.antrun.plugin.version}</version>
+                    <executions>
+                        <!-- The flatten plugin copies packaging from the module, which is glassfish-distribution for the
+                             server distributions. The published pom must say zip. Runs after flatten (process-resources).
+                             Skipped unless the module sets published.pom.skip=false. -->
+                        <execution>
+                            <id>rewrite-published-pom-packaging</id>
+                            <phase>prepare-package</phase>
+                            <goals>
+                                <goal>run</goal>
+                            </goals>
+                            <configuration>
+                                <skip>${published.pom.skip}</skip>
+                                <target xmlns:if="ant:if" xmlns:unless="ant:unless">
+                                    <replace file="${project.build.directory}/flattened-pom.xml"
+                                             token="&lt;packaging&gt;glassfish-distribution&lt;/packaging&gt;"
+                                             value="&lt;packaging&gt;zip&lt;/packaging&gt;"/>
+                                    <!-- flatten keeps only the first comment of the source pom (the license header). Copy the
+                                         "Portions Copyright" comment from the module's own pom so the source stays the one place it is written. -->
+                                    <loadfile property="src.portions" srcFile="${project.basedir}/pom.xml">
+                                        <filterchain>
+                                            <linecontainsregexp><regexp pattern="^&lt;!-- Portions Copyright 20"/></linecontainsregexp>
+                                            <striplinebreaks/>
+                                        </filterchain>
+                                    </loadfile>
+                                    <condition property="has.portions">
+                                        <and>
+                                            <isset property="src.portions"/>
+                                            <resourcecontains resource="${project.build.directory}/flattened-pom.xml"
+                                                              substring="${src.portions}"/>
+                                        </and>
+                                    </condition>
+                                    <replaceregexp file="${project.build.directory}/flattened-pom.xml" flags="s"
+                                                   if:set="src.portions" unless:set="has.portions"
+                                                   match="--&gt;(\s*)&lt;project"
+                                                   replace="--&gt;&#10;${src.portions}\1&lt;project"/>
+                                </target>
+                            </configuration>
+                        </execution>
+                        <!-- Checks the pom that gets published for a distribution (target/flattened-pom.xml).
+                             Skipped unless the module sets published.pom.skip=false. -->
+                        <execution>
+                            <id>verify-published-pom</id>
+                            <phase>verify</phase>
+                            <goals>
+                                <goal>run</goal>
+                            </goals>
+                            <configuration>
+                                <skip>${published.pom.skip}</skip>
+                                <target xmlns:if="ant:if">
+                                    <property name="pom" location="${project.build.directory}/flattened-pom.xml"/>
+                                    <property name="who" value="[published-pom] ${project.artifactId}:"/>
+
+                                    <!-- rule 1: file exists, is well-formed (xmlproperty fails otherwise) and fully resolved -->
+                                    <fail message="${who} rule 1: ${pom} does not exist (was flatten skipped?)">
+                                        <condition><not><available file="${pom}"/></not></condition>
+                                    </fail>
+                                    <loadfile property="raw" srcFile="${pom}"/>
+                                    <condition property="bad.r1">
+                                        <matches pattern="\$\{" string="${raw}"/>
+                                    </condition>
+                                    <echo level="error" if:set="bad.r1">${who} rule 1: pom contains an unresolved property</echo>
+                                    <xmlproperty file="${pom}" prefix="pub" keeproot="false"/>
+
+                                    <!-- rule 2: coordinates match the project -->
+                                    <condition property="bad.r2">
+                                        <not>
+                                            <and>
+                                                <equals arg1="${pub.groupId}" arg2="${project.groupId}"/>
+                                                <equals arg1="${pub.artifactId}" arg2="${project.artifactId}"/>
+                                                <equals arg1="${pub.version}" arg2="${project.version}"/>
+                                            </and>
+                                        </not>
+                                    </condition>
+                                    <echo level="error" if:set="bad.r2">${who} rule 2: groupId/artifactId/version are ${pub.groupId}:${pub.artifactId}:${pub.version}, expected ${project.groupId}:${project.artifactId}:${project.version}</echo>
+
+                                    <!-- rule 3: packaging (absent means jar) matches the main artifact in target -->
+                                    <condition property="expected.packaging" value="zip">
+                                        <available file="${project.build.directory}/${project.artifactId}.zip"/>
+                                    </condition>
+                                    <condition property="expected.packaging" value="jar">
+                                        <available file="${project.build.directory}/${project.artifactId}.jar"/>
+                                    </condition>
+                                    <condition property="actual.packaging" value="${pub.packaging}">
+                                        <isset property="pub.packaging"/>
+                                    </condition>
+                                    <property name="actual.packaging" value="jar"/>
+                                    <condition property="bad.r3">
+                                        <or>
+                                            <not><isset property="expected.packaging"/></not>
+                                            <not><equals arg1="${actual.packaging}" arg2="${expected.packaging}"/></not>
+                                        </or>
+                                    </condition>
+                                    <echo level="error" if:set="bad.r3">${who} rule 3: packaging is '${actual.packaging}', main artifact in target says '${expected.packaging}' (looked for ${project.artifactId}.zip / .jar)</echo>
+
+                                    <!-- rule 4: required fields are present and non-empty -->
+                                    <macrodef name="need">
+                                        <attribute name="prop"/>
+                                        <attribute name="value"/>
+                                        <sequential>
+                                            <condition property="bad.r4.@{prop}">
+                                                <or>
+                                                    <not><isset property="@{prop}"/></not>
+                                                    <length string="@{value}" trim="true" when="eq" length="0"/>
+                                                </or>
+                                            </condition>
+                                            <echo level="error" if:set="bad.r4.@{prop}">${who} rule 4: @{prop} is missing or empty</echo>
+                                        </sequential>
+                                    </macrodef>
+                                    <need prop="pub.name" value="${pub.name}"/>
+                                    <need prop="pub.description" value="${pub.description}"/>
+                                    <need prop="pub.url" value="${pub.url}"/>
+                                    <need prop="pub.licenses.license.url" value="${pub.licenses.license.url}"/>
+                                    <need prop="pub.developers.developer.name" value="${pub.developers.developer.name}"/>
+                                    <need prop="pub.scm.url" value="${pub.scm.url}"/>
+                                    <need prop="pub.scm.tag" value="${pub.scm.tag}"/>
+
+                                    <!-- rule 5: no dependencies -->
+                                    <condition property="bad.r5">
+                                        <or>
+                                            <isset property="pub.dependencies"/>
+                                            <isset property="pub.dependencies.dependency.groupId"/>
+                                        </or>
+                                    </condition>
+                                    <echo level="error" if:set="bad.r5">${who} rule 5: pom has a dependencies element</echo>
+
+                                    <!-- rule 6: if the module's own pom has a "Portions Copyright" comment (not all do), the published pom carries it unchanged -->
+                                    <loadfile property="src.portions" srcFile="${project.basedir}/pom.xml">
+                                        <filterchain>
+                                            <linecontainsregexp><regexp pattern="^&lt;!-- Portions Copyright 20"/></linecontainsregexp>
+                                            <striplinebreaks/>
+                                        </filterchain>
+                                    </loadfile>
+                                    <condition property="bad.r6">
+                                        <and>
+                                            <isset property="src.portions"/>
+                                            <not><resourcecontains resource="${pom}" substring="${src.portions}"/></not>
+                                        </and>
+                                    </condition>
+                                    <echo level="error" if:set="bad.r6">${who} rule 6: this module's pom.xml has '${src.portions}' but the published pom does not carry it</echo>
+
+                                    <fail message="${who} the published pom is wrong, see the rule messages above">
+                                        <condition>
+                                            <or>
+                                                <isset property="bad.r6"/>
+                                                <isset property="bad.r1"/>
+                                                <isset property="bad.r2"/>
+                                                <isset property="bad.r3"/>
+                                                <isset property="bad.r5"/>
+                                                <isset property="bad.r4.pub.name"/>
+                                                <isset property="bad.r4.pub.description"/>
+                                                <isset property="bad.r4.pub.url"/>
+                                                <isset property="bad.r4.pub.licenses.license.url"/>
+                                                <isset property="bad.r4.pub.developers.developer.name"/>
+                                                <isset property="bad.r4.pub.scm.url"/>
+                                                <isset property="bad.r4.pub.scm.tag"/>
+                                            </or>
+                                        </condition>
+                                    </fail>
+                                </target>
+                            </configuration>
+                        </execution>
+                    </executions>
                 </plugin>
 
                 <plugin>
