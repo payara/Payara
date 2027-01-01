@@ -1,7 +1,7 @@
 /*
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
- * Copyright (c) [2018-2021] Payara Foundation and/or its affiliates. All rights reserved.
+ * Copyright (c) 2018-2026 Payara Foundation and/or its affiliates. All rights reserved.
  *
  * The contents of this file are subject to the terms of either the GNU
  * General Public License Version 2 only ("GPL") or the Common Development
@@ -53,6 +53,7 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRegistration;
 import jakarta.servlet.ServletSecurityElement;
+import org.glassfish.internal.api.DefaultWebModule;
 import org.glassfish.internal.api.Globals;
 
 import fish.payara.microprofile.healthcheck.config.MicroprofileHealthCheckConfiguration;
@@ -67,8 +68,8 @@ public class HealthCheckServletContainerInitializer implements ServletContainerI
 
     @Override
     public void onStartup(Set<Class<?>> c, ServletContext ctx) throws ServletException {
-        // Check if this context is the root one ("/")
-        if (ctx.getContextPath().isEmpty()) {
+        // Check if this context is the root one ("/") or the default web module, which is served at "/"
+        if (ctx.getContextPath().isEmpty() || Boolean.TRUE.equals(ctx.getAttribute(DefaultWebModule.ATTRIBUTE))) {
             // Check if there is already a servlet for healthcheck
             Map<String, ? extends ServletRegistration> registrations = ctx.getServletRegistrations();
             MicroprofileHealthCheckConfiguration configuration = Globals.getDefaultHabitat().getService(MicroprofileHealthCheckConfiguration.class);

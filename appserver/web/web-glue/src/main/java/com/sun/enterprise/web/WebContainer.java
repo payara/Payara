@@ -101,6 +101,7 @@ import org.glassfish.grizzly.http.server.util.MappingData;
 import org.glassfish.grizzly.http.util.DataChunk;
 import org.glassfish.hk2.api.*;
 import org.glassfish.internal.api.ClassLoaderHierarchy;
+import org.glassfish.internal.api.DefaultWebModule;
 import org.glassfish.internal.api.ServerContext;
 import org.glassfish.internal.data.ApplicationInfo;
 import org.glassfish.internal.data.ApplicationRegistry;
@@ -1622,6 +1623,18 @@ public class WebContainer implements org.glassfish.api.container.Container, Post
     }
 
     /**
+     * Flags the servlet context of the web module when it is the default web module of the virtual server, so that code
+     * run while the module starts, such as ServletContainerInitializers, can tell that the module is served at "/" despite
+     * its context path. Attributes are cleared when a module stops, so this must be called before every start.
+     */
+    private void markIfDefaultWebModule(VirtualServer virtualServer, WebModule webModule, String webModuleName) {
+        String defaultWebModuleId = virtualServer.getDefaultWebModuleID();
+        if (defaultWebModuleId != null && defaultWebModuleId.equals(webModuleName)) {
+            webModule.getServletContext().setAttribute(DefaultWebModule.ATTRIBUTE, Boolean.TRUE);
+        }
+    }
+
+    /**
      * Creates and configures a web module and adds it to the specified virtual server.
      */
     private WebModule loadWebModule(VirtualServer virtualServer, WebModuleConfig webModuleConfig, String j2eeApplication, Properties deploymentProperties) throws Exception {
@@ -1698,6 +1711,7 @@ public class WebContainer implements org.glassfish.api.container.Container, Post
                     processWebBundleDescriptor(virtualServer, webModule, webModuleConfig, displayContextPath);
                 }
                 processWebAppClassLoader(webModule, webModuleConfig);
+                markIfDefaultWebModule(virtualServer, webModule, webModuleName);
                 webModule.start();
                 return webModule;
             } else {
@@ -1728,6 +1742,7 @@ public class WebContainer implements org.glassfish.api.container.Container, Post
         webModule.setJ2EEApplication(j2eeApplication);
         webModule.setCacheControls(virtualServer.getCacheControls());
         webModule.setBean(webModuleConfig.getBean());
+        markIfDefaultWebModule(virtualServer, webModule, webModuleName);
 
         if (adHocPaths != null) {
             webModule.addAdHocPaths(adHocPaths);
