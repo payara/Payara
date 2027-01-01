@@ -52,8 +52,8 @@ import fish.payara.ai.agent.llm.LlmBackendFactory;
 import jakarta.ai.agent.Action;
 import jakarta.ai.agent.Agent;
 import jakarta.ai.agent.Decision;
-import jakarta.ai.agent.HandleException;
 import jakarta.ai.agent.LargeLanguageModel;
+import jakarta.ai.agent.OnException;
 import jakarta.ai.agent.Outcome;
 import jakarta.ai.agent.Trigger;
 import jakarta.ai.agent.WorkflowScoped;
@@ -72,6 +72,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import jakarta.validation.executable.ExecutableValidator;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
@@ -89,9 +90,11 @@ import org.eclipse.microprofile.config.ConfigProvider;
 /**
  * CDI portable extension that wires Jakarta Agentic AI agents into the runtime.
  * <p>
- * During bean discovery it finds {@code @Agent} classes, applies the default
- * {@code @WorkflowScoped} scope when none is declared, and rewires their
- * {@code @Trigger} method (see {@link #processAgent}). After bean discovery it
+ * During bean discovery it finds {@code @Agent} classes, rewires their
+ * {@code @Trigger} method (see {@link #processAgent}) and rejects agents whose
+ * scope is neither {@code @WorkflowScoped} nor {@code @ApplicationScoped}; the
+ * {@code @Agent} stereotype itself supplies {@code @WorkflowScoped} as the
+ * default scope. After bean discovery it
  * registers the {@code @WorkflowScoped} context and one synthetic observer per
  * agent so that firing the trigger event drives the whole workflow through the
  * {@link WorkflowEngine}.
@@ -103,8 +106,8 @@ public class AgenticAIExtension implements Extension {
     private ValidatorFactory validatorFactory;
 
     /**
-     * Collects each {@code @Agent} class, defaulting its scope to
-     * {@code @WorkflowScoped}.
+     * Collects each {@code @Agent} class; the {@code @Agent} stereotype supplies
+     * {@code @WorkflowScoped} as its default scope.
      * <p>
      * Removes {@code @Observes} from the {@code @Trigger} method, so the trigger
      * runs once, through the engine's observer, not a second time by the container.
@@ -118,13 +121,7 @@ public class AgenticAIExtension implements Extension {
             return;
         }
 
-        boolean hasScope = annotatedType.isAnnotationPresent(WorkflowScoped.class)
-                || annotatedType.isAnnotationPresent(ApplicationScoped.class);
         var xAnnotatedTypeConfigurator = processAnnotatedType.configureAnnotatedType();
-        if (!hasScope) {
-            xAnnotatedTypeConfigurator.add(WorkflowScoped.Literal.INSTANCE);
-        }
-
         xAnnotatedTypeConfigurator
                 .filterMethods(m -> m.isAnnotationPresent(Trigger.class))
                 .forEach(m -> m.params()
@@ -151,6 +148,7 @@ public class AgenticAIExtension implements Extension {
         if (processManagedBean.getBean().getTypes().contains(LargeLanguageModel.class)) {
             appProvidesLlm = true;
         }
+        validateAgentScope(processManagedBean);
     }
 
     /**
@@ -199,7 +197,7 @@ public class AgenticAIExtension implements Extension {
             afterBeanDiscovery.addBean()
                     .types(LargeLanguageModel.class, Object.class)
                     .scope(Dependent.class)
-                    .createWith(creationalContext -> new LargeLanguageModelImpl(backend.get()));
+                    .createWith(creationalContext -> new LargeLanguageModelImpl(backend.get(), workflowScopeContext));
         }
     }
 
@@ -214,7 +212,7 @@ public class AgenticAIExtension implements Extension {
      * Scans an agent class and builds its validated {@link AgentMetadata}.
      * <p>
      * Collects the {@code @Trigger}, {@code @Decision}, {@code @Action},
-     * {@code @Outcome} and {@code @HandleException} methods across the agent's
+     * {@code @Outcome} and {@code @OnException} methods across the agent's
      * class hierarchy (so phase methods inherited from a superclass participate),
      * then validates the agent's structure at deploy time, raising
      * {@link DefinitionException} when: a method declares more than one phase
@@ -256,7 +254,7 @@ public class AgenticAIExtension implements Extension {
                     throw new DefinitionException("@Agent " +  agentClass.getName() + " cannot have more than one @Outcome annotation");
                 }
                 outcome = method;
-            } else if (method.isAnnotationPresent(HandleException.class)) {
+            } else if (method.isAnnotationPresent(OnException.class)) {
                 handlerMethods.add(method);
             } else if (!applicationScoped && hasObservesParam(method)) {
                 throw new DefinitionException(
@@ -325,7 +323,7 @@ public class AgenticAIExtension implements Extension {
 
     /**
      * Counts how many phase annotations ({@code @Trigger}, {@code @Decision},
-     * {@code @Action}, {@code @Outcome}, {@code @HandleException}) a method
+     * {@code @Action}, {@code @Outcome}, {@code @OnException}) a method
      * declares. The specification allows at most one phase annotation per method.
      */
     private int countPhaseAnnotations(Method method) {
@@ -334,7 +332,7 @@ public class AgenticAIExtension implements Extension {
         if (method.isAnnotationPresent(Decision.class)) count++;
         if (method.isAnnotationPresent(Action.class)) count++;
         if (method.isAnnotationPresent(Outcome.class)) count++;
-        if (method.isAnnotationPresent(HandleException.class)) count++;
+        if (method.isAnnotationPresent(OnException.class)) count++;
         return count;
     }
 
@@ -432,6 +430,23 @@ public class AgenticAIExtension implements Extension {
         if (explicit > 0 && explicit < phases.size()) {
             throw new DefinitionException("Inconsistent order at @Agent " + agentClass.getName() +
                     ": all @Decision/@Action should declare @Priority or order or nothing.");
+        }
+    }
+
+    /**
+     * Rejects an {@code @Agent} bean whose effective scope is neither
+     * {@code @WorkflowScoped} nor {@code @ApplicationScoped}, the two scopes the
+     * specification supports.
+     */
+    private <X> void validateAgentScope(ProcessManagedBean<X> processManagedBean) {
+        Class<?> beanClass = processManagedBean.getAnnotatedBeanClass().getJavaClass();
+        if (!beanClass.isAnnotationPresent(Agent.class)) {
+            return;
+        }
+        Class<? extends Annotation> scope = processManagedBean.getBean().getScope();
+        if (scope != WorkflowScoped.class && scope != ApplicationScoped.class) {
+            processManagedBean.addDefinitionError(new DefinitionException("@Agent " + beanClass.getName()
+                    + " must be @WorkflowScoped or @ApplicationScoped, but is @" + scope.getSimpleName()));
         }
     }
 }
